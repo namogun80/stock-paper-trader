@@ -77,3 +77,5 @@ a.tk{color:var(--ink);text-decoration:none;font-weight:500;border-bottom:.5px da
 .appnav .qk{margin-left:auto;font-size:13px;color:var(--mut);min-height:32px}
 .autost{font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:40vw;margin-left:8px}
 .updbadge{margin-left:8px;font-size:13px;background:var(--buy);color:#fff;padding:4px 10px;border-radius:8px;cursor:pointer}
+/* 넓은 화면: 창 폭에 맞춰 넓어지고, 표가 다 들어가면 가로 스크롤이 생기지 않아요 */
+@media(min-width:1440px){.band{max-width:min(96vw,2200px)}}
