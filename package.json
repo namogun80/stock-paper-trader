@@ -10,6 +10,7 @@
     "type": "git",
     "url": "https://github.com/namogun80/stock-paper-trader.git"
   },
+  "homepage": "https://github.com/namogun80/stock-paper-trader",
   "scripts": {
     "start": "electron .",
     "dist": "electron-builder --win",
