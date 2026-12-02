@@ -343,16 +343,16 @@ function targets(rows,st,P){
   return{T,ov};
 }
 
-function backtest(sr,st,P,cash0,fee,slip){
-  const R=sr.rows,{T,ov}=targets(R,st,P);let cash=cash0,q=0,cost=0;const eq=[],tr=[];
+function backtest(sr,st,P,cash0,fee,slip,fx){
+  const R=sr.rows,{T,ov}=targets(R,st,P),k=i=>fx?fx[i]:1;let cash=cash0,q=0,cost=0;const eq=[],tr=[];
   for(let i=0;i<R.length;i++){
     if(i>0){const want=T[i-1];
-      if(want&&!q){const p=R[i].o*(1+slip),n=Math.floor(cash/(p*(1+fee)));if(n>0){cost=n*p*(1+fee);cash-=cost;q=n;tr.push({d:R[i].d,t:sr.t,side:'매수',p,q:n,pnl:null,i})}}
-      else if(!want&&q){const p=R[i].o*(1-slip),v=q*p*(1-fee);cash+=v;tr.push({d:R[i].d,t:sr.t,side:'매도',p,q,pnl:v-cost,i});q=0}}
-    eq.push(cash+q*R[i].c)}
-  const bq=Math.floor(cash0/(R[0].o*(1+slip)*(1+fee))),bc=cash0-bq*R[0].o*(1+slip)*(1+fee),bh=R.map(r=>bc+bq*r.c);
+      if(want&&!q){const pu=R[i].o*(1+slip),p=pu*k(i),n=Math.floor(cash/(p*(1+fee)));if(n>0){cost=n*p*(1+fee);cash-=cost;q=n;tr.push({d:R[i].d,t:sr.t,side:'매수',p,pu,fx:fx?fx[i]:null,q:n,pnl:null,i})}}
+      else if(!want&&q){const pu=R[i].o*(1-slip),p=pu*k(i),v=q*p*(1-fee);cash+=v;tr.push({d:R[i].d,t:sr.t,side:'매도',p,pu,fx:fx?fx[i]:null,q,pnl:v-cost,i});q=0}}
+    eq.push(cash+q*R[i].c*k(i))}
+  const b0=R[0].o*(1+slip)*k(0)*(1+fee),bq=Math.floor(cash0/b0),bc=cash0-bq*b0,bh=R.map((r,i)=>bc+bq*r.c*k(i));
   const last=T[T.length-1];const sig=last&&!q?'buy':!last&&q?'sell':q?'hold':'wait';
-  return{t:sr.t,rows:R,eq,bh,tr,ov,sig,cash0};
+  return{t:sr.t,rows:R,eq,bh,tr,ov,sig,cash0,fx};
 }
 
 // ---------- run ----------
@@ -364,12 +364,22 @@ const money=v=>cur()==='KRW'?Math.round(v).toLocaleString('ko-KR')+'원':'$'+v.t
 const pct=v=>(v>=0?'+':'')+(v*100).toFixed(2)+'%';
 const cls=v=>v<0?' class="neg"':'';
 
+// ---------- 원화 계좌: 원/달러 일별 환율 ----------
+let FX=null,fxLoading=false;
+const isUSD=t=>!/\.[A-Z]{1,6}$/.test(t);
+function fxAt(d){if(!FX||!FX.length)return null;let lo=0,hi=FX.length-1,a=null;while(lo<=hi){const m=(lo+hi)>>1;if(FX[m].d<=d){a=FX[m].c;lo=m+1}else hi=m-1}return a??FX[0].c}
+async function loadFx(){if(fxLoading||!window.api)return;fxLoading=true;try{const r=await window.api.libLoad(['USDKRW.FX'],{});const x=r[0];if(x&&x.rows&&x.rows.length)FX=x.rows.map(v=>({d:v.d,c:v.c}));else $('err').textContent='원/달러 환율을 받지 못해서 달러로 계산했어요'+(x&&x.error?' ('+x.error+')':'')}catch(e){$('err').textContent='원/달러 환율을 받지 못했어요: '+clean(e)}fxLoading=false;run()}
+const krwMode=()=>cur()==='KRW'&&FX&&FX.length;
+const fxArr=sr=>krwMode()&&isUSD(sr.t)?sr.rows.map(r=>fxAt(r.d)):null;
 function run(){
   if(!data.length){emptyState();return}const st=$('strat').value,P=params();
+  if(cur()==='KRW'&&!FX){if(window.api&&!fxLoading){$('eodst').textContent='원/달러 환율을 불러오는 중…';loadFx()}if(window.api)return}
   if(st==='ma'&&P.short>=P.long){$('err').textContent='단기 이동평균은 장기보다 짧아야 해요.';return}
   $('err').textContent='';
   const cap=Math.max(1,parseFloat($('cap').value)||10000),fee=(parseFloat($('fee').value)||0)/100,slip=(parseFloat($('slip').value)||0)/100,per=cap/data.length;
-  results=data.map(sr=>backtest(sr,st,P,per,fee,slip));
+  results=data.map(sr=>backtest(sr,st,P,per,fee,slip,fxArr(sr)));
+  // 환율 효과: 시작일 환율로 고정했을 때와의 차이
+  let fxEff=null;if(krwMode()&&data.some(d=>isUSD(d.t))){const fixed=data.map(sr=>{const a=fxArr(sr);return backtest(sr,st,P,per,fee,slip,a?a.map(()=>a[0]):null)});fxEff=fixed}
   const dates=[...new Set(results.flatMap(r=>r.rows.map(x=>x.d)))].sort();
   const S=[],B=[];const idx=results.map(()=>-1);
   dates.forEach(d=>{let s=0,b=0;results.forEach((r,k)=>{while(idx[k]+1<r.rows.length&&r.rows[idx[k]+1].d<=d)idx[k]++;const j=idx[k];s+=j<0?r.cash0:r.eq[j];b+=j<0?r.cash0:r.bh[j]});S.push(s);B.push(b)});
@@ -378,16 +388,17 @@ function run(){
   const tot=S[S.length-1]/cap-1,yrs=dates.length/252,cagr=(S[S.length-1]/cap)**(1/yrs)-1,bhr=B[B.length-1]/cap-1;
   const closed=results.flatMap(r=>r.tr).filter(t=>t.pnl!=null),wins=closed.filter(t=>t.pnl>0).length;
   combo={dates,S,B,DD};
+  let fxTxt='';if(fxEff){const idx2=fxEff.map(()=>-1);let Sf=0;fxEff.forEach((r,k)=>{Sf+=r.eq[r.eq.length-1]});const eff=tot-(Sf/cap-1);fxTxt=`환율 효과 ${eff>=0?'+':''}${(eff*100).toFixed(1)}%p`}
   $('kpis').innerHTML=[
     ['big','최종 자산',money(S[S.length-1]),''],
-    ['','총수익률',pct(tot),tot],['','매수 후 보유',pct(bhr),bhr],['','연환산 수익률',pct(cagr),cagr],
+    ['',krwMode()?'원화 수익률':'총수익률',pct(tot),tot],...(fxTxt?[['','그중 '+fxTxt.split(' ')[0]+' 효과',fxTxt.replace('환율 효과 ',''),null]]:[]),['','매수 후 보유',pct(bhr),bhr],['','연환산 수익률',pct(cagr),cagr],
     ['','최대 낙폭(MDD)',pct(Math.min(...DD)),-1],['','샤프 지수',sd?(mean/sd*Math.sqrt(252)).toFixed(2):'–',''],
     ['','승률 (청산 거래)',closed.length?Math.round(wins/closed.length*100)+'%':'–',''],['','거래 횟수',String(results.reduce((a,r)=>a+r.tr.length,0)),'']
   ].map(([c,l,v,s])=>`<div class="kpi ${c}"><b${typeof s==='number'?cls(s):''}>${esc(v)}</b><span>${l}</span></div>`).join('');
   const all=results.flatMap(r=>r.tr).sort((a,b)=>a.d<b.d?1:-1);
-  $('log').innerHTML=all.length?all.map(t=>`<tr><td>${esc(t.d)}</td><td>${esc(t.t)}</td><td><span class="sig ${t.side==='매수'?'b':'s'}">${t.side}</span></td><td class="n">${esc(money(t.p))}</td><td class="n">${t.q.toLocaleString()}</td><td class="n"${t.pnl!=null?cls(t.pnl):''}>${t.pnl==null?'–':(t.pnl>=0?'+':'')+esc(money(t.pnl))}</td></tr>`).join(''):'<tr><td colspan="6">이 설정으로는 거래가 없었어요.</td></tr>';
+  $('log').innerHTML=all.length?all.map(t=>`<tr><td>${esc(t.d)}</td><td>${esc(t.t)}</td><td><span class="sig ${t.side==='매수'?'b':'s'}">${t.side}</span></td><td class="n">${esc(money(t.p))}${t.fx?`<br><small style="color:var(--mut)">$${t.pu.toFixed(2)} × ${t.fx.toFixed(1)}</small>`:''}</td><td class="n">${t.q.toLocaleString()}</td><td class="n"${t.pnl!=null?cls(t.pnl):''}>${t.pnl==null?'–':(t.pnl>=0?'+':'')+esc(money(t.pnl))}</td></tr>`).join(''):'<tr><td colspan="6">이 설정으로는 거래가 없었어요.</td></tr>';
   const sel=$('tsel').value;$('tsel').innerHTML=results.map(r=>`<option${r.t===sel?' selected':''}>${esc(r.t)}</option>`).join('');
-  $('src').textContent=(srcLabel||'불러온 데이터로')+' 계산한 결과예요.'+` 기간: ${dates[0]} ~ ${dates[dates.length-1]} (${dates.length}거래일).`;
+  $('src').textContent=(srcLabel||'불러온 데이터로')+' 계산한 결과예요.'+` 기간: ${dates[0]} ~ ${dates[dates.length-1]} (${dates.length}거래일).`+(krwMode()?` 원화 계좌: 초기 자금을 원화로 두고, 미국 주식은 체결일 환율로 사고팔며 매일 그날 환율(원/달러, ${FX[FX.length-1].d} ${FX[FX.length-1].c.toFixed(1)}원까지)로 평가해요. 한국 주식은 바꾸지 않아요.`:'');
   $('chips').innerHTML=data.map(d=>`<span class="chip">${esc(d.t)} · ${d.rows.length}일</span>`).join('');
   const ds=dates.length?`분석 중 ${data.length}종목 · ${dates.length}일 (${dates[0]} ~ ${dates[dates.length-1]})`:'';$('dsum').textContent=ds;
   save();drawAll();if(!ALL.length)renderRec();else drawRec();drawBoard();renderTrades();
@@ -410,10 +421,11 @@ function drawEq(){const s=$('eq');if(!combo)return;const W=s.clientWidth,H=s.cli
   hv.addEventListener('mouseleave',()=>{hl.setAttribute('visibility','hidden');tp.style.display='none'})}
 function drawDD(){const s=$('dd');if(!combo)return;const W=s.clientWidth,H=s.clientHeight,L=$('eq').clientWidth<520?4:48,D=combo.DD,mn=Math.min(...D,-.01),X=i=>L+(W-L)*i/Math.max(1,D.length-1),Y=v=>4+(H-8)*(v/mn);
   s.innerHTML=`<path d="M${L},${Y(0)}${D.map((v,i)=>'L'+X(i).toFixed(1)+','+Y(v).toFixed(1)).join('')}L${W},${Y(0)}Z" fill="var(--acc)" opacity=".28"/><line x1="${L}" x2="${W}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--line)"/>`+(W>=520?`<text x="${L-6}" y="${Y(mn)}" text-anchor="end" font-size="12" fill="var(--mut)">${(mn*100).toFixed(0)}%</text>`:'')}
-function drawPx(){const s=$('px'),r=results.find(x=>x.t===$('tsel').value)||results[0];if(!r)return;const W=s.clientWidth,H=s.clientHeight,L=W<520?4:48,R=r.rows,c=R.map(x=>x.c),dates=R.map(x=>x.d);
+function drawPx(){const s=$('px');let r=results.find(x=>x.t===$('tsel').value)||results[0];if(!r)return;const W=s.clientWidth,H=s.clientHeight,L=W<520?4:48,R=r.rows,fk=i=>r.fx?r.fx[i]:1,c=R.map((x,i)=>x.c*fk(i)),dates=R.map(x=>x.d);
+  r={...r,ov:r.ov.map(o=>[o[0],o[1].map((v,i)=>v==null?null:v*fk(i)),o[2]])};const fxD=d=>r.fx?fxAt(d):1;
   const showM=$('tgMine').checked,showS=$('tgStrat').checked,showA=$('tgAvg').checked;
-  const mine=showM?(TR.trades||[]).filter(t=>t.ticker===r.t&&t.date>=dates[0]&&t.date<=dates[dates.length-1]):[];
-  const h=(TR.holdings||[]).find(x=>x.ticker===r.t),avg=showA&&h&&h.qty>0?h.avg:null;
+  const mine=(showM?(TR.trades||[]).filter(t=>t.ticker===r.t&&t.date>=dates[0]&&t.date<=dates[dates.length-1]):[]).map(t=>({...t,price:t.price*(r.fx?(t.fx||fxD(t.date)):1),fee:t.fee*(r.fx?(t.fx||fxD(t.date)):1)}));
+  const h=(TR.holdings||[]).find(x=>x.ticker===r.t),avg=showA&&h&&h.qty>0?h.avg*(r.fx?r.fx[r.fx.length-1]:1):null;
   const sc=scale(c.concat(...r.ov.map(o=>o[1]),mine.map(t=>t.price),avg?[avg]:[]),H-18,12),X=i=>L+(W-L)*i/Math.max(1,R.length-1);
   $('ovl').innerHTML=r.ov.filter(o=>o[0]).map(o=>`<span style="margin-right:12px"><i style="background:${o[2]}"></i>${esc(o[0])}</span>`).join('')||'<span>RSI·MACD는 가격 위에 선을 그리지 않아요</span>';
   const idxOf=d=>{let lo=0,hi=dates.length-1;while(lo<hi){const m=(lo+hi)>>1;if(dates[m]<d)lo=m+1;else hi=m}return lo};
@@ -537,7 +549,7 @@ if(store.strat&&PDEF[store.strat])$('strat').value=store.strat;
 renderParams();
 $('strat').addEventListener('change',()=>{renderParams();run()});
 $('tk').addEventListener('input',e=>{if(e.target.type!=='file')run()});
-$('cur').addEventListener('change',run);
+$('cur').addEventListener('change',()=>{const cap=$('cap');if($('cur').value==='KRW'&&+cap.value<100000)cap.value=10000000;else if($('cur').value==='USD'&&+cap.value>=1000000)cap.value=10000;run()});
 $('tsel').addEventListener('change',drawPx);
 $('books').addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(!b)return;const id=b.dataset.id;selBooks.has(id)?selBooks.delete(id):selBooks.add(id);b.setAttribute('aria-pressed',selBooks.has(id));saveBooks();renderRec()});
 document.querySelector('.rbar').addEventListener('click',e=>{const b=e.target.closest('.rf');if(!b)return;recF=b.dataset.f;try{localStorage.setItem('bt_recf',recF)}catch(x){}drawRec()});
@@ -671,7 +683,7 @@ const SGL={buy:'매수',sell:'매도',hold:'보유',wait:'관망'},STN={ma:'이�
 const DEFP=Object.fromEntries(Object.entries(PDEF).map(([k,v])=>[k,Object.fromEntries(v.map(([n,,d])=>[n,d]))]));
 function stateOf(T){let pos=0;for(let i=1;i<T.length;i++){const w=T[i-1];if(w&&!pos)pos=1;else if(!w&&pos)pos=0}const l=T[T.length-1];return l&&!pos?'buy':!l&&pos?'sell':pos?'hold':'wait'}
 function bizDays(a,b){let n=0;const d=new Date(a+'T00:00:00Z'),e=new Date(b+'T00:00:00Z');while(d<e){d.setUTCDate(d.getUTCDate()+1);const w=d.getUTCDay();if(w&&w<6)n++}return n}
-function boardRow(d){const R=d.rows,c=R.map(x=>x.c),n=c.length;if(n<70)return null;
+function boardRow(d){const R0=d.rows,n=R0.length;if(n<70)return null;const kx=krwMode()&&isUSD(d.t)?fxAt(R0[n-1].d):1;const R=kx===1?R0:R0.map(x=>({...x,c:x.c*kx}));const c=R.map(x=>x.c);
   const sg={};for(const st of ['ma','rsi','bb','macd'])sg[st]=stateOf(targets(R,st,DEFP[st]).T);
   const s20=sma(c,20)[n-1],s60=sma(c,60)[n-1],rv=rsi(c,14)[n-1],bb=bands(c,20,2),f=ema(c,12),sl=ema(c,26),mc=f.map((v,i)=>v-sl[i]),g=ema(mc,9);
   const v=Object.values(sg),nb=v.filter(x=>x==='buy').length,ns=v.filter(x=>x==='sell').length,nh=v.filter(x=>x==='hold').length;

@@ -203,7 +203,7 @@ ipcMain.handle('lib:chooseDir', async () => {
   return c.dataDir;
 });
 ipcMain.handle('lib:resetDir', () => { const c = readCfg(); c.dataDir = localDataDir(); writeCfg(c); return c.dataDir; });
-ipcMain.handle('lib:list', () => store.list(dataDir()));
+ipcMain.handle('lib:list', () => store.list(dataDir()).filter((x) => x.sym !== FX_SYM));
 ipcMain.handle('lib:open', async () => { fs.mkdirSync(dataDir(), { recursive: true }); const e = await shell.openPath(dataDir()); if (e) throw new Error(e); return true; });
 // tickers를 보관함에서 꺼내 줘요. 오래됐으면 EODHD에서 부족한 날짜만 받아 덧붙여요.
 ipcMain.handle('lib:load', async (e, tickers, opts) => {
