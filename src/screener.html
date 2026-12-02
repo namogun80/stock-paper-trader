@@ -13,7 +13,7 @@
    PICTURE: 1-year return vs drop-from-peak scatter; the "rising but fallen hard" corner tinted and labelled.
    COLOUR and TYPE: ice ground, deep ink, hot pink for the flagged names; Space Grotesk numbers, Inter/Noto Sans KR text.
    LAYOUT: title + KPIs, scatter, cause cards for flagged names, then a filterable table with selection. */
-:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#dff1f7);--mut:light-dark(#45616c,#8fb3c0);--card:light-dark(#f4fbfd,#0b2f3d);--line:light-dark(#b9d9e4,#1d4a5a);--acc:#ff2e7e;--up:light-dark(#0b4f8a,#6fc3ff);--fl:light-dark(#7d98a3,#6d8f9c);--zone:light-dark(rgba(255,46,126,.08),rgba(255,46,126,.12))}
+:root{color-scheme:light dark;--bg:light-dark(#f5f4f0,#1c1c1b);--ink:light-dark(#1f1f1e,#ececea);--mut:light-dark(#6b6a66,#a3a29c);--card:light-dark(#ffffff,#262625);--line:light-dark(#e4e2dc,#3b3b39);--acc:light-dark(#c5352c,#f2837b);--buy:light-dark(#185fa5,#78b4ee);--up:light-dark(#185fa5,#78b4ee);--gain:light-dark(#2e7d32,#81c784);--bh:light-dark(#a09e98,#77766f);--fl:light-dark(#a09e98,#77766f);--accbg:light-dark(rgba(55,138,221,.12),rgba(55,138,221,.22));--dangerbg:light-dark(rgba(226,75,74,.12),rgba(226,75,74,.22));--neutralbg:light-dark(#efeee9,#2f2f2d);--zone:light-dark(rgba(226,75,74,.07),rgba(226,75,74,.13))}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,"Noto Sans KR",system-ui,sans-serif;overflow-x:clip;word-break:keep-all}
@@ -42,7 +42,7 @@ h2{font:600 22px/1.2 "Space Grotesk","Noto Sans KR",sans-serif;margin:0 0 10px}
 .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
 .chip{min-height:40px;padding:6px 12px;border-radius:99px;border:1px solid var(--line);background:var(--bg);font:inherit;font-size:14px;color:var(--ink);cursor:pointer}
 .modes{display:inline-flex;gap:4px;margin-right:6px}.vd.na{color:var(--mut);font-weight:400}
-.star{background:none;border:0;min-height:32px;min-width:32px;padding:0;font-size:17px;color:var(--mut);cursor:pointer}.star.on{color:#e8a10f}
+.star{background:none;border:0;min-height:32px;min-width:32px;padding:0;font-size:17px;color:var(--mut);cursor:pointer}.star.on{color:#d4920a}
 .chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 select,input[type=search]{min-height:40px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font:inherit;font-size:16px;color:var(--ink)}
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
@@ -58,7 +58,7 @@ td.nm{color:var(--mut);font-size:13px}
 .vd.flag{color:var(--acc)}.vd.up{color:var(--up)}.vd.flat,.vd.down{color:var(--mut)}
 input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc)}
 .sel{position:sticky;bottom:0;background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
-.sel button{min-height:40px;padding:6px 14px;border-radius:10px;border:0;background:var(--acc);color:#fff;font:inherit;font-weight:600;cursor:pointer}
+.sel button{min-height:40px;padding:6px 14px;border-radius:10px;border:0;background:var(--buy);color:#fff;font:inherit;font-weight:600;cursor:pointer}
 .sel button.ghost{background:transparent;border:1px solid var(--bg);color:var(--bg)}
 .sel code{overflow-wrap:anywhere;font-size:13px}
 .note{font-size:13px;color:var(--mut);margin:8px 0 0}
@@ -77,13 +77,14 @@ details summary{cursor:pointer;color:var(--mut);font-size:14px}
   <span class="updbadge" id="updbadge" hidden></span>
 </nav>
 <style>
-.appnav{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:8px max(4vw,16px);background:var(--ink);color:var(--bg)}
+.appnav{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:8px max(4vw,16px);background:var(--card);color:var(--ink);border-bottom:1px solid var(--line)}
 .appnav .appname{font:600 15px/1 "Space Grotesk","Noto Sans KR",sans-serif;margin-right:12px}
-.appnav a{color:var(--bg);text-decoration:none;padding:8px 12px;border-radius:8px;font-size:14px;min-height:36px;display:inline-flex;align-items:center}
-.appnav a[aria-current=page]{background:var(--bg);color:var(--ink);font-weight:600}
+.appnav a{color:var(--mut);text-decoration:none;padding:8px 12px;border-radius:8px;font-size:14px;min-height:36px;display:inline-flex;align-items:center}
+.appnav a[aria-current=page]{background:var(--ink);color:var(--card);font-weight:600}
+.appnav a:hover{background:var(--neutralbg)}.appnav a[aria-current=page]:hover{background:var(--ink)}
 .appnav a:focus-visible{outline:3px solid var(--acc)}
 .autost{margin-left:auto;font-size:13px;opacity:.92;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw}
-.updbadge{margin-left:8px;font-size:13px;background:var(--acc);color:#fff;padding:4px 10px;border-radius:99px;cursor:pointer}
+.updbadge{margin-left:8px;font-size:13px;background:var(--buy);color:#fff;padding:4px 10px;border-radius:99px;cursor:pointer}
 </style>
 <script>
 {

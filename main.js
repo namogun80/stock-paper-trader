@@ -447,7 +447,7 @@ function createWindow() {
     height: 900,
     minWidth: 380,
     title: '모의투자 백테스터',
-    backgroundColor: '#dff1f7',
+    backgroundColor: '#f5f4f0',
     icon: iconPath('icon256.png'),
     show: !(process.argv.includes('--hidden') && autoCfg().tray),
     webPreferences: {

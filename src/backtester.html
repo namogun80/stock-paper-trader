@@ -13,7 +13,7 @@
    PICTURE: the equity curve (strategy vs buy-and-hold) with drawdown beneath, live as you change settings.
    COLOUR and TYPE: ice ground, deep ink, one hot pink for the strategy; Space Grotesk figures, Inter/Noto Sans KR text.
    LAYOUT: ticket controls at left, result + curve at right; signals, price chart and trade log below. */
-:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#dff1f7);--mut:light-dark(#45616c,#8fb3c0);--card:light-dark(#f4fbfd,#0b2f3d);--line:light-dark(#b9d9e4,#1d4a5a);--acc:#ff2e7e;--buy:light-dark(#0b4f8a,#6fc3ff);--bh:light-dark(#7d98a3,#6d8f9c)}
+:root{color-scheme:light dark;--bg:light-dark(#f5f4f0,#1c1c1b);--ink:light-dark(#1f1f1e,#ececea);--mut:light-dark(#6b6a66,#a3a29c);--card:light-dark(#ffffff,#262625);--line:light-dark(#e4e2dc,#3b3b39);--acc:light-dark(#c5352c,#f2837b);--buy:light-dark(#185fa5,#78b4ee);--up:light-dark(#185fa5,#78b4ee);--gain:light-dark(#2e7d32,#81c784);--bh:light-dark(#a09e98,#77766f);--fl:light-dark(#a09e98,#77766f);--accbg:light-dark(rgba(55,138,221,.12),rgba(55,138,221,.22));--dangerbg:light-dark(rgba(226,75,74,.12),rgba(226,75,74,.22));--neutralbg:light-dark(#efeee9,#2f2f2d);--zone:light-dark(rgba(226,75,74,.07),rgba(226,75,74,.13))}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,"Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
@@ -41,7 +41,7 @@ button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink);font-we
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:14px}
 .kpi b{display:block;font:600 clamp(22px,2.6vw,30px)/1.1 "Space Grotesk",sans-serif;white-space:nowrap}
 .kpi span{font-size:13px;color:var(--mut)}
-.big b{font-size:clamp(30px,4vw,44px);color:var(--acc)}
+.big b{font-size:clamp(30px,4vw,44px);color:var(--ink)}
 .kpi.big{grid-column:span 2}.kpi b{overflow-wrap:anywhere}
 .neg{color:var(--acc)}
 .fig{position:relative;min-height:320px}.fig.sm{min-height:110px}
@@ -63,11 +63,11 @@ details summary{cursor:pointer;font-size:14px;color:var(--mut);min-height:32px}
 .wlchips .w button{min-height:28px;min-width:28px;padding:0;border:0;background:none;font-size:15px;color:var(--mut)}
 .wladd{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;margin-top:8px}.wladd input{width:100%;min-height:40px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px}.wladd button{min-height:40px}
 .scope{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;font-size:13px;color:var(--mut)}.scope button{min-height:36px;padding:4px 10px;font-size:13px;border-radius:99px}.scope button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.star{background:none;border:0;min-height:32px;min-width:32px;padding:0;font-size:17px;color:var(--mut);cursor:pointer}.star.on{color:#e8a10f}
+.star{background:none;border:0;min-height:32px;min-width:32px;padding:0;font-size:17px;color:var(--mut);cursor:pointer}.star.on{color:#d4920a}
 .sb{width:100%;min-width:640px;border-collapse:collapse;font-size:14px}.sb th{color:var(--mut);font-weight:500;font-size:13px;text-align:left;padding:8px;border-bottom:1px solid var(--line);white-space:nowrap}
 .sb td{padding:8px;border-bottom:1px solid var(--line);white-space:nowrap}.sb tr.det td{white-space:normal}.sb .detg div{overflow-wrap:anywhere}.sb tr.rw{cursor:pointer}.sb tr.rw:hover{background:var(--bg)}
-.sg{font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;border:1px solid var(--line)}.sg.buy{background:var(--buy);color:var(--bg);border-color:var(--buy)}.sg.sell{background:var(--acc);color:#fff;border-color:var(--acc)}.sg.hold{color:var(--ink)}.sg.wait{color:var(--mut);border-color:transparent}
-.stale{color:#b7791f;font-size:12px}.up{color:var(--buy)}.dn{color:var(--acc)}
+.sg{font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;border:1px solid var(--line)}.sg.buy{background:var(--accbg);color:var(--buy);border-color:transparent}.sg.sell{background:var(--dangerbg);color:var(--acc);border-color:transparent}.sg.hold{background:var(--neutralbg);color:var(--ink);border-color:transparent}.sg.wait{color:var(--mut);border-color:transparent}
+.stale{color:#b7791f;font-size:12px}.up{color:var(--gain)}.dn{color:var(--acc)}
 .pxopt{display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:13px}.pxopt label{display:flex;gap:4px;align-items:center;margin:0;color:var(--ink)}.pxopt input{width:18px;height:18px;accent-color:var(--acc)}.pxopt select{width:auto}
 .mylg i.o{width:10px;height:10px;border-radius:50%;margin-right:4px}.mylg i.o.b{background:var(--buy)}.mylg i.o.s{background:var(--acc)}
 .trf{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;align-items:end}.trf label{margin:0 0 3px;font-size:13px}.trf input,.trf select{width:100%;min-height:42px;padding:6px 8px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px}
@@ -82,7 +82,7 @@ details summary{cursor:pointer;font-size:14px;color:var(--mut);min-height:32px}
 .libbtn{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}.libbtn button{font-size:14px;min-height:40px;padding:6px 8px}
 .rsum{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:0 0 12px}
 .rsum div{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px}.rsum b{display:block;font:600 24px/1.1 "Space Grotesk",sans-serif}.rsum span{font-size:13px;color:var(--mut)}
-.rsum .hot b{color:var(--acc)}
+.rsum .hot b{color:var(--buy)}
 .rbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
 .rbar .rf{min-height:38px;padding:6px 12px;border-radius:99px;font-size:14px}.rbar .rf[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .rbar input{width:150px;min-height:38px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;font-size:15px}
@@ -103,7 +103,7 @@ details summary{cursor:pointer;font-size:14px;color:var(--mut);min-height:32px}
 .rch{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .rch b{font:600 20px/1.2 "Space Grotesk",sans-serif}
 .badge{font-size:13px;font-weight:600;padding:2px 9px;border-radius:99px;white-space:nowrap;border:1px solid var(--line)}
-.badge.rec{background:var(--acc);color:#fff;border-color:var(--acc)}.badge.watch{color:var(--buy);border-color:var(--buy)}
+.badge.rec{background:var(--dangerbg);color:var(--acc);border-color:transparent}.badge.watch{background:var(--accbg);color:var(--buy);border-color:transparent}
 .bar{height:6px;border-radius:3px;background:var(--line);margin:8px 0 10px;overflow:hidden}.bar i{display:block;height:100%;background:var(--acc)}
 .rl{list-style:none;padding:0;margin:0;font-size:13px}.rl li{display:grid;grid-template-columns:18px minmax(0,1fr);gap:4px;padding:2px 0}
 .rl .y{color:var(--buy);font-weight:700}.rl .x{color:var(--acc);font-weight:700}.rl .u{color:var(--mut)}
@@ -128,13 +128,14 @@ details summary{cursor:pointer;font-size:14px;color:var(--mut);min-height:32px}
   <span class="updbadge" id="updbadge" hidden></span>
 </nav>
 <style>
-.appnav{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:8px max(4vw,16px);background:var(--ink);color:var(--bg)}
+.appnav{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:8px max(4vw,16px);background:var(--card);color:var(--ink);border-bottom:1px solid var(--line)}
 .appnav .appname{font:600 15px/1 "Space Grotesk","Noto Sans KR",sans-serif;margin-right:12px}
-.appnav a{color:var(--bg);text-decoration:none;padding:8px 12px;border-radius:8px;font-size:14px;min-height:36px;display:inline-flex;align-items:center}
-.appnav a[aria-current=page]{background:var(--bg);color:var(--ink);font-weight:600}
+.appnav a{color:var(--mut);text-decoration:none;padding:8px 12px;border-radius:8px;font-size:14px;min-height:36px;display:inline-flex;align-items:center}
+.appnav a[aria-current=page]{background:var(--ink);color:var(--card);font-weight:600}
+.appnav a:hover{background:var(--neutralbg)}.appnav a[aria-current=page]:hover{background:var(--ink)}
 .appnav a:focus-visible{outline:3px solid var(--acc)}
 .autost{margin-left:auto;font-size:13px;opacity:.92;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw}
-.updbadge{margin-left:8px;font-size:13px;background:var(--acc);color:#fff;padding:4px 10px;border-radius:99px;cursor:pointer}
+.updbadge{margin-left:8px;font-size:13px;background:var(--buy);color:#fff;padding:4px 10px;border-radius:99px;cursor:pointer}
 </style>
 <script>
 {
@@ -218,7 +219,7 @@ ALPHA,14.2,1.3,18,22,30,45,210,2.1</pre><button type="button" id="fcopy">형식 
   <section>
     <div class="kpis" id="kpis"></div>
     <div class="card">
-      <div class="legend"><span><i style="background:var(--acc)"></i>전략</span><span><i style="background:var(--bh)"></i>매수 후 보유</span></div>
+      <div class="legend"><span><i style="background:var(--buy)"></i>전략</span><span><i style="background:var(--bh)"></i>매수 후 보유</span></div>
       <div class="fig" id="eqf"><svg id="eq" role="img" aria-label="자산 추이"></svg><div class="tip" id="tip"></div></div>
       <div class="legend" style="margin-top:10px"><span>낙폭(최고점 대비)</span></div>
       <div class="fig sm"><svg id="dd" role="img" aria-label="낙폭"></svg></div>
@@ -378,7 +379,7 @@ function axes(W,H,L,sc,dates){const narrow=W<520;let g='';for(let k=0;k<=3;k++){
   const n=dates.length,pts=narrow?[0,n-1]:[0,Math.floor(n/2),n-1];pts.forEach((i,k)=>{const x=L+(W-L)*i/Math.max(1,n-1);g+=`<text x="${x}" y="${H-4}" font-size="12" fill="var(--mut)" text-anchor="${k===0?'start':k===pts.length-1?'end':'middle'}">${esc(dates[i])}</text>`});return g}
 function drawEq(){const s=$('eq');if(!combo)return;const W=s.clientWidth,H=s.clientHeight,L=W<520?4:48,{dates,S,B}=combo;
   const sc=scale(S.concat(B),H-18,10),X=i=>L+(W-L)*i/Math.max(1,S.length-1);
-  s.innerHTML=axes(W,H,L,sc,dates)+`<path d="${path(B,X,sc.y)}" fill="none" stroke="var(--bh)" stroke-width="1.6"/><path d="${path(S,X,sc.y)}" fill="none" stroke="var(--acc)" stroke-width="2.4"/><line id="hl" y1="0" y2="${H-18}" stroke="var(--mut)" stroke-dasharray="3 3" visibility="hidden"/><rect x="${L}" width="${W-L}" height="${H}" fill="transparent" id="hov"/>`;
+  s.innerHTML=axes(W,H,L,sc,dates)+`<path d="${path(B,X,sc.y)}" fill="none" stroke="var(--bh)" stroke-width="1.6"/><path d="${path(S,X,sc.y)}" fill="none" stroke="var(--buy)" stroke-width="2.4"/><line id="hl" y1="0" y2="${H-18}" stroke="var(--mut)" stroke-dasharray="3 3" visibility="hidden"/><rect x="${L}" width="${W-L}" height="${H}" fill="transparent" id="hov"/>`;
   const hv=$('hov'),hl=$('hl'),tp=$('tip');
   const mv=e=>{const r=s.getBoundingClientRect(),x=(e.touches?e.touches[0].clientX:e.clientX)-r.left,i=Math.max(0,Math.min(S.length-1,Math.round((x-L)/(W-L)*(S.length-1))));
     hl.setAttribute('x1',X(i));hl.setAttribute('x2',X(i));hl.setAttribute('visibility','visible');
