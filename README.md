@@ -26,12 +26,14 @@
 
 ## 새 버전 배포하는 방법 (개발자용)
 
+`package.json`의 `version`을 올려서 main에 푸시하면 GitHub Actions가 설치 파일을 빌드해 Releases에 게시합니다. 이미 같은 버전의 릴리스가 있으면 건너뜁니다.
+
 ```bash
-npm version patch        # package.json 버전 올리기 + v0.1.1 같은 태그 생성
-git push --follow-tags   # 태그를 올리면 GitHub Actions가 설치 파일을 빌드해 Releases에 게시
+npm version patch --no-git-tag-version   # 예: 0.1.0 → 0.1.1
+git commit -am "v0.1.1" && git push
 ```
 
-태그와 `package.json`의 버전이 다르면 빌드가 멈춥니다. 게시가 끝나면 이미 설치된 앱들이 다음 실행 때 업데이트를 받습니다.
+`v0.1.1` 같은 태그를 푸시해도 됩니다(태그와 `package.json` 버전이 다르면 빌드가 멈춥니다). 게시가 끝나면 이미 설치된 앱들이 다음 실행 때 업데이트를 받습니다.
 
 ## 개발
 
