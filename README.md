@@ -54,7 +54,10 @@ src/           backtester.html · screener.html · settings.html
 
 ## CSV 데이터 보관함
 
-- 기본 위치: `문서\StockPaperTrader\prices` (설정에서 바꿀 수 있어요)
+- 기본 위치: [Google Drive for desktop](https://www.google.com/drive/download/)이 설치돼 있으면 `내 드라이브\StockPaperTrader\prices`, 없으면 `문서\StockPaperTrader\prices` (설정에서 바꿀 수 있어요)
+- **PC와 노트북 공유**: 두 컴퓨터에 Google Drive for desktop을 같은 계정으로 설치하면 같은 CSV를 같이 써요. 한쪽에서 EODHD로 받은 시세를 다른 쪽에서 다시 받지 않아요. 설정의 ‘구글 드라이브로 옮기기’는 기존 CSV도 복사해 와요.
+- 앱을 켜면 보관함의 CSV를 모두 읽어 추천과 백테스트를 바로 계산해요(EODHD 요청 없음). 최신 거래일이 빠진 종목은 ‘최신화’ 버튼으로 부족한 날짜만 받아요.
+- S&P 500 스크리너도 같은 보관함을 써요. 보관함에 없거나 오래된 종목만 EODHD에서 받아요.
 - 종목마다 `AAPL.US.csv`처럼 파일 하나: `Date,Open,High,Low,Close,Adjusted_close,Volume`
 - 불러오기를 누르면 보관함의 CSV를 먼저 쓰고, 마지막으로 끝난 미국 거래일이 빠진 종목만 EODHD에서 마지막 날짜 7일 전부터 받아 덧붙여요(종목당 1회). 오늘 이미 최신이면 요청을 쓰지 않아요.
 - 배당·분할로 수정주가가 바뀌었으면 예전 행의 `Adjusted_close`를 같은 비율로 다시 맞춰요.

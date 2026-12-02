@@ -72,20 +72,65 @@ ipcMain.handle('eod:history', async (_e, ticker, opts) => {
 const cfgFile = () => path.join(app.getPath('userData'), 'config.json');
 function readCfg() { try { return JSON.parse(fs.readFileSync(cfgFile(), 'utf8')); } catch (e) { return {}; } }
 function writeCfg(c) { fs.writeFileSync(cfgFile(), JSON.stringify(c, null, 2)); }
+// Google Drive for desktop가 만든 '내 드라이브' 폴더를 찾아요 (드라이브 문자 G: 등, 또는 사용자 폴더 미러링)
+function detectDrive() {
+  const names = ['My Drive', '내 드라이브'];
+  const roots = [];
+  if (process.platform === 'win32') {
+    for (const l of 'GHIJKLMNOPQRSTUVWXYZDEF') for (const n of names) roots.push(l + ':\\' + n);
+  }
+  for (const n of names) roots.push(path.join(app.getPath('home'), n), path.join(app.getPath('home'), 'Google Drive', n));
+  roots.push(path.join(app.getPath('home'), 'Google Drive'));
+  for (const r of roots) { try { if (fs.statSync(r).isDirectory()) return r; } catch (e) { /* next */ } }
+  return null;
+}
+const driveDataDir = (root) => path.join(root, 'StockPaperTrader', 'prices');
+const localDataDir = () => path.join(app.getPath('documents'), 'StockPaperTrader', 'prices');
+function isOnDrive(dir) { const r = detectDrive(); return !!r && path.resolve(dir).toLowerCase().startsWith(path.resolve(r).toLowerCase()); }
+// 예전 폴더의 CSV 중 새 폴더에 없는 것만 복사해요 (덮어쓰지 않음)
+function migrate(from, to) {
+  let n = 0;
+  try {
+    if (!fs.existsSync(from) || path.resolve(from) === path.resolve(to)) return 0;
+    fs.mkdirSync(to, { recursive: true });
+    for (const f of fs.readdirSync(from)) {
+      if (!/\.csv$/i.test(f)) continue;
+      const dst = path.join(to, f);
+      if (!fs.existsSync(dst)) { fs.copyFileSync(path.join(from, f), dst); n++; }
+    }
+  } catch (e) { /* ignore */ }
+  return n;
+}
 function dataDir() {
   const c = readCfg();
-  return c.dataDir || path.join(app.getPath('documents'), 'StockPaperTrader', 'prices');
+  if (c.dataDir) return c.dataDir;
+  // 처음 실행: 구글 드라이브가 있으면 거기를 기본으로 쓰고, 예전 PC 폴더의 CSV를 옮겨 와요
+  const root = detectDrive();
+  const dir = root ? driveDataDir(root) : localDataDir();
+  if (root) { migrate(localDataDir(), dir); c.dataDir = dir; try { writeCfg(c); } catch (e) { /* ignore */ } }
+  return dir;
 }
 const fetchDaily = (sym, from) => eodGet('/eod/' + encodeURIComponent(sym), { period: 'd', from, order: 'a' });
 
 ipcMain.handle('lib:dir', () => dataDir());
+ipcMain.handle('lib:info', () => { const dir = dataDir(); return { dir, isDrive: isOnDrive(dir), driveRoot: detectDrive(), lastSession: store.lastSessionDate() }; });
+ipcMain.handle('lib:useDrive', () => {
+  const root = detectDrive();
+  if (!root) throw new Error('Google Drive for desktop의 ‘내 드라이브’ 폴더를 찾지 못했어요. 먼저 설치하고 로그인해 주세요.');
+  const from = dataDir(), to = driveDataDir(root);
+  fs.mkdirSync(to, { recursive: true });
+  const moved = migrate(from, to);
+  const c = readCfg(); c.dataDir = to; writeCfg(c);
+  return { dir: to, copied: moved };
+});
 ipcMain.handle('lib:chooseDir', async () => {
   const r = await dialog.showOpenDialog(win, { title: 'CSV를 저장할 폴더 선택', defaultPath: dataDir(), properties: ['openDirectory', 'createDirectory'] });
   if (r.canceled || !r.filePaths[0]) return dataDir();
+  migrate(dataDir(), r.filePaths[0]);
   const c = readCfg(); c.dataDir = r.filePaths[0]; writeCfg(c);
   return c.dataDir;
 });
-ipcMain.handle('lib:resetDir', () => { const c = readCfg(); delete c.dataDir; writeCfg(c); return dataDir(); });
+ipcMain.handle('lib:resetDir', () => { const c = readCfg(); c.dataDir = localDataDir(); writeCfg(c); return c.dataDir; });
 ipcMain.handle('lib:list', () => store.list(dataDir()));
 ipcMain.handle('lib:open', async () => { fs.mkdirSync(dataDir(), { recursive: true }); const e = await shell.openPath(dataDir()); if (e) throw new Error(e); return true; });
 // tickers를 보관함에서 꺼내 줘요. 오래됐으면 EODHD에서 부족한 날짜만 받아 덧붙여요.

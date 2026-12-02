@@ -8,6 +8,8 @@ contextBridge.exposeInMainWorld('api', {
   eodHistory: (ticker, opts) => ipcRenderer.invoke('eod:history', ticker, opts),
   version: () => ipcRenderer.invoke('app:version'),
   libDir: () => ipcRenderer.invoke('lib:dir'),
+  libInfo: () => ipcRenderer.invoke('lib:info'),
+  libUseDrive: () => ipcRenderer.invoke('lib:useDrive'),
   libChooseDir: () => ipcRenderer.invoke('lib:chooseDir'),
   libResetDir: () => ipcRenderer.invoke('lib:resetDir'),
   libList: () => ipcRenderer.invoke('lib:list'),

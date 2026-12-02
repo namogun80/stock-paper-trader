@@ -110,10 +110,18 @@ details summary{cursor:pointer;font-size:14px;color:var(--mut);min-height:32px}
   <h1>모의투자 백테스터</h1>
   <p class="sub">종목별 CSV 보관함(EODHD에서 받아 자동 저장·갱신)이나 직접 올린 CSV로 매매 전략을 가상으로 돌려 보고, 자산 추이와 수익률을 계산해요. 신호는 전날 종가로 정하고 다음 날 시가에 체결해요.</p>
 </div>
+<div class="band" style="padding-top:0">
+  <div class="card" id="rec">
+    <div class="head2"><h2>추천 종목</h2><select id="book" aria-label="투자서 규칙 선택"></select></div>
+    <p class="sub" id="bookinfo" style="margin-bottom:12px"></p>
+    <div class="recs" id="recs"></div>
+    <p class="note" id="recnote"></p>
+  </div>
+</div>
 <div class="band grid" style="padding-top:0">
   <form class="card ticket" id="tk" onsubmit="return false">
     <h3>데이터</h3>
-    <div class="file"><input type="file" id="files" accept=".csv,text/csv" multiple aria-label="CSV 파일 선택"><button type="button" id="sample">샘플 데이터</button></div>
+    <div class="file"><input type="file" id="files" accept=".csv,text/csv" multiple aria-label="CSV 파일 선택"></div>
     <div class="chips" id="chips"></div>
     <p class="note">종목마다 CSV 파일 하나를 올려 주세요(Yahoo Finance 일봉 형식: Date, Open, High, Low, Close). 파일 이름이 종목명이 돼요.</p>
     <label for="ffile">재무 데이터 CSV (선택)</label>
@@ -129,6 +137,7 @@ ALPHA,14.2,1.3,18,22,30,45,210,2.1</pre><button type="button" id="fcopy">형식 
     <details id="libbox" style="margin-top:8px"><summary>보관함 종목 <span id="libn"></span></summary>
       <div id="liblist" class="lib"></div>
       <div class="libbtn"><button type="button" id="libuse">선택 분석</button><button type="button" id="libupd">선택 최신화</button><button type="button" id="libdel">선택 삭제</button><button type="button" id="libopen">폴더 열기</button></div>
+      <button type="button" class="pri" id="libsync" hidden style="width:100%;margin-top:6px;font-size:14px"></button>
       <p class="note" id="libdir"></p>
     </details>
     <h3>전략</h3>
@@ -159,13 +168,7 @@ ALPHA,14.2,1.3,18,22,30,45,210,2.1</pre><button type="button" id="fcopy">형식 
   </section>
 </div>
 <div class="band" style="padding-top:0">
-  <div class="card" id="rec">
-    <div class="head2"><h2>추천 종목</h2><select id="book" aria-label="투자서 규칙 선택"></select></div>
-    <p class="sub" id="bookinfo" style="margin-bottom:12px"></p>
-    <div class="recs" id="recs"></div>
-    <p class="note" id="recnote"></p>
-  </div>
-  <div class="card sec">
+  <div class="card">
     <h2>오늘의 신호</h2>
     <table class="stack"><thead><tr><th>종목</th><th>마지막 날짜</th><th class="n">종가</th><th>신호</th><th class="n">전략 수익률</th><th class="n">보유 수익률</th></tr></thead><tbody id="sigs"></tbody></table>
     <p class="note">데이터의 마지막 날 종가 기준이에요. ‘매수 신호’와 ‘매도 신호’는 다음 거래일 시가에 체결될 주문이에요.</p>
@@ -187,7 +190,7 @@ ALPHA,14.2,1.3,18,22,30,45,210,2.1</pre><button type="button" id="fcopy">형식 
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const PDEF={ma:[['short','단기 이동평균(일)',20],['long','장기 이동평균(일)',60]],rsi:[['n','RSI 기간(일)',14],['lo','매수 기준(이하)',30],['hi','매도 기준(이상)',70]],bb:[['n','기간(일)',20],['k','표준편차 배수',2]],macd:[['f','빠른 EMA',12],['s','느린 EMA',26],['g','시그널',9]]};
-let data=[],isSample=true,results=[],combo=null;
+let data=[],isSample=false,srcLabel='',results=[],combo=null;
 let store={};try{store=JSON.parse(localStorage.getItem('bt')||'{}')}catch(e){}
 const save=()=>{try{const o={strat:$('strat').value,cap:$('cap').value,cur:$('cur').value,fee:$('fee').value,slip:$('slip').value,p:{}};document.querySelectorAll('#params input').forEach(i=>o.p[i.id]=i.value);localStorage.setItem('bt',JSON.stringify(o))}catch(e){}};
 
@@ -264,7 +267,7 @@ const pct=v=>(v>=0?'+':'')+(v*100).toFixed(2)+'%';
 const cls=v=>v<0?' class="neg"':'';
 
 function run(){
-  if(!data.length)return;const st=$('strat').value,P=params();
+  if(!data.length){emptyState();return}const st=$('strat').value,P=params();
   if(st==='ma'&&P.short>=P.long){$('err').textContent='단기 이동평균은 장기보다 짧아야 해요.';return}
   $('err').textContent='';
   const cap=Math.max(1,parseFloat($('cap').value)||10000),fee=(parseFloat($('fee').value)||0)/100,slip=(parseFloat($('slip').value)||0)/100,per=cap/data.length;
@@ -289,7 +292,7 @@ function run(){
   const all=results.flatMap(r=>r.tr).sort((a,b)=>a.d<b.d?1:-1);
   $('log').innerHTML=all.length?all.map(t=>`<tr><td>${esc(t.d)}</td><td>${esc(t.t)}</td><td><span class="sig ${t.side==='매수'?'b':'s'}">${t.side}</span></td><td class="n">${esc(money(t.p))}</td><td class="n">${t.q.toLocaleString()}</td><td class="n"${t.pnl!=null?cls(t.pnl):''}>${t.pnl==null?'–':(t.pnl>=0?'+':'')+esc(money(t.pnl))}</td></tr>`).join(''):'<tr><td colspan="6">이 설정으로는 거래가 없었어요.</td></tr>';
   const sel=$('tsel').value;$('tsel').innerHTML=results.map(r=>`<option${r.t===sel?' selected':''}>${esc(r.t)}</option>`).join('');
-  $('src').textContent=(isSample?'샘플 데이터(가상의 종목 8개, 무작위로 생성한 가격)로 계산한 결과예요. 실제 종목 CSV를 올리면 그 데이터로 다시 계산해요.':'업로드한 CSV로 계산한 결과예요.')+` 기간: ${dates[0]} ~ ${dates[dates.length-1]} (${dates.length}거래일).`;
+  $('src').textContent=(srcLabel||'불러온 데이터로')+' 계산한 결과예요.'+` 기간: ${dates[0]} ~ ${dates[dates.length-1]} (${dates.length}거래일).`;
   $('chips').innerHTML=data.map(d=>`<span class="chip">${esc(d.t)} · ${d.rows.length}일</span>`).join('');
   save();drawAll();renderRec();
 }
@@ -395,7 +398,7 @@ function renderRec(){
     <div class="bar"><i style="width:${o.sc==null?0:Math.round(o.sc*100)}%"></i></div>
     <ul class="rl">${o.res.map(z=>(id==='all'?`<li><span class="bk">${esc(z.b.a)}</span></li>`:'')+z.r.map(([l,v])=>`<li><span class="${v==null?'u':v?'y':'x'}">${v==null?'–':v?'✓':'✕'}</span><span>${esc(l)}</span></li>`).join('')).join('')}</ul></div>`).join('');
   const nf=data.filter(d=>funds[d.t.toUpperCase()]).length;
-  $('recnote').textContent=(isSample?'샘플 데이터라 종목명과 가격, 재무 수치가 모두 가상이에요. ':'')+(nf<data.length?`재무 데이터가 있는 종목은 ${nf}/${data.length}개예요. 없는 종목의 재무 규칙은 ‘–’(판단 불가)로 표시하고 점수에서 빼요. `:'')+'상대강도(RS)와 마법공식 순위는 올린 종목끼리 비교한 값이라 종목이 많을수록 정확해져요. 책의 규칙을 기계적으로 적용한 결과일 뿐 투자 권유가 아니에요.';
+  $('recnote').textContent=(nf<data.length?`재무 데이터가 있는 종목은 ${nf}/${data.length}개예요. 없는 종목의 재무 규칙은 ‘–’(판단 불가)로 표시하고 점수에서 빼요. `:'')+'상대강도(RS)와 마법공식 순위는 올린 종목끼리 비교한 값이라 종목이 많을수록 정확해져요. 책의 규칙을 기계적으로 적용한 결과일 뿐 투자 권유가 아니에요.';
 }
 const ro=new ResizeObserver(()=>drawAll());['eq','dd','px'].forEach(id=>ro.observe($(id)));
 
@@ -407,13 +410,12 @@ $('strat').addEventListener('change',()=>{renderParams();run()});
 $('tk').addEventListener('input',e=>{if(e.target.type!=='file')run()});
 $('cur').addEventListener('change',run);
 $('tsel').addEventListener('change',drawPx);
-$('sample').addEventListener('click',()=>{data=sample();isSample=true;funds=sampleFunds();isSampleF=true;$('files').value='';$('ffile').value='';run()});
 $('book').addEventListener('change',()=>{try{localStorage.setItem('btbook',$('book').value)}catch(e){}renderRec()});
 $('ffile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{funds=parseFunds(await f.text());isSampleF=false;$('err').textContent='';renderRec()}catch(x){$('err').textContent=x.message}});
 $('fcopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('ftpl').textContent);$('fcopy').textContent='복사했어요'}catch(e){$('fcopy').textContent='복사가 막혔어요. 직접 선택해 주세요'}});
 $('files').addEventListener('change',async e=>{const fs=[...e.target.files];if(!fs.length)return;const out=[],errs=[];
   for(const f of fs){try{out.push(parseCSV(await f.text(),f.name))}catch(x){errs.push(x.message)}}
-  if(out.length){data=out;isSample=false;run()}
+  if(out.length){data=out;isSample=false;srcLabel='직접 올린 CSV로';run()}
   if(out.length&&window.api){let saved=0;for(const d of out){try{await window.api.libSave(d.t,d.rows);saved++}catch(x){errs.push(d.t+' 보관 실패: '+clean(x))}}
     if(saved){$('eodst').textContent=`올린 CSV ${saved}개를 보관함에도 저장했어요.`;refreshLib()}}
   $('err').textContent=errs.join(' / ')});
@@ -425,8 +427,14 @@ try{const pre=localStorage.getItem('bt_tickers');if(pre){$('eodt').value=pre;loc
 async function refreshLib(){if(!window.api)return;
   try{const L=await window.api.libList();$('libn').textContent=`(${L.length}개)`;
     $('liblist').innerHTML=L.length?L.map(x=>`<label><input type="checkbox" value="${esc(x.sym)}"><span><b>${esc(shortSym(x.sym))}</b> <small>${x.rows}일</small></span><small>${esc(x.first||'')} ~ ${esc(x.last||'')}</small></label>`).join(''):'<p class="note" style="margin:8px">아직 저장된 CSV가 없어요.</p>';
-    $('libdir').textContent='저장 위치: '+await window.api.libDir()}catch(e){$('libdir').textContent=clean(e)}}
+    await syncNote()}catch(e){$('libdir').textContent=clean(e)}}
 const picked=()=>[...document.querySelectorAll('#liblist input:checked')].map(i=>i.value);
+function emptyState(){
+  $('kpis').innerHTML='<div class="kpi" style="grid-column:1/-1"><b style="font-size:22px">아직 분석할 데이터가 없어요</b><span>왼쪽 ‘데이터 보관함’에 티커를 입력하고 불러오기를 누르거나, S&amp;P 500 스크리너에서 종목을 골라 보내 주세요. 받은 시세는 CSV로 저장돼서 다음부터는 다시 받지 않아요.</span></div>';
+  ['eq','dd','px'].forEach(id=>$(id).innerHTML='');['sigs','log'].forEach(id=>$(id).innerHTML='');$('recs').innerHTML='';$('recnote').textContent='';$('bookinfo').textContent='';$('src').textContent='';$('chips').innerHTML=''}
+async function syncNote(){if(!window.api)return;try{const i=await window.api.libInfo(),L=await window.api.libList();const stale=L.filter(x=>x.last&&x.last<i.lastSession).length;
+  $('libsync').hidden=!stale;$('libsync').textContent=`최신 거래일(${i.lastSession})이 빠진 ${stale}개 최신화 (EODHD ${stale}회)`;
+  $('libdir').innerHTML=`저장 위치: ${esc(i.dir)} `+(i.isDrive?'<b style="color:var(--buy)">· 구글 드라이브 공유 중</b>':'<b style="color:var(--acc)">· 이 PC에만 저장 중 (설정에서 구글 드라이브로 바꿀 수 있어요)</b>')}catch(e){}}
 async function loadTickers(ts,opts){
   if(!window.api){$('err').textContent='보관함은 데스크톱 앱에서만 쓸 수 있어요.';return}
   if(!ts.length){$('err').textContent='종목을 입력하거나 보관함에서 골라 주세요.';return}
@@ -436,7 +444,8 @@ async function loadTickers(ts,opts){
   const ok=res.filter(r=>r.rows&&r.rows.length>=30),calls=res.reduce((a,r)=>a+(r.calls||0),0);
   const cnt={};res.forEach(r=>cnt[r.status]=(cnt[r.status]||0)+1);
   $('eodst').textContent=`${ok.length}/${res.length}개 준비됨 · `+Object.entries(cnt).map(([k,v])=>`${SL2[k]||k} ${v}`).join(', ')+` · EODHD 요청 ${calls}회`;
-  if(ok.length){data=ok.map(r=>({t:shortSym(r.sym),rows:r.rows}));isSample=false;$('files').value='';run()}
+  if(ok.length){data=ok.map(r=>({t:shortSym(r.sym),rows:r.rows}));isSample=false;srcLabel=`보관함 CSV ${ok.length}개 종목으로`;$('files').value='';run()}
+  await syncNote()
   const errs=res.filter(r=>r.error).map(r=>`${shortSym(r.sym)}: ${r.status==='stale'?'최신화 실패, 저장된 데이터로 분석 — ':''}${r.error}`).concat(res.filter(r=>r.rows&&r.rows.length<30).map(r=>`${shortSym(r.sym)}: 데이터가 30일치 미만`));
   $('err').textContent=errs.join(' / ');refreshLib()}
 $('eodgo').addEventListener('click',()=>loadTickers([...new Set($('eodt').value.split(/[\s,;]+/).map(x=>x.trim().toUpperCase()).filter(Boolean))]));
@@ -445,9 +454,13 @@ $('libupd').addEventListener('click',()=>loadTickers(picked(),{force:true}));
 $('libdel').addEventListener('click',async()=>{const p=picked();if(!p.length)return;const b=$('libdel');
   if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent=`${p.length}개 휴지통으로?`;setTimeout(()=>{b.dataset.armed='';b.textContent='선택 삭제'},5000);return}
   b.dataset.armed='';b.textContent='선택 삭제';try{const d=await window.api.libRemove(p);$('eodst').textContent=`${d.length}개 CSV를 휴지통으로 옮겼어요.`}catch(e){$('err').textContent=clean(e)}refreshLib()});
+$('libsync').addEventListener('click',async()=>{const L=await window.api.libList();loadTickers(L.map(x=>x.sym))});
 $('libopen').addEventListener('click',()=>window.api&&window.api.libOpen().catch(e=>$('err').textContent=clean(e)));
 if(window.api)refreshLib();else $('libbox').hidden=true;
-renderBooks();data=sample();funds=sampleFunds();run();
+$('libbox').open=true;
+renderBooks();funds={};isSampleF=false;emptyState();
+// 시작할 때 보관함의 CSV(실제 데이터)를 모두 읽어 추천까지 계산해요. EODHD 요청은 쓰지 않아요.
+(async()=>{if(!window.api)return;try{const L=await window.api.libList();if(L.length){$('eodst').textContent=`보관함 CSV ${L.length}개를 읽는 중…`;await loadTickers(L.map(x=>x.sym),{cacheOnly:true})}}catch(e){$('err').textContent=clean(e)}})();
 }
 </script>
 </body>
