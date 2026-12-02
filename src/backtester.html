@@ -130,6 +130,7 @@ details summary{cursor:pointer;font-size:14px;color:var(--mut);min-height:32px}
 .updbadge{margin-left:8px;font-size:13px;background:var(--buy);color:#fff;padding:4px 10px;border-radius:99px;cursor:pointer}
 </style>
 <style>@media(min-width:1440px){.band{max-width:min(96vw,2200px)!important}}</style>
+<style>.grp .gl{font-size:12px;color:var(--mut);margin:10px 0 4px}.grp .gl:first-child{margin-top:0}.grp .gb{display:flex;flex-wrap:wrap;gap:6px}.grp button{min-height:32px;padding:2px 10px;font-size:13px}.grp button small{opacity:.7;margin-left:3px}.grp button:disabled{opacity:.45;cursor:default}.rtab tr.notin td a{font-weight:400!important;color:var(--mut)!important}</style>
 <style id="mockup-match">
 /* 시안과 같은 글꼴·굵기·테두리 (나중 규칙이 앞의 규칙을 덮어요) */
 :root{--sans:system-ui,-apple-system,"Segoe UI","Malgun Gothic","맑은 고딕","Apple SD Gothic Neo","Noto Sans KR",sans-serif;--line2:light-dark(#cfcdc6,#4a4a47)}
@@ -193,11 +194,13 @@ input[type=checkbox],input[type=radio]{border:0!important;accent-color:var(--buy
     <h3>관심 종목</h3>
     <div class="wlchips" id="wlchips"></div>
     <div class="wladd"><input type="text" id="wlin" placeholder="티커 추가 (예: AAPL)" aria-label="관심 종목 추가" spellcheck="false"><button type="button" id="wlbtn">추가</button></div>
-    <div class="scope" role="group" aria-label="분석 대상"><span>분석 대상</span><button type="button" data-s="watch" id="scw">관심 종목</button><button type="button" data-s="all" id="sca">보관함 전체</button></div>
+    <h3>분석 대상</h3>
+    <div id="grp" class="grp" role="group" aria-label="분석 대상"></div>
+    <p class="note" id="grpsum" style="background:var(--neutralbg);border-radius:8px;padding:8px 10px;color:var(--ink)"></p>
     <p class="note" style="margin-top:6px">추천표·보관함·스크리너의 ☆로도 추가돼요. 목록은 보관함 폴더(구글 드라이브)에 저장돼요.</p>
     <h3>데이터</h3>
     <div class="file"><input type="file" id="files" accept=".csv,text/csv" multiple aria-label="CSV 파일 선택"></div>
-    <div class="chips" id="chips"></div>
+    <details id="dbox"><summary id="dsum" style="font-size:13px;color:var(--ink)">분석 중인 종목 없음</summary><div class="chips" id="chips"></div></details>
     <p class="note">종목마다 CSV 파일 하나를 올려 주세요(Yahoo Finance 일봉 형식: Date, Open, High, Low, Close). 파일 이름이 종목명이 돼요.</p>
     <label for="ffile">재무 데이터 CSV (선택)</label>
     <input type="file" id="ffile" accept=".csv,text/csv" aria-label="재무 데이터 CSV 선택" style="font-size:14px;max-width:100%">
@@ -386,7 +389,8 @@ function run(){
   const sel=$('tsel').value;$('tsel').innerHTML=results.map(r=>`<option${r.t===sel?' selected':''}>${esc(r.t)}</option>`).join('');
   $('src').textContent=(srcLabel||'불러온 데이터로')+' 계산한 결과예요.'+` 기간: ${dates[0]} ~ ${dates[dates.length-1]} (${dates.length}거래일).`;
   $('chips').innerHTML=data.map(d=>`<span class="chip">${esc(d.t)} · ${d.rows.length}일</span>`).join('');
-  save();drawAll();renderRec();drawBoard();renderTrades();
+  const ds=dates.length?`분석 중 ${data.length}종목 · ${dates.length}일 (${dates[0]} ~ ${dates[dates.length-1]})`:'';$('dsum').textContent=ds;
+  save();drawAll();if(!ALL.length)renderRec();else drawRec();drawBoard();renderTrades();
 }
 
 // ---------- charts ----------
@@ -432,8 +436,9 @@ function parseFunds(txt){const L=txt.replace(/^﻿/,'').split(/\r?\n/).filter(l=
   const o={};L.slice(1).forEach(l=>{const c=l.split(',');const t=String(c[ix.t]||'').replace(/"/g,'').trim().toUpperCase();if(!t)return;o[t]={};
     for(const k in M)if(k!=='t'&&ix[k]>=0){const v=parseFloat(String(c[ix[k]]).replace(/[",%]/g,''));if(isFinite(v))o[t][k]=v}});return o}
 const pctRank=(arr,v)=>{const xs=arr.filter(x=>x!=null);if(xs.length<2||v==null)return null;return xs.filter(x=>x<v).length/(xs.length-1)*100};
+const RECSRC=()=>ALL.length?ALL:data;
 function contexts(){
-  const cx=data.map(d=>{const R=d.rows,c=R.map(x=>x.c),n=c.length,L=n-1,s200=sma(c,200),w=R.slice(-252);
+  const cx=RECSRC().map(d=>{const R=d.rows,c=R.map(x=>x.c),n=c.length,L=n-1,s200=sma(c,200),w=R.slice(-252);
     const brk=(k)=>{if(n<k+6)return null;for(let i=L-4;i<=L;i++){let m=-1e18;for(let j=i-k;j<i;j++)m=Math.max(m,R[j].h);if(c[i]>m)return true}return false};
     const f=funds[d.t.toUpperCase()]||null,g=k=>f&&isFinite(f[k])?f[k]:null;
     return{t:d.t,n,last:c[L],s50:sma(c,50)[L],s150:sma(c,150)[L],s200:s200[L],s200m:L>=221?s200[L-21]:null,hi52:n>=200?Math.max(...w.map(x=>x.h)):null,lo52:n>=200?Math.min(...w.map(x=>x.l)):null,
@@ -490,7 +495,7 @@ let REC={out:[],books:[]},recF='main',openRec=new Set(),fullData=null;
 try{const f=localStorage.getItem('bt_recf');if(f==='all'||f==='main')recF=f}catch(e){}
 const dots=z=>z.r.map(([,v])=>`<i class="dt ${v==null?'u':v?'y':'n'}"></i>`).join('');
 let PEEK={},SECF='';
-async function loadPeek(){if(!window.api||!REC.out.length)return;try{const L=await window.api.coPeek(REC.out.map(o=>o.x.t));PEEK=Object.fromEntries(L.map(x=>[x.ticker,x]));drawRec()}catch(e){}}
+async function loadPeek(){if(!window.api||!REC.out.length)return;try{const L=await window.api.coPeek(REC.out.map(o=>o.x.t));PEEK=Object.fromEntries(L.map(x=>[x.ticker.replace(/\./g,'-'),x]));drawRec();drawGroups()}catch(e){}}
 function drawRec(){const {out,books}=REC,q=($('rq').value||'').trim().toUpperCase();
   const cnt=k=>out.filter(o=>o.v[1]===k).length,weak=out.filter(o=>o.known<o.total/2).length;
   $('rsum').innerHTML=`<div class="hot"><b>${cnt('rec')}</b><span>추천</span></div><div><b>${cnt('watch')}</b><span>관심</span></div><div><b>${out.filter(o=>o.v[0]==='제외').length}</b><span>제외</span></div><div><b>${weak}</b><span>판단 불가 많음</span></div>`;
@@ -505,10 +510,10 @@ function drawRec(){const {out,books}=REC,q=($('rq').value||'').trim().toUpperCas
       const pk=PEEK[o.x.t]||{};const det=open?`<tr class="det"><td colspan="${7+books.length}">${pk.line?`<div style="font-size:13px;margin-bottom:10px"><b>회사</b> · ${esc(pk.line)}${pk.ttm&&pk.ttm.rev?` · 매출 $${(pk.ttm.rev/1e9).toFixed(1)}B${pk.ttm.opMargin!=null?' · 영업이익률 '+(pk.ttm.opMargin*100).toFixed(0)+'%':''}`:''} · <a href="stock.html?t=${encodeURIComponent(o.x.t)}">종목 상세 ↗</a></div>`:''}<div class="detg">${o.res.map(z=>{const p=z.r.filter(q=>q[1]).length,kn=z.r.filter(q=>q[1]!=null).length,un=z.r.length-kn,bad=z.r.filter(q=>q[1]===false),unk=z.r.filter(q=>q[1]==null);
           return`<div><b>${esc(z.b.a)} ${p}/${kn}${un?` (판단 불가 ${un})`:''}</b>${!bad.length&&!unk.length?'<div class="ok">모든 조건 통과</div>':''}${bad.map(q=>`<div class="x">✕ ${esc(q[0])}</div>`).join('')}${!kn?`<div class="u">– 데이터가 없어 판단할 수 없어요 (재무 CSV 필요)</div>`:unk.map(q=>`<div class="u">– ${esc(q[0])}</div>`).join('')}</div>`}).join('')}</div>
         <div class="detb"><button type="button" data-act="chart" data-t="${esc(o.x.t)}">이 종목 차트 보기</button><button type="button" data-act="solo" data-t="${esc(o.x.t)}">백테스트에 이 종목만</button><button type="button" data-act="detail" data-t="${esc(o.x.t)}">종목 상세</button></div></td></tr>`:'';
-      return`<tr class="rw" tabindex="0" data-t="${esc(o.x.t)}" aria-expanded="${open}"><td>${starBtn(o.x.t)}</td><td>${k+1}</td><td><a href="stock.html?t=${encodeURIComponent(o.x.t)}" style="color:inherit;font-weight:500;text-decoration:none;border-bottom:.5px dashed var(--line2)">${esc(o.x.t)}</a></td><td style="white-space:nowrap">${esc(pk.industry||pk.sector||'–')}</td><td><span class="badge ${o.v[1]}">${o.v[0]}</span></td>
+      return`<tr class="rw${ALL.length&&!data.some(d=>d.t===o.x.t)?' notin':''}" tabindex="0" data-t="${esc(o.x.t)}" aria-expanded="${open}"><td>${starBtn(o.x.t)}</td><td>${k+1}</td><td><a href="stock.html?t=${encodeURIComponent(o.x.t)}" style="color:inherit;font-weight:500;text-decoration:none;border-bottom:.5px dashed var(--line2)">${esc(o.x.t)}</a></td><td style="white-space:nowrap">${esc(pk.industry||pk.sector||'–')}</td><td><span class="badge ${o.v[1]}">${o.v[0]}</span></td>
         <td class="pc">${o.sc==null?'–':Math.round(o.sc*100)+'%'}<small>${o.pass}/${o.known}</small></td>${o.res.map(z=>`<td class="dots">${dots(z)}</td>`).join('')}<td class="chev">${open?'▲':'▼'}</td></tr>`+det}).join('')+'</tbody></table>'}
 function renderRec(){
-  if(!data.length)return;const books=BOOKS.filter(b=>selBooks.has(b.id)),multi=books.length>1,cx=contexts();
+  if(!RECSRC().length)return;const books=BOOKS.filter(b=>selBooks.has(b.id)),multi=books.length>1,cx=contexts();
   if(!books.length){$('bookinfo').textContent='추천에 쓸 책을 하나 이상 골라 주세요.';$('recs').innerHTML='';$('rsum').innerHTML='';$('sbsum').innerHTML='';$('sbdate').textContent='';$('recnote').textContent='';return}
   $('bookinfo').innerHTML=multi?`고른 ${books.length}권(${books.map(b=>esc(b.a)).join(', ')})의 규칙을 모두 적용해서, 판단할 수 있는 규칙 중 몇 %를 통과했는지로 순위를 매겨요. 70% 이상이면 추천, 50% 이상이면 관심 종목이에요.`:
     `<b>${esc(books[0].a)}, 『${esc(books[0].t)}』</b> (${esc(books[0].o)}) — ${esc(books[0].i)} 규칙을 모두 통과하면 추천, 70% 이상이면 관심 종목이에요.`;
@@ -521,8 +526,8 @@ function renderRec(){
   // 종목 상세·관심 탭에서 쓸 수 있게 결과를 저장해요
   try{const c={at:new Date().toISOString(),books:books.map(b=>b.a),out:{}};out.forEach(o=>{c.out[o.x.t]={v:o.v,sc:o.sc,pass:o.pass,known:o.known,res:o.res.map(z=>{const kn=z.r.filter(q=>q[1]!=null).length;return{id:z.b.id,a:z.b.a,p:z.r.filter(q=>q[1]).length,kn,un:z.r.length-kn,bad:z.r.filter(q=>q[1]===false).map(q=>q[0]),all:kn>0&&z.r.every(q=>q[1]===true)}})}});
     const prev=JSON.parse(localStorage.getItem('rec_cache')||'null');if(prev&&prev.out)for(const k in prev.out)if(!c.out[k])c.out[k]=prev.out[k];localStorage.setItem('rec_cache',JSON.stringify(c))}catch(e){}
-  const nf=data.filter(d=>funds[d.t.toUpperCase()]).length;
-  $('recnote').textContent=(nf<data.length?`재무 데이터가 있는 종목은 ${nf}/${data.length}개예요. 없는 종목의 재무 규칙은 ‘–’(판단 불가)로 표시하고 점수에서 빼요. `:'')+'상대강도(RS)와 마법공식 순위는 올린 종목끼리 비교한 값이라 종목이 많을수록 정확해져요. 책의 규칙을 기계적으로 적용한 결과일 뿐 투자 권유가 아니에요.';
+  const RS=RECSRC(),nf=RS.filter(d=>funds[d.t.toUpperCase()]).length;
+  $('recnote').textContent=(ALL.length?`추천 순위는 보관함 전체 ${ALL.length}종목 기준이에요. 분석 대상에 든 종목은 진하게, 나머지는 흐리게 보여요. `:'')+(nf<RS.length?`재무 데이터가 있는 종목은 ${nf}/${RS.length}개예요. 없는 종목의 재무 규칙은 ‘–’(판단 불가)로 표시하고 점수에서 빼요. `:'')+'상대강도(RS)와 마법공식 순위는 올린 종목끼리 비교한 값이라 종목이 많을수록 정확해져요. 책의 규칙을 기계적으로 적용한 결과일 뿐 투자 권유가 아니에요.';
 }
 const ro=new ResizeObserver(()=>drawAll());['eq','dd','px'].forEach(id=>ro.observe($(id)));
 
@@ -543,7 +548,7 @@ $('recs').addEventListener('click',e=>{if(starClick(e))return;const a=e.target.c
   if(a){const t=a.dataset.t;
     if(a.dataset.act==='detail'){location.href='stock.html?t='+encodeURIComponent(t);return}
     if(a.dataset.act==='chart'){const o=[...$('tsel').options].find(x=>x.value===t||x.textContent===t);if(o){$('tsel').value=o.value;drawPx()}$('px').scrollIntoView({behavior:'smooth',block:'center'})}
-    else{const d=data.find(x=>x.t===t);if(!d)return;if(!fullData)fullData=data;data=[d];run();$('soloback').hidden=false;$('soloback').textContent=`${t}만 분석 중 · 전체 ${fullData.length}개로 돌아가기`;$('kpis').scrollIntoView({behavior:'smooth',block:'start'})}
+    else{const d=data.find(x=>x.t===t)||ALL.find(x=>x.t===t);if(!d)return;if(!fullData)fullData=data;data=[d];run();$('soloback').hidden=false;$('soloback').textContent=`${t}만 분석 중 · 전체 ${fullData.length}개로 돌아가기`;$('kpis').scrollIntoView({behavior:'smooth',block:'start'})}
     return}
   const r=e.target.closest('tr.rw');if(r)toggleRow(r.dataset.t)});
 $('recs').addEventListener('keydown',e=>{const r=e.target.closest('tr.rw');if(r&&(e.key==='Enter'||e.key===' ')){e.preventDefault();toggleRow(r.dataset.t)}});
@@ -568,9 +573,10 @@ async function refreshLib(){if(!window.api)return;
     $('liblist').innerHTML=L.length?L.map(x=>`<label><input type="checkbox" value="${esc(x.sym)}"><span>${starBtn(shortSym(x.sym))}<b>${esc(shortSym(x.sym))}</b> <small>${x.rows}일</small></span><small>${esc(x.first||'')} ~ ${esc(x.last||'')}</small></label>`).join(''):'<p class="note" style="margin:8px">아직 저장된 CSV가 없어요.</p>';
     await syncNote()}catch(e){$('libdir').textContent=clean(e)}}
 const picked=()=>[...document.querySelectorAll('#liblist input:checked')].map(i=>i.value);
-function emptyState(){
-  $('kpis').innerHTML='<div class="kpi" style="grid-column:1/-1"><b style="font-size:22px">아직 분석할 데이터가 없어요</b><span>왼쪽 ‘데이터 보관함’에 티커를 입력하고 불러오기를 누르거나, S&amp;P 500 스크리너에서 종목을 골라 보내 주세요. 받은 시세는 CSV로 저장돼서 다음부터는 다시 받지 않아요.</span></div>';
-  ['eq','dd','px'].forEach(id=>$(id).innerHTML='');['sigs','log'].forEach(id=>$(id).innerHTML='');$('recs').innerHTML='';$('rsum').innerHTML='';$('recnote').textContent='';$('bookinfo').textContent='';$('src').textContent='';$('chips').innerHTML=''}
+function emptyState(msg){
+  $('kpis').innerHTML=`<div class="kpi" style="grid-column:1/-1"><b style="font-size:22px">${msg?esc(msg):'아직 분석할 데이터가 없어요'}</b><span>${msg?'':'왼쪽 ‘데이터 보관함’에 티커를 입력하고 불러오기를 누르거나, S&amp;P 500 스크리너에서 종목을 골라 보내 주세요. 받은 시세는 CSV로 저장돼서 다음부터는 다시 받지 않아요.'}</span></div>`;
+  ['eq','dd','px'].forEach(id=>$(id).innerHTML='');['sigs','log'].forEach(id=>$(id).innerHTML='');$('sbsum').innerHTML='';$('sbdate').textContent='';$('src').textContent='';$('chips').innerHTML='';$('dsum').textContent='분석 중인 종목 없음';
+  if(!ALL.length){$('recs').innerHTML='';$('rsum').innerHTML='';$('recnote').textContent='';$('bookinfo').textContent=''}}
 async function syncNote(){if(!window.api)return;try{const i=await window.api.libInfo(),L=await window.api.libList();const stale=L.filter(x=>x.last&&x.last<i.lastSession).length;
   $('libsync').hidden=!stale;$('libsync').textContent=`최신 거래일(${i.lastSession})이 빠진 ${stale}개 최신화 (종목당 1회)`;
   $('libdir').innerHTML=`저장 위치: ${esc(i.dir)} `+(i.isDrive?'<b style="color:var(--buy)">· 구글 드라이브 공유 중</b>':'<b style="color:var(--acc)">· 이 PC에만 저장 중 (설정에서 구글 드라이브로 바꿀 수 있어요)</b>')}catch(e){}}
@@ -583,7 +589,10 @@ async function loadTickers(ts,opts){
   const ok=res.filter(r=>r.rows&&r.rows.length>=30),cy=res.filter(r=>r.calls&&r.src==='yahoo').length,ce=res.filter(r=>r.calls&&r.src==='eodhd').length;
   const cnt={};res.forEach(r=>cnt[r.status]=(cnt[r.status]||0)+1);
   $('eodst').textContent=`${ok.length}/${res.length}개 준비됨 · `+Object.entries(cnt).map(([k,v])=>`${SL2[k]||k} ${v}`).join(', ')+(cy+ce?` · 받은 곳: Yahoo ${cy}회, EODHD ${ce}회`:' · 새로 받은 데이터 없음');
-  if(ok.length){fullData=null;$('soloback').hidden=true;data=ok.map(r=>({t:shortSym(r.sym),rows:r.rows}));isSample=false;srcLabel=`보관함 CSV ${ok.length}개 종목으로`;$('files').value='';run()}
+  if(ok.length){fullData=null;$('soloback').hidden=true;data=ok.map(r=>({t:shortSym(r.sym),rows:r.rows}));isSample=false;srcLabel=`보관함 CSV ${ok.length}개 종목으로`;$('files').value='';
+    let grew=false;for(const d of data){const i=ALL.findIndex(x=>x.t===d.t);if(i<0){ALL.push(d);grew=true}else ALL[i]=d}
+    if(!(opts&&opts.keepGroup)){GROUP='custom';srcScope='직접 고른 종목';drawGroups()}
+    if(grew||!REC.out.length){renderRec();SIGC=null}run()}
   await syncNote()
   const errs=res.filter(r=>r.error).map(r=>`${shortSym(r.sym)}: ${r.status==='stale'?'최신화 실패, 저장된 데이터로 분석 — ':''}${r.error}`).concat(res.filter(r=>r.rows&&r.rows.length<30).map(r=>`${shortSym(r.sym)}: 데이터가 30일치 미만`));
   $('err').textContent=errs.join(' / ');refreshLib()}
@@ -599,27 +608,63 @@ $('libopen').addEventListener('click',()=>window.api&&window.api.libOpen().catch
 if(window.api)refreshLib();else $('libbox').hidden=true;
 $('libbox').open=true;
 // ---------- 관심 종목 ----------
-let WL=[],SCOPE='watch',TR={trades:[],holdings:[]},INFO=null,PXM=[],openSig=new Set(),openHold=new Set(),editId=null;
-try{const v=localStorage.getItem('bt_scope');if(v==='all'||v==='watch')SCOPE=v}catch(e){}
+let WL=[],TR={trades:[],holdings:[]},INFO=null,PXM=[],openSig=new Set(),openHold=new Set(),editId=null;
+let ALL=[],GROUP='watch',SECS=new Set(),SIGC=null;
+try{const g=localStorage.getItem('bt_group');if(g)GROUP=g;else if(localStorage.getItem('bt_scope')==='all')GROUP='all';SECS=new Set(JSON.parse(localStorage.getItem('bt_secs')||'[]'))}catch(e){}
+const nz=t=>String(t).toUpperCase().replace(/\./g,'-');
+const GROUPS=[['내 종목',[['watch','관심 종목'],['held','내 보유'],['traded','매매한 종목']]],['책 규칙 판정 (보관함 전체 기준)',[['rec','추천'],['recw','추천+관심']]],['오늘 신호 (4개 전략 중 하나라도)',[['buy','매수 신호'],['sell','매도 신호']]],['스크리너 (마지막으로 연 기간 기준)',[['up','우상향'],['flag','우상향·급락']]],['',[['all','보관함 전체']]]];
+const GLAB=Object.fromEntries(GROUPS.flatMap(g=>g[1]));GLAB.custom='직접 고른 종목';
+function sigAll(){if(SIGC)return SIGC;SIGC=new Map();for(const d of ALL){if(d.rows.length<70)continue;const sg={};for(const st of ['ma','rsi','bb','macd'])sg[st]=stateOf(targets(d.rows,st,DEFP[st]).T);SIGC.set(d.t,sg)}return SIGC}
+function scr(){try{return JSON.parse(localStorage.getItem('scr_cache')||'null')}catch(e){return null}}
+function groupSet(g){const S=new Set(),add=t=>S.add(nz(t));
+  if(g==='watch')WL.forEach(add);else if(g==='held')(TR.holdings||[]).filter(h=>h.qty>0).forEach(h=>add(h.ticker));else if(g==='traded')(TR.trades||[]).forEach(t=>add(t.ticker));
+  else if(g==='rec'||g==='recw')(REC.out||[]).filter(o=>o.v[1]==='rec'||(g==='recw'&&o.v[1]==='watch')).forEach(o=>add(o.x.t));
+  else if(g==='buy'||g==='sell'){for(const [t,sg] of sigAll())if(Object.values(sg).includes(g))add(t)}
+  else if(g==='up'||g==='flag'){const c=scr();if(c)for(const [t,v] of Object.entries(c.v))if(v===g||(g==='up'&&v==='up'))add(t)}
+  else if(g==='all')ALL.forEach(d=>add(d.t));else if(g==='custom')data.forEach(d=>add(d.t));
+  return S}
+const secOf=t=>(PEEK[t]||{}).sector||'분야 모름';
+function drawGroups(){if(!window.api)return;
+  const cnt=g=>{const S=groupSet(g);return g==='all'?ALL.length:[...S].length};
+  const secs={};ALL.forEach(d=>{const k=secOf(d.t);secs[k]=(secs[k]||0)+1});
+  const sc=scr();
+  $('grp').innerHTML=GROUPS.map(([lab,bs])=>(lab?`<div class="gl">${esc(lab)}</div>`:'<div class="gl"></div>')+`<div class="gb">${bs.map(([k,l])=>{const n=cnt(k),dis=(k==='up'||k==='flag')&&!sc;return`<button type="button" data-g="${k}" aria-pressed="${GROUP===k}"${dis?' disabled title="스크리너 탭을 한 번 열면 계산돼요"':''}>${esc(l)}<small>${dis?'–':n}</small></button>`}).join('')}</div>`).join('')+
+    (Object.keys(secs).length?`<div class="gl">분야로 거르기 (여러 개 가능)</div><div class="gb"><button type="button" data-sec="" aria-pressed="${!SECS.size}">전체</button>${Object.entries(secs).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<button type="button" data-sec="${esc(k)}" aria-pressed="${SECS.has(k)}">${esc(k)}<small>${v}</small></button>`).join('')}</div>`:'')+
+    (GROUP==='custom'?`<div class="gl">지금은 ‘불러오기’로 직접 고른 ${data.length}종목을 분석 중이에요.</div>`:'');
+  const names=data.map(d=>d.t);
+  $('grpsum').innerHTML=`${esc(GLAB[GROUP]||GROUP)}${SECS.size?' · '+esc([...SECS].join(', ')):''} → <b>${names.length}종목</b>${names.length&&names.length<=12?' ('+esc(names.join(', '))+')':''}`}
+// 그룹 → 분석 대상 (보관함에 없는 관심·보유 종목은 받아 와요)
+async function applyGroup(){if(!window.api)return;
+  if(GROUP==='custom'){drawGroups();return}
+  const S=groupSet(GROUP),have=new Set(ALL.map(d=>d.t));
+  const miss=[...S].filter(t=>!have.has(t)&&['watch','held','traded'].includes(GROUP));
+  if(miss.length){await loadTickers(miss,{keepGroup:true});}
+  const list=ALL.filter(d=>S.has(d.t)&&(!SECS.size||SECS.has(secOf(d.t))));
+  srcScope=GLAB[GROUP]+(SECS.size?' · '+[...SECS].join(', '):'');srcLabel=srcScope+' '+list.length+'종목으로';
+  fullData=null;$('soloback').hidden=true;data=list;
+  if(list.length)run();else{emptyState(`‘${srcScope}’에 해당하는 종목이 없어요. 다른 분석 대상을 골라 보세요.`);drawRec()}
+  drawGroups()}
+async function loadAll(){const L=await window.api.libList();if(!L.length)return;$('eodst').textContent=`보관함 CSV ${L.length}개를 읽는 중…`;
+  const res=await window.api.libLoad(L.map(x=>x.sym),{cacheOnly:true});
+  ALL=res.filter(r=>r.rows&&r.rows.length>=30).map(r=>({t:shortSym(r.sym),rows:r.rows}));SIGC=null;
+  $('eodst').textContent=`보관함 ${ALL.length}종목을 읽었어요. 추천 순위는 이 전체로 계산해요.`;
+  renderRec();try{const P=await window.api.coPeek(ALL.map(d=>d.t));PEEK=Object.fromEntries(P.map(x=>[nz(x.ticker),x]))}catch(e){}}
+$('grp').addEventListener('click',e=>{const b=e.target.closest('button[data-g]'),s2=e.target.closest('button[data-sec]');
+  if(b){GROUP=b.dataset.g;try{localStorage.setItem('bt_group',GROUP)}catch(x){}applyGroup();return}
+  if(s2){const k=s2.dataset.sec;if(!k)SECS.clear();else SECS.has(k)?SECS.delete(k):SECS.add(k);try{localStorage.setItem('bt_secs',JSON.stringify([...SECS]))}catch(x){}if(GROUP==='custom')GROUP='all';applyGroup()}});
 const starBtn=t=>`<button type="button" class="star${WL.includes(t)?' on':''}" data-star="${esc(t)}" aria-label="${esc(t)} 관심 종목 ${WL.includes(t)?'빼기':'추가'}" title="관심 종목">${WL.includes(t)?'★':'☆'}</button>`;
 function starClick(e){const b=e.target.closest('button[data-star]');if(!b)return false;e.preventDefault();e.stopPropagation();wlToggle(b.dataset.star);return true}
 async function wlSave(list){if(!window.api)return;try{WL=await window.api.wlSet(list)}catch(e){$('err').textContent=clean(e)}wlRender()}
 function wlToggle(t){t=String(t).toUpperCase();wlSave(WL.includes(t)?WL.filter(x=>x!==t):WL.concat(t))}
 function wlRender(){$('wlchips').innerHTML=WL.length?WL.map(t=>`<span class="w">${esc(t)}<button type="button" data-rm="${esc(t)}" aria-label="${esc(t)} 빼기">×</button></span>`).join(''):'<span class="note" style="margin:0">아직 없어요. 아래에 티커를 추가하세요.</span>';
-  $('scw').textContent=`관심 종목 ${WL.length}개`;document.querySelectorAll('.scope button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===SCOPE));
+  drawGroups();
   document.querySelectorAll('button[data-star]').forEach(b=>{const on=WL.includes(b.dataset.star);b.classList.toggle('on',on);b.textContent=on?'★':'☆'})}
 function universe(){return[...new Set(WL.concat((TR.trades||[]).map(t=>t.ticker)))]}
-async function loadScope(){if(!window.api)return;
-  const U=universe();
-  if(SCOPE==='watch'&&U.length){srcScope='관심 종목';await loadTickers(U)}
-  else{const L=await window.api.libList();if(L.length){srcScope='보관함 전체';$('eodst').textContent=`보관함 CSV ${L.length}개를 읽는 중…`;await loadTickers(L.map(x=>x.sym),{cacheOnly:true})}
-    else{emptyState()}
-    if(SCOPE==='watch'&&!U.length)$('eodst').textContent='관심 종목이 없어서 보관함 전체로 분석했어요. 위에서 관심 종목을 추가해 보세요.'}}
+async function loadScope(){await applyGroup()}
 let srcScope='';
 $('wlchips').addEventListener('click',e=>{const b=e.target.closest('button[data-rm]');if(b)wlSave(WL.filter(x=>x!==b.dataset.rm))});
-$('wlbtn').addEventListener('click',()=>{const t=$('wlin').value.split(/[\s,;]+/).map(x=>x.trim().toUpperCase()).filter(x=>/^[A-Z0-9][A-Z0-9.\-]{0,20}$/.test(x));if(!t.length)return;$('wlin').value='';wlSave([...new Set(WL.concat(t))]).then(()=>{if(SCOPE==='watch')loadScope()})});
+$('wlbtn').addEventListener('click',()=>{const t=$('wlin').value.split(/[\s,;]+/).map(x=>x.trim().toUpperCase()).filter(x=>/^[A-Z0-9][A-Z0-9.\-]{0,20}$/.test(x));if(!t.length)return;$('wlin').value='';wlSave([...new Set(WL.concat(t))]).then(()=>{if(GROUP==='watch')loadScope()})});
 $('wlin').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('wlbtn').click()}});
-document.querySelector('.scope').addEventListener('click',e=>{const b=e.target.closest('button[data-s]');if(!b||b.dataset.s===SCOPE)return;SCOPE=b.dataset.s;try{localStorage.setItem('bt_scope',SCOPE)}catch(x){}wlRender();loadScope()});
 
 // ---------- 오늘의 신호판 (4개 전략, 기본 설정값) ----------
 const SGL={buy:'매수',sell:'매도',hold:'보유',wait:'관망'},STN={ma:'이동평균',rsi:'RSI',bb:'볼린저',macd:'MACD'};
@@ -671,7 +716,7 @@ $('trf').addEventListener('submit',async()=>{$('terr').textContent='';const t=tr
   if(!t.date||!t.ticker||!(t.qty>0)||!(t.price>0)){$('terr').textContent='날짜, 종목, 수량, 체결가를 모두 입력해 주세요.';return}
   try{TR=editId?await window.api.trUpdate(editId,t):await window.api.trAdd(t);openHold.add(t.ticker);trReset();
     WL=await window.api.wlGet();wlRender();renderTrades();drawPx();drawBoard();
-    if(!data.some(d=>d.t===t.ticker)&&SCOPE==='watch')loadScope()}catch(e){$('terr').textContent=clean(e)}});
+    if(!data.some(d=>d.t===t.ticker)&&GROUP==='watch')loadScope()}catch(e){$('terr').textContent=clean(e)}});
 $('tcancel').addEventListener('click',trReset);
 $('hold').addEventListener('click',async e=>{const ed=e.target.closest('button[data-ed]'),del=e.target.closest('button[data-del]');
   if(ed){const t=(TR.trades||[]).find(x=>x.id===ed.dataset.ed);if(!t)return;editId=t.id;$('tdate').value=t.date;$('ttk').value=t.ticker;$('tside').value=t.side;$('tqty').value=t.qty;$('tpx').value=t.price;$('tfee').value=t.fee;$('tmemo').value=t.memo||'';$('tsave').textContent='수정 저장';$('tcancel').hidden=false;$('trf').scrollIntoView({behavior:'smooth',block:'center'});return}
@@ -692,11 +737,11 @@ renderBooks();funds={};isSampleF=false;emptyState();
 if(window.U&&U.STRAT_HELP)$('shelp').innerHTML=U.STRAT_HELP();
 
 // 시작: 관심 종목·매매 기록을 읽고, 분석 대상의 CSV로 추천·신호를 계산해요 (최신이면 요청 없음)
-(async()=>{if(!window.api){$('mytrades').hidden=true;document.querySelector('.scope').hidden=true;return}
-  try{[WL,INFO]=await Promise.all([window.api.wlGet(),window.api.libInfo()]);await loadTR();wlRender();await loadScope();
+(async()=>{if(!window.api){$('mytrades').hidden=true;$('grp').hidden=true;$('grpsum').hidden=true;return}
+  try{[WL,INFO]=await Promise.all([window.api.wlGet(),window.api.libInfo()]);await loadTR();await loadAll();wlRender();await loadScope();
     if(location.hash==='#signals')$('signals').scrollIntoView({block:'start'})}catch(e){$('err').textContent=clean(e)}
   // 자동 갱신으로 CSV가 바뀌면 다시 계산해요
-  window.api.onLibChanged(async()=>{INFO=await window.api.libInfo();const syms=data.map(d=>d.t);if(syms.length)await loadTickers(syms,{cacheOnly:true})});
+  window.api.onLibChanged(async()=>{INFO=await window.api.libInfo();await loadAll();await applyGroup()});
 })();
 }
 </script>

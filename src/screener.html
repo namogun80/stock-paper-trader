@@ -235,6 +235,7 @@ function chips(){$('vchips').innerHTML=VC.filter(([k])=>k!=='na'||D.some(x=>x.v=
 chips();
 const secs=[...new Set(D.map(d=>d.s))].sort();$('sect').innerHTML='<option value="">모든 섹터</option>'+secs.map(s=>`<option>${esc(s)}</option>`).join('');
 function render(){const q=$('q').value.trim().toLowerCase(),s=$('sect').value;
+  try{localStorage.setItem('scr_cache',JSON.stringify({at:new Date().toISOString(),mode:MODE,v:Object.fromEntries(D.map(d=>[d.t.replace(/\./g,'-'),d.v]))}))}catch(e){}
   let rows=D.filter(d=>(fv==='all'||(fv==='upall'?(d.v==='up'||d.v==='flag'):d.v===fv))&&(!s||d.s===s)&&(!q||d.t.toLowerCase().includes(q)||d.n.toLowerCase().includes(q)));
   rows.sort((a,b)=>{const A=a[sk]??-1e9,B=b[sk]??-1e9;return (A<B?-1:A>B?1:0)*sd});
   $('tb').innerHTML=rows.map(d=>`<tr><td><input type="checkbox" data-t="${esc(d.t)}" ${sel.has(d.t)?'checked':''} aria-label="${esc(d.t)} 선택"></td><td><button type="button" class="star${WL.includes(d.t)?' on':''}" data-star="${esc(d.t)}" aria-label="${esc(d.t)} 관심 종목" title="관심 종목">${WL.includes(d.t)?'★':'☆'}</button></td><td><b>${esc(d.t)}</b></td><td class="nm">${esc(d.n)}</td><td>${esc(d.s)}</td><td class="n">${d.p.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}</td><td class="n${d.r<0?' neg':''}">${pct(d.r)}</td><td class="n${d.d!=null&&d.d<=-15?' neg':''}">${pct(d.d)}</td><td class="n">${esc(d.pk)}</td><td><span class="vd ${d.v}">${VL[d.v]}</span></td></tr>`).join('')||'<tr><td colspan="10">조건에 맞는 종목이 없어요.</td></tr>';
