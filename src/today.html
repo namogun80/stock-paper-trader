@@ -41,6 +41,8 @@ function actions(){
     if(r.late>=2)A.push({k:'data',t:r.ticker,tag:'<span class="c w">데이터</span>',txt:`<span class="st">마지막 데이터 ${r.last.date} · ${r.late}거래일 지남</span>`,btn:`<button type="button" class="sm" data-get="${esc(r.ticker)}">다시 받기</button>`});
     for(const i of (r.issues||[]).slice(-2))A.push({k:'data',t:r.ticker,tag:'<span class="c w">데이터</span>',txt:`<span class="st">${i.type==='jump'?`${i.date} 하루 ${U.pct(i.change,0)} 변동 · 분할 미반영 의심, 다시 받기 권장`:`${i.from} ~ ${i.date} 사이 ${i.days}거래일 빠짐`}</span>`,btn:`<button type="button" class="sm" data-get="${esc(r.ticker)}" data-force="1">다시 받기</button>`});
   }
+  const l=D.kw&&D.kw.last;if(l&&l.mismatch)for(const m of l.mismatch)A.push({k:'data',t:m.ticker,tag:'<span class="c w">키움</span>',txt:`키움 잔고 ${U.qty(m.kiwoom)}가 앱 기록(${U.qty(m.app)})과 달라요`,btn:'<a href="watch.html#kwa"><button type="button" class="sm">관심 탭에서 맞추기</button></a>'});
+  if(l&&l.added&&Date.now()-Date.parse(l.time)<86400000)A.push({k:'data',t:'키움',tag:'<span class="c b">키움</span>',txt:`새 체결 ${l.added}건을 매매 기록에 자동으로 더했어요 (${l.time.slice(5,16).replace('T',' ')})`,btn:'<a href="watch.html#kwa"><button type="button" class="sm">보기</button></a>'});
   return A.sort((a,b)=>ORD[a.k]-ORD[b.k]||(a.t<b.t?-1:1));
 }
 function render(){
@@ -57,7 +59,7 @@ function render(){
   const last=D.rows.reduce((m,r)=>r.last&&r.last.date>m?r.last.date:m,'');
   $('sub').textContent=`${last?last+' 종가 기준 · ':''}관심·보유 ${D.rows.length}종목${D.backupAt?' · 백업 '+D.backupAt.time.slice(5,16).replace('T',' '):''}`;
   if(!D.rows.length){$('acts').innerHTML='<div class="empty">관심 종목이 아직 없어요. <a href="watch.html">관심 탭</a>에서 종목을 추가하거나, 추천·스크리너의 ☆를 눌러 주세요.</div>';return}
-  $('acts').innerHTML=A.length?`<table class="t"><thead><tr><th>종목</th><th>무엇</th><th>내용</th><th></th></tr></thead><tbody>${A.map(a=>`<tr><td>${U.tk(a.t)}</td><td>${a.tag}</td><td class="w">${a.txt}</td><td class="n">${a.btn||`<a href="stock.html?t=${encodeURIComponent(a.t)}"><button type="button" class="sm">상세 ↗</button></a>`}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">오늘은 손절·신호·실적·데이터 문제가 없어요.</div>';
+  $('acts').innerHTML=A.length?`<table class="t"><thead><tr><th>종목</th><th>무엇</th><th>내용</th><th></th></tr></thead><tbody>${A.map(a=>`<tr><td>${a.t==='키움'?'–':U.tk(a.t)}</td><td>${a.tag}</td><td class="w">${a.txt}</td><td class="n">${a.btn||`<a href="stock.html?t=${encodeURIComponent(a.t)}"><button type="button" class="sm">상세 ↗</button></a>`}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">오늘은 손절·신호·실적·데이터 문제가 없어요.</div>';
 }
 async function load(){try{D=await window.api.anWatch();render()}catch(e){$('err').textContent=U.clean(e)}}
 $('acts').addEventListener('click',async e=>{

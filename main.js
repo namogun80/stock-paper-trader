@@ -14,6 +14,7 @@ const sig = require('./lib/signals');
 const an = require('./lib/analysis');
 const kw = require('./lib/kiwoom');
 const companyLib = require('./lib/company');
+const kwApiLib = require('./lib/kiwoomApi');
 
 let win = null;
 const keyFile = () => path.join(app.getPath('userData'), 'eodhd.key');
@@ -369,7 +370,8 @@ function watchData() {
     prefs: P, totalAmount, rows, error: H.error || null, trades: trs,
     reasons: an.reasonStats(results), twr: bR ? an.twr(trs, px, bR) : null,
     tax: an.tax(trs, year, P, fxOf), fx: fxNow ? { date: fxNow.date, rate: fxNow.close } : null,
-    lastSession: store.lastSessionDate(), dataIssues: readCfg().dataIssues || null, backupAt: (readCfg().backupLast || null)
+    lastSession: store.lastSessionDate(), dataIssues: readCfg().dataIssues || null, backupAt: (readCfg().backupLast || null),
+    kw: { hasKeys: !!readKw(), last: readCfg().kwLast || null }
   };
 }
 // 오늘 신호의 근거 값 (수정주가 기준, 기본 설정값)
@@ -421,6 +423,81 @@ ipcMain.handle('an:search', () => {
   try { store.list(dataDir()).forEach((x) => add(x.sym, '보관함')); } catch (e) { /* none */ }
   try { JSON.parse(fs.readFileSync(path.join(__dirname, 'assets', 'universe.json'), 'utf8')).stocks.forEach((d) => add(d.t, d.n)); } catch (e) { /* none */ }
   return [...set.entries()].filter(([t]) => t !== FX_SYM).map(([t, why]) => ({ t, why, name: (company.peek(t).line || '').slice(0, 0) }));
+});
+
+// ---------- 추천 탭 재무 (SEC 공시) ----------
+let fundRunning = null;
+ipcMain.handle('co:funds', async (e, list, force) => {
+  const T = [...new Set((Array.isArray(list) ? list : []).map((t) => String(t).toUpperCase().replace(/\.US$/, '')).filter((t) => /^[A-Z][A-Z0-9.\-]{0,9}$/.test(t)))].slice(0, 600);
+  if (fundRunning) await fundRunning.catch(() => {});
+  const need = T.filter((t) => force || !company.fresh(t));
+  const run = (async () => {
+    for (let i = 0; i < need.length; i++) {
+      try { e.sender.send('co:progress', { i: i + 1, n: need.length, t: need[i] }); } catch (x) { /* 창이 닫힘 */ }
+      try { await company.get(need[i], { secOnly: true, force: !!force }); } catch (x) { /* 종목별 실패는 건너뜀 */ }
+      await sleep(150); // SEC 요청 한도(초당 10번)보다 천천히
+    }
+  })();
+  fundRunning = run; await run; fundRunning = null;
+  const out = {};
+  for (const t of T) { const R = readRows(t); const last = R && R.length ? R[R.length - 1] : null; out[t] = { ...company.fundOf(t, last ? last.close : null), price: last ? last.close : null, priceDate: last ? last.date : null }; }
+  return { at: new Date().toISOString(), fetched: need.length, funds: out };
+});
+
+// ---------- 키움 REST API (조회 전용) ----------
+const kwFile = () => path.join(app.getPath('userData'), 'kiwoom.key');
+function readKw() {
+  try { const buf = fs.readFileSync(kwFile()); const txt = safeStorage.isEncryptionAvailable() ? safeStorage.decryptString(buf) : buf.toString('utf8'); const k = JSON.parse(txt); return k && k.appkey && k.secretkey ? k : null; } catch (e) { return null; }
+}
+function writeKw(k) {
+  if (!k) { try { fs.unlinkSync(kwFile()); } catch (e) { /* none */ } kwApi.reset(); return; }
+  const v = { appkey: String(k.appkey || '').trim(), secretkey: String(k.secretkey || '').trim(), mode: k.mode === 'demo' ? 'demo' : 'real' };
+  if (!/^[A-Za-z0-9_\-+/=]{8,200}$/.test(v.appkey) || !/^[A-Za-z0-9_\-+/=]{8,300}$/.test(v.secretkey)) throw new Error('앱키·시크릿키 형식이 올바르지 않아요');
+  const txt = JSON.stringify(v); fs.writeFileSync(kwFile(), safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(txt) : Buffer.from(txt, 'utf8')); kwApi.reset();
+}
+const kwApi = kwApiLib.create({ fetch: (u, o) => fetch(u, o), keys: () => readKw() });
+async function kwSync(full) {
+  const c = readCfg(); const today = new Date().toISOString().slice(0, 10);
+  const prev = c.kwLast && c.kwLast.to;
+  const from = full || !prev ? an.addDays(today, -365) : an.addDays(prev, -7);
+  const r = await kwApi.trades(from, today);
+  const cur = readTrades(); const keys = new Set(cur.map(kw.tradeKey));
+  const sigCache = new Map();
+  const reasonsFor = (t) => {
+    if (t.side !== 'buy') return [];
+    let R = sigCache.get(t.ticker); if (R === undefined) { R = readRows(t.ticker); sigCache.set(t.ticker, R); }
+    if (!R) return []; const upto = R.filter((x) => x.date < t.date); if (upto.length < 70) return [];
+    const s = sig.signals(upto.map((x) => ({ c: x.adj }))); const L = { ma: '이동평균', rsi: 'RSI', bb: '볼린저', macd: 'MACD' };
+    return Object.keys(s).filter((k) => s[k] === 'buy').map((k) => L[k]);
+  };
+  const add = r.trades.filter((t) => !keys.has(kw.tradeKey(t))).map((t) => tradesLib.normalize({ ...t, reasons: reasonsFor(t) }));
+  if (add.length) saveTrades(cur.concat(add));
+  let bal = null, mismatch = [];
+  try {
+    bal = await kwApi.balance();
+    const mine = new Map([...tradesLib.holdings(readTrades()).by.values()].map((h) => [h.ticker, h.qty]));
+    for (const t of new Set([...Object.keys(bal), ...mine.keys()])) {
+      const a = +(mine.get(t) || 0).toFixed(6), k = +((bal[t] && bal[t].qty) || 0).toFixed(6);
+      if (Math.abs(a - k) > 1e-6) mismatch.push({ ticker: t, app: a, kiwoom: k, avg: bal[t] ? bal[t].avg : null });
+    }
+  } catch (e) { mismatch = null; }
+  const c2 = readCfg(); c2.kwLast = { time: new Date().toISOString(), from, to: today, added: add.length, addedList: add.slice(-20).map((t) => ({ date: t.date, ticker: t.ticker, side: t.side, qty: t.qty, price: t.price, fee: t.fee, fx: t.fx })), skipped: r.skipped.slice(0, 20), raw: r.raw, mismatch, balanceOk: !!bal }; writeCfg(c2);
+  if (add.length) sendAll('lib:changed', { trades: true });
+  return c2.kwLast;
+}
+ipcMain.handle('kwa:status', () => { const k = readKw(); const c = readCfg(); return { hasKeys: !!k, mode: k ? k.mode : 'real', encrypted: safeStorage.isEncryptionAvailable(), auto: c.kwAuto !== false, last: c.kwLast || null }; });
+ipcMain.handle('kwa:set', (_e, k) => { writeKw(k); return { hasKeys: !!readKw() }; });
+ipcMain.handle('kwa:clear', () => { writeKw(null); const c = readCfg(); delete c.kwLast; writeCfg(c); return { hasKeys: false }; });
+ipcMain.handle('kwa:auto', (_e, on) => { const c = readCfg(); c.kwAuto = !!on; writeCfg(c); return c.kwAuto; });
+ipcMain.handle('kwa:test', async () => { const t = await kwApi.token(true); const b = await kwApi.balance(); return { ok: true, expires: new Date(t.exp).toISOString(), holdings: Object.keys(b).length }; });
+ipcMain.handle('kwa:sync', (_e, full) => kwSync(!!full));
+// 거래내역 기간보다 먼저 산 주식: 키움 잔고를 ‘시작 잔고’ 매수 기록으로 더해요
+ipcMain.handle('kwa:addStart', (_e, list, date) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date))) throw new Error('날짜가 올바르지 않아요');
+  const add = (Array.isArray(list) ? list : []).filter((x) => x.qty > 0 && x.price > 0).map((x) => tradesLib.normalize({ date, ticker: x.ticker, side: 'buy', qty: x.qty, price: x.price, fee: 0, memo: '키움 잔고에서 시작 잔고로 추가', reasons: ['시작 잔고'], src: 'kiwoom-api' }));
+  const r = saveTrades(readTrades().concat(add));
+  const c = readCfg(); if (c.kwLast && c.kwLast.mismatch) { const done = new Set(add.map((x) => x.ticker)); c.kwLast.mismatch = c.kwLast.mismatch.filter((m) => !done.has(m.ticker)); writeCfg(c); }
+  return { ...r, added: add.length };
 });
 
 // ---------- 키움 거래내역·잔고 가져오기 ----------
@@ -513,6 +590,7 @@ async function autoRefresh(manual) {
     const targets = autoTargets(cfg);
     const stale = targets.filter((s) => { try { const r = store.read(dir, s); return !r || !r.length || r[r.length - 1].date < last; } catch (e) { return false; } });
     try { runBackup(false); } catch (e) { /* 백업 실패는 다음에 다시 */ }
+    if (cfg.kwAuto !== false && readKw()) { try { await kwSync(false); } catch (e) { /* 다음에 다시 */ } }
     if (!stale.length) { checkData(targets); setStatus({ state: 'fresh', session: last, count: targets.length }); return autoStatus; }
     // 다른 컴퓨터가 갱신 중이면 기다려요 (15분 넘은 표시는 무시)
     try { const l = JSON.parse(fs.readFileSync(lockFile(), 'utf8')); if (l.host !== os.hostname() && Date.now() - Date.parse(l.time) < 15 * 60 * 1000) { setStatus({ state: 'other', session: last, host: l.host }); return autoStatus; } } catch (e) { /* no lock */ }

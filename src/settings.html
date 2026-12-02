@@ -126,6 +126,19 @@ input[type=checkbox],input[type=radio]{border:0!important;accent-color:var(--buy
     </div>
     <p class="note">키움 거래내역 가져오기는 관심 탭 아래에 있어요. 거래내역 파일에 수수료·환율이 있으면 그 값을 그대로 써요.</p>
   </div>
+  <div class="card" id="kwac">
+    <h2>키움 REST API 연결 <span style="font-size:13px;font-weight:400;color:var(--mut)">조회 전용</span></h2>
+    <p class="note" style="margin-top:0">키움증권 홈페이지에서 REST API 사용을 신청해 앱키를 발급받아 넣어 주세요. 포털에서 접속 허용 IP를 등록해야 할 수 있어요(PC·노트북 둘 다). 이 앱은 거래내역·잔고만 조회하고 주문을 내지 않아요.</p>
+    <div class="pf">
+      <label>앱키 <input type="password" id="kwak" autocomplete="off" spellcheck="false" style="width:min(420px,100%)"></label>
+      <label>시크릿키 <input type="password" id="kwas" autocomplete="off" spellcheck="false" style="width:min(420px,100%)"></label>
+      <label>접속 <span><label class="ck" style="display:inline-flex"><input type="radio" name="kwam" value="real" checked> 실전</label> <label class="ck" style="display:inline-flex"><input type="radio" name="kwam" value="demo"> 모의투자</label></span></label>
+    </div>
+    <div class="row"><button type="button" class="pri" id="kwasave">저장</button><button type="button" id="kwatest">연결 확인</button><button type="button" id="kwasync">지금 가져오기</button><button type="button" id="kwaclear">키 삭제</button></div>
+    <p class="note" id="kwast"></p>
+    <div class="pf"><label class="ck"><input type="checkbox" id="kwaauto"> 앱을 켤 때와 자동 갱신 때(30분마다) 거래내역·잔고 자동으로 가져오기</label></div>
+    <p class="note">키는 이 PC의 Windows 계정으로 암호화해 앱 데이터 폴더에만 저장해요(구글 드라이브에 올리지 않아요). 처음 가져올 때는 최근 1년, 다음부터는 마지막으로 가져온 날 이후만 받아요.</p>
+  </div>
   <div class="card">
     <h2>비교 · 원화 · 세금</h2>
     <div class="pf">
@@ -233,6 +246,19 @@ if(window.api&&window.api.pfGet){
   g('bkres').addEventListener('click',async()=>{const d=g('bklist').value;if(!d)return;const b=g('bkres');if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent=d+' 상태로 되돌릴까요?';setTimeout(()=>{b.dataset.armed='';b.textContent='이 날짜로 되돌리기'},5000);return}
     b.dataset.armed='';b.textContent='이 날짜로 되돌리기';try{const r=await window.api.bkRestore(d);g('bkst').textContent=`${d} 백업에서 ${r.restored}개 파일을 되돌렸어요. 되돌리기 전 상태도 오늘 날짜로 백업했어요.`;bk()}catch(e){g('bkst').textContent=clean(e)}});
   g('dcrun').addEventListener('click',async()=>{g('dcout').innerHTML='<p class="note">점검 중…</p>';try{const r=await window.api.dcRun();g('dcout').innerHTML=`<p class="note">${r.checked}개 CSV 점검 · ${r.issues.length?`<b style="color:var(--acc)">확인 필요 ${r.issues.length}건</b>`:'문제 없음'}</p>`+r.issues.map(i=>`<p class="note">${i.sym}: ${i.type==='jump'?`${i.date} 하루 ${(i.change*100).toFixed(0)}% 변동 (분할 미반영 의심) — 오늘 탭이나 종목 상세에서 ‘다시 받기’`:`${i.from} ~ ${i.date} 사이 ${i.days}거래일 빠짐`}</p>`).join('')}catch(e){g('dcout').innerHTML='<p class="note">'+clean(e)+'</p>'}});
+}
+
+// ---------- 키움 REST API ----------
+if(window.api&&window.api.kwaStatus){
+  const g=id=>document.getElementById(id),clean=e=>String(e&&e.message||e).replace(/^Error invoking remote method '[^']+': (Error: )?/,'');
+  const show=async(msg)=>{const r=await window.api.kwaStatus();g('kwaauto').checked=r.auto;document.querySelectorAll('input[name=kwam]').forEach(x=>x.checked=x.value===r.mode);
+    const l=r.last;g('kwast').innerHTML=(msg?msg+' · ':'')+(r.hasKeys?`<span style="color:var(--gain)">키 저장됨</span> (${r.mode==='demo'?'모의투자':'실전'})`:'키가 없어요')+(l?` · 마지막 가져오기 ${l.time.slice(5,16).replace('T',' ')} · 새 체결 ${l.added}건${l.mismatch&&l.mismatch.length?` · <span style="color:var(--warn)">잔고 다름 ${l.mismatch.length}종목 (관심 탭)</span>`:''}`:'')+(r.encrypted?'':' · <span style="color:var(--acc)">이 PC는 암호화 저장을 지원하지 않아요</span>')};
+  show();
+  g('kwasave').addEventListener('click',async()=>{try{await window.api.kwaSet({appkey:g('kwak').value,secretkey:g('kwas').value,mode:document.querySelector('input[name=kwam]:checked').value});g('kwak').value='';g('kwas').value='';show('저장했어요')}catch(e){show(clean(e))}});
+  g('kwatest').addEventListener('click',async()=>{g('kwast').textContent='연결 확인 중…';try{const r=await window.api.kwaTest();show(`<span style="color:var(--gain)">연결됨</span> · 보유 ${r.holdings}종목 · 토큰 만료 ${r.expires.slice(5,16).replace('T',' ')}`)}catch(e){show(clean(e))}});
+  g('kwasync').addEventListener('click',async()=>{g('kwast').textContent='거래내역을 가져오는 중… (같은 API는 1초에 1번이라 조금 걸려요)';try{const r=await window.api.kwaSync(false);show(`새 체결 ${r.added}건을 더했어요`)}catch(e){show(clean(e))}});
+  g('kwaclear').addEventListener('click',async()=>{const b=g('kwaclear');if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent='정말 삭제할까요?';setTimeout(()=>{b.dataset.armed='';b.textContent='키 삭제'},4000);return}await window.api.kwaClear();b.dataset.armed='';b.textContent='키 삭제';show('키를 삭제했어요')});
+  g('kwaauto').addEventListener('change',e=>window.api.kwaAuto(e.target.checked));
 }
 </script>
 </body>

@@ -202,10 +202,14 @@ input[type=checkbox],input[type=radio]{border:0!important;accent-color:var(--buy
     <div class="file"><input type="file" id="files" accept=".csv,text/csv" multiple aria-label="CSV 파일 선택"></div>
     <details id="dbox"><summary id="dsum" style="font-size:13px;color:var(--ink)">분석 중인 종목 없음</summary><div class="chips" id="chips"></div></details>
     <p class="note">종목마다 CSV 파일 하나를 올려 주세요(Yahoo Finance 일봉 형식: Date, Open, High, Low, Close). 파일 이름이 종목명이 돼요.</p>
-    <label for="ffile">재무 데이터 CSV (선택)</label>
+    <h3>재무 데이터 <span class="badge watch" style="font-size:12px;font-weight:400">SEC 공시 자동</span></h3>
+    <p class="note" id="fst" style="margin:2px 0 6px">보관함 종목의 재무를 SEC 공시에서 계산해 그레이엄·린치·그린블라트·오닐 규칙에 써요.</p>
+    <div class="row" style="display:flex;flex-wrap:wrap;gap:6px"><button type="button" id="frefresh">지금 다시 확인</button></div>
+    <label for="ffile" style="margin-top:8px;display:block">재무 CSV로 덮어쓰기 (선택)</label>
     <input type="file" id="ffile" accept=".csv,text/csv" aria-label="재무 데이터 CSV 선택" style="font-size:14px;max-width:100%">
+    <details><summary>지표 계산 방법</summary><table class="mtab" style="font-size:12px;border-collapse:collapse;margin:6px 0"><tr><td>PER</td><td>종가 ÷ 최근 4분기 희석 주당순이익</td></tr><tr><td>PBR</td><td>종가 ÷ (자본총계 ÷ 주식 수)</td></tr><tr><td>ROE</td><td>최근 4분기 순이익 ÷ 자본총계</td></tr><tr><td>EPS 증가율</td><td>최근 회계연도 EPS ÷ 그 전 해 − 1</td></tr><tr><td>분기 EPS 증가율</td><td>최근 분기 EPS ÷ 1년 전 같은 분기 − 1</td></tr><tr><td>부채비율</td><td>부채총계 ÷ 자본총계</td></tr><tr><td>유동비율</td><td>유동자산 ÷ 유동부채</td></tr><tr><td>배당수익률</td><td>최근 4분기 주당 배당 ÷ 종가</td></tr></table><p class="note">SEC에 공시하지 않는 외국 회사, 유동비율이 없는 은행·보험 등은 해당 지표만 ‘판단 불가’로 남아요. 주가가 들어가는 지표는 최신 종가로 다시 계산해요.</p></details>
     <details><summary>재무 CSV 형식 보기</summary><pre id="ftpl" style="font-size:12px;margin:6px 0">Ticker,PER,PBR,ROE,EPS성장률,분기EPS성장률,부채비율,유동비율,배당수익률
-ALPHA,14.2,1.3,18,22,30,45,210,2.1</pre><button type="button" id="fcopy">형식 복사</button><p class="note">비율은 모두 % 숫자로 적어요(ROE 18% → 18). 그레이엄·린치·그린블랫·오닐 규칙을 판단하려면 재무 데이터가 필요해요.</p></details>
+ALPHA,14.2,1.3,18,22,30,45,210,2.1</pre><button type="button" id="fcopy">형식 복사</button><p class="note">비율은 모두 % 숫자로 적어요(ROE 18% → 18). CSV에 있는 종목·칸은 SEC 값 대신 CSV 값을 써요.</p></details>
     <p class="err" id="err"></p>
     <h3>데이터 보관함 (CSV)</h3>
     <label for="eodt">티커 (쉼표로 구분 · 예: AAPL, MSFT, BRK.B, 005930.KO)</label>
@@ -437,7 +441,15 @@ function drawPx(){const s=$('px');let r=results.find(x=>x.t===$('tsel').value)||
 function drawAll(){drawEq();drawDD();drawPx()}
 
 // ---------- book-based recommendations ----------
-let funds={},isSampleF=true;
+let funds={},isSampleF=true,SECFD={},CSVF={},FUNDAT=null,fundBusy=false;
+const FLAB={per:['PER','배'],pbr:['PBR','배'],roe:['ROE','%'],eg:['EPS 증가율','%'],qeg:['분기 EPS 증가율','%'],debt:['부채비율','%'],cr:['유동비율','%'],dy:['배당수익률','%']};
+function mergeFunds(){funds={};for(const t in SECFD){const v=SECFD[t];if(v&&!v.none){funds[t]={};for(const k in FLAB)if(v[k]!=null)funds[t][k]=v[k]}}
+  for(const t in CSVF){funds[t]={...(funds[t]||{}),...CSVF[t],_csv:true}}isSampleF=false}
+async function loadFunds(force){if(!window.api||!window.api.coFunds||fundBusy)return;const T=RECSRC().map(d=>d.t);if(!T.length)return;fundBusy=true;$('frefresh').disabled=true;
+  const off=window.api.onCoProgress(p=>{$('fst').textContent=`SEC 공시 확인 중 ${p.i}/${p.n} · ${p.t} (처음 한 번은 1~2분 걸려요)`});
+  try{const r=await window.api.coFunds(T,!!force);SECFD=r.funds;FUNDAT=r.at;mergeFunds();
+    const have=Object.values(SECFD).filter(v=>v&&!v.none).length;$('fst').textContent=`${T.length}종목 중 ${have}종목 받음 · 마지막 확인 ${r.at.slice(5,16).replace('T',' ')}${r.fetched?` · ${r.fetched}종목 새로 확인`:''}${Object.keys(CSVF).length?` · CSV로 덮어쓴 종목 ${Object.keys(CSVF).length}개`:''}`;renderRec()}
+  catch(e){$('fst').textContent='재무를 받지 못했어요: '+clean(e)}finally{off&&off();fundBusy=false;$('frefresh').disabled=false}}
 function sampleFunds(){const r=rng(99),u=(a,b)=>+(a+(b-a)*r()).toFixed(1),o={};
   data.forEach(d=>{o[d.t.toUpperCase()]={per:u(6,38),pbr:u(.6,5),roe:u(3,32),eg:u(-8,55),qeg:u(-15,70),debt:u(15,180),cr:u(90,300),dy:r()<.3?0:u(.4,4)}});return o}
 function parseFunds(txt){const L=txt.replace(/^﻿/,'').split(/\r?\n/).filter(l=>l.trim());
@@ -519,8 +531,8 @@ function drawRec(){const {out,books}=REC,q=($('rq').value||'').trim().toUpperCas
   const sh=b=>b.a.split(' ').slice(-1)[0];
   $('recs').innerHTML=`<table class="rtab"><thead><tr><th></th><th>순위</th><th>종목</th><th>분야</th><th>판정</th><th>통과율</th>${books.map(b=>`<th title="${esc(b.a)} 『${esc(b.t)}』">${esc(sh(b))}</th>`).join('')}<th></th></tr></thead><tbody>`+
     rows.map(({o,k})=>{const open=openRec.has(o.x.t);
-      const pk=PEEK[o.x.t]||{};const det=open?`<tr class="det"><td colspan="${7+books.length}">${pk.line?`<div style="font-size:13px;margin-bottom:10px"><b>회사</b> · ${esc(pk.line)}${pk.ttm&&pk.ttm.rev?` · 매출 $${(pk.ttm.rev/1e9).toFixed(1)}B${pk.ttm.opMargin!=null?' · 영업이익률 '+(pk.ttm.opMargin*100).toFixed(0)+'%':''}`:''} · <a href="stock.html?t=${encodeURIComponent(o.x.t)}">종목 상세 ↗</a></div>`:''}<div class="detg">${o.res.map(z=>{const p=z.r.filter(q=>q[1]).length,kn=z.r.filter(q=>q[1]!=null).length,un=z.r.length-kn,bad=z.r.filter(q=>q[1]===false),unk=z.r.filter(q=>q[1]==null);
-          return`<div><b>${esc(z.b.a)} ${p}/${kn}${un?` (판단 불가 ${un})`:''}</b>${!bad.length&&!unk.length?'<div class="ok">모든 조건 통과</div>':''}${bad.map(q=>`<div class="x">✕ ${esc(q[0])}</div>`).join('')}${!kn?`<div class="u">– 데이터가 없어 판단할 수 없어요 (재무 CSV 필요)</div>`:unk.map(q=>`<div class="u">– ${esc(q[0])}</div>`).join('')}</div>`}).join('')}</div>
+      const pk=PEEK[o.x.t]||{},fv=funds[o.x.t.toUpperCase()],sf=SECFD[o.x.t.toUpperCase()];const det=open?`<tr class="det"><td colspan="${7+books.length}">${fv?`<div style="font-size:12px;margin-bottom:10px"><b>이 판정에 쓴 재무 지표</b> <span style="color:var(--mut)">(${fv._csv?'재무 CSV':'SEC '+esc((sf&&sf.src)||'공시')}${sf&&sf.priceDate?' · 종가 '+esc(sf.priceDate)+' $'+sf.price.toFixed(2):''})</span><div style="display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:4px">${Object.entries(FLAB).map(([k,[l,u]])=>`<span>${l} <b>${fv[k]==null?'–':fv[k]+(u==='배'?'배':'%')}</b></span>`).join('')}</div></div>`:(sf&&sf.none?`<div style="font-size:12px;color:var(--mut);margin-bottom:10px">재무: ${esc(sf.reason)}</div>`:'')}${pk.line?`<div style="font-size:13px;margin-bottom:10px"><b>회사</b> · ${esc(pk.line)}${pk.ttm&&pk.ttm.rev?` · 매출 $${(pk.ttm.rev/1e9).toFixed(1)}B${pk.ttm.opMargin!=null?' · 영업이익률 '+(pk.ttm.opMargin*100).toFixed(0)+'%':''}`:''} · <a href="stock.html?t=${encodeURIComponent(o.x.t)}">종목 상세 ↗</a></div>`:''}<div class="detg">${o.res.map(z=>{const p=z.r.filter(q=>q[1]).length,kn=z.r.filter(q=>q[1]!=null).length,un=z.r.length-kn,bad=z.r.filter(q=>q[1]===false),unk=z.r.filter(q=>q[1]==null);
+          return`<div><b>${esc(z.b.a)} ${p}/${kn}${un?` (판단 불가 ${un})`:''}</b>${!bad.length&&!unk.length?'<div class="ok">모든 조건 통과</div>':''}${bad.map(q=>`<div class="x">✕ ${esc(q[0])}</div>`).join('')}${!kn?`<div class="u">– 재무 데이터가 없어 판단할 수 없어요</div>`:unk.map(q=>`<div class="u">– ${esc(q[0])}</div>`).join('')}</div>`}).join('')}</div>
         <div class="detb"><button type="button" data-act="chart" data-t="${esc(o.x.t)}">이 종목 차트 보기</button><button type="button" data-act="solo" data-t="${esc(o.x.t)}">백테스트에 이 종목만</button><button type="button" data-act="detail" data-t="${esc(o.x.t)}">종목 상세</button></div></td></tr>`:'';
       return`<tr class="rw${ALL.length&&!data.some(d=>d.t===o.x.t)?' notin':''}" tabindex="0" data-t="${esc(o.x.t)}" aria-expanded="${open}"><td>${starBtn(o.x.t)}</td><td>${k+1}</td><td><a href="stock.html?t=${encodeURIComponent(o.x.t)}" style="color:inherit;font-weight:500;text-decoration:none;border-bottom:.5px dashed var(--line2)">${esc(o.x.t)}</a></td><td style="white-space:nowrap">${esc(pk.industry||pk.sector||'–')}</td><td><span class="badge ${o.v[1]}">${o.v[0]}</span></td>
         <td class="pc">${o.sc==null?'–':Math.round(o.sc*100)+'%'}<small>${o.pass}/${o.known}</small></td>${o.res.map(z=>`<td class="dots">${dots(z)}</td>`).join('')}<td class="chev">${open?'▲':'▼'}</td></tr>`+det}).join('')+'</tbody></table>'}
@@ -567,7 +579,8 @@ $('recs').addEventListener('keydown',e=>{const r=e.target.closest('tr.rw');if(r&
 $('soloback').addEventListener('click',()=>{if(fullData){data=fullData;fullData=null;run()}$('soloback').hidden=true});
 $('bkall').addEventListener('click',()=>{selBooks=new Set(BOOKS.map(b=>b.id));saveBooks();renderBooks();renderRec()});
 $('bknone').addEventListener('click',()=>{selBooks.clear();saveBooks();renderBooks();renderRec()});
-$('ffile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{funds=parseFunds(await f.text());isSampleF=false;$('err').textContent='';renderRec()}catch(x){$('err').textContent=x.message}});
+$('ffile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{CSVF=parseFunds(await f.text());mergeFunds();$('err').textContent='';$('fst').textContent+=` · CSV로 덮어쓴 종목 ${Object.keys(CSVF).length}개`;renderRec()}catch(x){$('err').textContent=x.message}});
+$('frefresh').addEventListener('click',()=>loadFunds(true));
 $('fcopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('ftpl').textContent);$('fcopy').textContent='복사했어요'}catch(e){$('fcopy').textContent='복사가 막혔어요. 직접 선택해 주세요'}});
 $('files').addEventListener('change',async e=>{const fs=[...e.target.files];if(!fs.length)return;const out=[],errs=[];
   for(const f of fs){try{out.push(parseCSV(await f.text(),f.name))}catch(x){errs.push(x.message)}}
@@ -660,7 +673,8 @@ async function loadAll(){const L=await window.api.libList();if(!L.length)return;
   const res=await window.api.libLoad(L.map(x=>x.sym),{cacheOnly:true});
   ALL=res.filter(r=>r.rows&&r.rows.length>=30).map(r=>({t:shortSym(r.sym),rows:r.rows}));SIGC=null;
   $('eodst').textContent=`보관함 ${ALL.length}종목을 읽었어요. 추천 순위는 이 전체로 계산해요.`;
-  renderRec();try{const P=await window.api.coPeek(ALL.map(d=>d.t));PEEK=Object.fromEntries(P.map(x=>[nz(x.ticker),x]))}catch(e){}}
+  renderRec();try{const P=await window.api.coPeek(ALL.map(d=>d.t));PEEK=Object.fromEntries(P.map(x=>[nz(x.ticker),x]))}catch(e){}
+  loadFunds(false)}
 $('grp').addEventListener('click',e=>{const b=e.target.closest('button[data-g]'),s2=e.target.closest('button[data-sec]');
   if(b){GROUP=b.dataset.g;try{localStorage.setItem('bt_group',GROUP)}catch(x){}applyGroup();return}
   if(s2){const k=s2.dataset.sec;if(!k)SECS.clear();else SECS.has(k)?SECS.delete(k):SECS.add(k);try{localStorage.setItem('bt_secs',JSON.stringify([...SECS]))}catch(x){}if(GROUP==='custom')GROUP='all';applyGroup()}});

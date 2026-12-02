@@ -33,8 +33,12 @@
       <div class="card"><h3 id="twrh">내 계좌 vs SPY</h3><div id="twr" style="margin-top:6px"></div></div>
       <div class="card"><h3 id="taxh">원화 환산 · 양도소득세 추정</h3><div id="tax" style="margin-top:6px"></div></div>
     </div>
+    <div class="card" id="kwa">
+      <div class="head"><h2>키움 계좌 <span id="kwabadge"></span></h2><span class="row"><button type="button" id="kwanow">지금 가져오기</button><a href="settings.html#kwac"><button type="button">연결 설정</button></a></span></div>
+      <div id="kwabody"></div>
+    </div>
     <div class="card" id="kw">
-      <div class="head"><h2>키움 거래내역 가져오기</h2><span class="r">영웅문 → 해외주식 체결·거래내역 → 엑셀(xlsx)·CSV로 저장한 파일</span></div>
+      <div class="head"><h2>키움 거래내역 가져오기 (파일)</h2><span class="r">영웅문 → 해외주식 체결·거래내역 → 엑셀(xlsx)·CSV로 저장한 파일</span></div>
       <div class="drop">키움에서 내려받은 해외주식 거래내역 파일을 고르면 미리 보기를 보여 줘요 <button type="button" id="kwpick" style="margin-left:6px">파일 선택</button></div>
       <div id="kwprev"></div>
       <div class="head" style="margin-top:16px"><h3>키움 잔고와 맞추기</h3><button type="button" id="kwhold">잔고 파일 선택</button></div>
@@ -59,6 +63,7 @@ function render(){
   $('sum').innerHTML=[['설정한 투자 금액',`<b>${U.usd0(D.totalAmount)}</b>${k(D.totalAmount)}`],[`전략 예상 (${P.periodDays>=360?'최근 1년':'최근 '+P.periodDays+'일'})`,`<b class="${U.cls(expP)}">${U.usdS(expP)}${expA?' · '+U.pct(expP/expA):''}</b>`],['실제 평가손익',`<b class="${U.cls(un)}">${U.usdS(un)}</b>${k(un)}`],['실제 실현손익',`<b class="${U.cls(re)}">${U.usdS(re)}</b>${k(re)}`],['오늘 신호 (고른 전략)',`<b>매수 ${nb} · 매도 ${ns}</b>`]].map(([l,v])=>`<div class="m"><span>${l}</span>${v}</div>`).join('');
   const last=R.reduce((m,r)=>r.last&&r.last.date>m?r.last.date:m,'');$('sumr').textContent=`${last||'–'} 종가 기준 · ${R.length}종목${fx?` · 환율 ${fx.toFixed(1)}원 (${D.fx.date})`:''}`;
   if(D.error)$('err').textContent=D.error;
+  drawKwa();
   // 표
   if(!R.length){$('tbl').innerHTML='<div class="empty">아직 관심 종목이 없어요. 위에 티커를 추가하거나 추천·스크리너의 ☆를 눌러 주세요.</div>'}
   else $('tbl').innerHTML=`<table class="t"><thead><tr><th>종목</th><th>분야</th><th>종가</th><th>투자 금액($)</th><th>전략</th>${['ma','rsi','bb','macd'].map(k=>`<th title="${esc(U.STRAT_TIP[k])}">${U.STN[k]}</th>`).join('')}<th>요약</th><th>전략 예상</th><th>보유만 했다면</th><th>실제 보유</th><th>실제 손익</th><th>손절선</th><th></th></tr></thead><tbody>`+R.map(r=>{
@@ -103,6 +108,14 @@ function whyHtml(r){const w=r.why,s=r.signals,L=U.SIG,d={buy:'내일 시가 매�
     bb:`종가 ${U.usd(w.bb.c)} · 아래 밴드 ${U.usd(w.bb.lo)} · 가운데 ${U.usd(w.bb.m)} · 위 밴드 ${U.usd(w.bb.u)}`,
     macd:`MACD ${w.macd.m.toFixed(2)} ${w.macd.m>w.macd.g?'>':'<'} 시그널 ${w.macd.g.toFixed(2)} — ${w.macd.m>w.macd.g?'상승 힘이 우세':'하락 힘이 우세'}`};
   return['ma','rsi','bb','macd'].map(k=>`<div class="m"><span>${U.STN[k]} · ${L[s[k]]}${k===r.strategy?' (고른 전략)':''}</span><div style="font-size:13px">${esc(t[k])}</div><small>${d[s[k]]}</small></div>`).join('')}
+function drawKwa(){const k=D.kw||{},l=k.last;
+  $('kwabadge').innerHTML=k.hasKeys?'<span class="c b">API 연결됨</span>':'<span class="c h">연결 안 됨</span>';
+  if(!k.hasKeys){$('kwabody').innerHTML='<p class="note" style="margin:0">설정 탭에서 키움 REST API 앱키를 넣으면 거래내역·잔고를 자동으로 가져와요. 지금은 아래 파일 가져오기를 쓸 수 있어요.</p>';return}
+  if(!l){$('kwabody').innerHTML='<p class="note" style="margin:0">아직 가져온 적이 없어요. ‘지금 가져오기’를 눌러 주세요.</p>';return}
+  const mm=l.mismatch;
+  $('kwabody').innerHTML=`<p class="note" style="margin:0 0 8px">마지막 동기화 ${esc(l.time.slice(5,16).replace('T',' '))} · ${esc(l.from)} ~ ${esc(l.to)} · 새 체결 ${l.added}건 자동 추가${l.skipped&&l.skipped.length?` · 못 읽은 체결 ${l.skipped.length}건`:''}${l.balanceOk?'':' · <span class="st">잔고 조회 실패</span>'}</p>
+  ${l.addedList&&l.addedList.length?`<div class="scroll"><table class="t"><thead><tr><th>체결일</th><th>종목</th><th>구분</th><th class="n">수량</th><th class="n">체결가</th><th class="n">수수료</th><th class="n">환율</th></tr></thead><tbody>${l.addedList.slice().reverse().map(t=>`<tr><td>${esc(t.date)}</td><td>${U.tk(t.ticker)}</td><td>${U.sg(t.side)}</td><td class="n">${+t.qty}</td><td class="n">${U.usd(t.price)}</td><td class="n">${U.usd(t.fee)}</td><td class="n">${t.fx?t.fx.toFixed(1):'–'}</td></tr>`).join('')}</tbody></table></div>`:''}
+  ${mm&&mm.length?`<div style="margin-top:10px"><b>잔고 비교</b> <span class="note">키움 잔고가 더 많으면 거래내역 기간(최근 1년)보다 먼저 산 주식일 수 있어요</span></div><div class="scroll"><table class="t"><thead><tr><th>종목</th><th class="n">앱 기록</th><th class="n">키움 잔고</th><th></th></tr></thead><tbody>${mm.map(m=>`<tr><td>${U.tk(m.ticker)}</td><td class="n">${U.qty(m.app)}</td><td class="n">${U.qty(m.kiwoom)}</td><td class="w st">${m.kiwoom>m.app&&m.avg?`<button type="button" class="sm" data-start="${esc(m.ticker)}">시작 잔고로 추가 (${+(m.kiwoom-m.app).toFixed(4)}주 · 매입단가 ${U.usd(m.avg)})</button>`:m.kiwoom>m.app?'앱에 빠진 매수가 있어요':'앱 기록이 더 많아요 · 빠진 매도가 있는지 확인'}</td></tr>`).join('')}</tbody></table></div><p class="note">시작 잔고는 ${esc(l.from)} 전날 매수로 기록해요.</p>`:mm?'<p class="note up">키움 잔고와 앱 기록이 모두 일치해요.</p>':''}`}
 async function load(){try{D=await window.api.anWatch();render()}catch(e){$('err').textContent=U.clean(e)}}
 $('tbl').addEventListener('change',async e=>{const a=e.target.closest('input[data-amt]'),s=e.target.closest('select[data-st]');
   try{if(a)await window.api.wlItem(a.dataset.amt,{amount:+a.value});if(s)await window.api.wlItem(s.dataset.st,{strategy:s.value});await load()}catch(x){$('err').textContent=U.clean(x)}});
@@ -115,6 +128,10 @@ async function add(){const t=$('addin').value.split(/[\s,;]+/).map(x=>x.trim().t
   $('err').textContent='';load()}
 $('addbtn').addEventListener('click',add);$('addin').addEventListener('keydown',e=>{if(e.key==='Enter')add()});
 // ---------- 키움 ----------
+$('kwanow').addEventListener('click',async()=>{const b=$('kwanow');b.disabled=true;b.textContent='가져오는 중…';try{await window.api.kwaSync(false);await load()}catch(e){$('kwabody').insertAdjacentHTML('afterbegin',`<p class="err">${esc(U.clean(e))}</p>`)}b.disabled=false;b.textContent='지금 가져오기'});
+$('kwabody').addEventListener('click',async e=>{const b=e.target.closest('button[data-start]');if(!b)return;const l=D.kw.last,m=l.mismatch.find(x=>x.ticker===b.dataset.start);
+  const d=new Date(l.from+'T00:00:00Z');d.setUTCDate(d.getUTCDate()-1);
+  try{await window.api.kwaAddStart([{ticker:m.ticker,qty:+(m.kiwoom-m.app).toFixed(6),price:m.avg}],d.toISOString().slice(0,10));await load()}catch(x){$('kwabody').insertAdjacentHTML('afterbegin',`<p class="err">${esc(U.clean(x))}</p>`)}});
 $('kwpick').addEventListener('click',async()=>{try{const r=await window.api.kwTrades();if(!r)return;KW=r;drawKW()}catch(e){$('kwprev').innerHTML=`<p class="err">${esc(U.clean(e))}</p>`}});
 function drawKW(){const r=KW,nw=r.rows.filter(x=>!x.dup);
   $('kwprev').innerHTML=`<p class="note">${esc(r.file)} · 체결 ${r.rows.length}건 읽음 · <span class="up">새 기록 ${nw.length}</span> · 이미 있음 ${r.rows.length-nw.length} (건너뜀)${r.skipped.length?` · 못 읽은 줄 ${r.skipped.length}`:''} · 찾은 칸: ${esc(r.found.join(', '))}</p>
