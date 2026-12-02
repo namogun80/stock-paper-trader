@@ -5,8 +5,6 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>모의투자 백테스터</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
 /* VOICE: a trading-desk instrument, calm and exact; the result speaks first.
    IDEA: a broker's paper-trading ticket clipped to a performance chart.
@@ -136,6 +134,44 @@ details summary{cursor:pointer;font-size:14px;color:var(--mut);min-height:32px}
 .appnav a:focus-visible{outline:3px solid var(--acc)}
 .autost{margin-left:auto;font-size:13px;opacity:.92;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw}
 .updbadge{margin-left:8px;font-size:13px;background:var(--buy);color:#fff;padding:4px 10px;border-radius:99px;cursor:pointer}
+</style>
+<style id="mockup-match">
+/* 시안과 같은 글꼴·굵기·테두리 (나중 규칙이 앞의 규칙을 덮어요) */
+:root{--sans:system-ui,-apple-system,"Segoe UI","Malgun Gothic","맑은 고딕","Apple SD Gothic Neo","Noto Sans KR",sans-serif;--line2:light-dark(#cfcdc6,#4a4a47)}
+body,body *{font-family:var(--sans)!important}
+body{font-size:16px;line-height:1.7;-webkit-font-smoothing:antialiased}
+h1{font-size:22px!important;line-height:1.4!important;font-weight:500!important;letter-spacing:0}
+h2{font-size:18px!important;line-height:1.4!important;font-weight:500!important}
+h3:not(.ticket h3){font-size:16px;font-weight:500}
+.ticket h3{font-size:13px;font-weight:500}
+.sub,.lead{font-size:15px;line-height:1.7}
+b,strong,th,.badge,.sg,.sig,.vd,.pri,.appname,.kpi b,.rsum b,.tot td,.chip[aria-pressed=true],.rf[aria-pressed=true],.scope button[aria-pressed=true],.appnav a[aria-current=page],.rtab td b,.sb td b{font-weight:500!important}
+svg text{font-weight:400}svg text[font-weight]{font-weight:500}
+th{font-weight:400!important;color:var(--mut)}
+.kpi b{font-size:24px!important;line-height:1.2!important}.big b{font-size:28px!important}
+.rsum b{font-size:22px!important}
+.kpi span,.rsum span{font-size:13px}
+/* 테두리 0.5px, 카드 12px, 컨트롤 8px */
+.card,.cz,.rc,.lib,.rsum div,.wlchips .w,.chip,.badge,.sg,.pill,.rf,.scope button,.bookpick button,.bkall button,.libbtn button,.trbtn button,.detb button,.tl button,.rbar input,.wladd input,.trf input,.trf select,button,input,select,textarea{border-width:.5px!important}
+.card{border-radius:12px!important;border-color:var(--line)!important;background:var(--card)}
+button,input,select,textarea,.chip,.badge,.sg,.pill,.rf,.scope button,.bookpick button,.wlchips .w,.updbadge{border-radius:8px!important}
+th,td{border-bottom-width:.5px!important}
+.appnav{border-bottom-width:.5px!important}
+/* 버튼: 투명 바탕 + 진한 테두리, 주 버튼만 검은 바탕 */
+button{background:transparent;border-color:var(--line2)!important;color:var(--ink)}
+button:hover{background:var(--neutralbg)}
+button.pri,.trf .btns .pri{background:var(--ink)!important;color:var(--card)!important;border-color:var(--ink)!important}
+button[aria-pressed=true]{background:var(--ink)!important;color:var(--card)!important;border-color:var(--ink)!important}
+.star,.wlchips .w button{border:0!important;background:none!important}
+.sel button{border:0!important;background:var(--buy)!important;color:#fff!important}.sel button.ghost{background:transparent!important;border:.5px solid var(--card)!important;color:var(--card)!important}
+input,select,textarea{background:var(--card)!important;border-color:var(--line2)!important}
+input[type=checkbox],input[type=radio]{border:0!important;accent-color:var(--buy)!important}
+/* 요약 숫자 칸: 테두리 없는 회색 칸 */
+.rsum div{background:var(--neutralbg)!important;border:0!important;border-radius:8px!important}
+.badge,.sg{border-color:transparent!important}
+.badge:not(.rec):not(.watch){background:var(--neutralbg)}
+.chip:not([aria-pressed=true]){background:var(--card)}
+.appnav a{border-radius:8px!important;font-size:14px}
 </style>
 <script>
 {
