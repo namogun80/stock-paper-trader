@@ -7,6 +7,7 @@ const { app, BrowserWindow, ipcMain, dialog, shell, safeStorage, Menu } = requir
 const path = require('path');
 const fs = require('fs');
 const { autoUpdater } = require('electron-updater');
+const store = require('./lib/pricestore');
 
 let win = null;
 const keyFile = () => path.join(app.getPath('userData'), 'eodhd.key');
@@ -65,6 +66,65 @@ ipcMain.handle('eod:history', async (_e, ticker, opts) => {
   const rows = await eodGet('/eod/' + encodeURIComponent(normTicker(ticker)), { period, from, order: 'a' });
   if (!Array.isArray(rows)) throw new Error('예상하지 못한 응답이에요');
   return rows;
+});
+
+// ---------- CSV 데이터 보관함 ----------
+const cfgFile = () => path.join(app.getPath('userData'), 'config.json');
+function readCfg() { try { return JSON.parse(fs.readFileSync(cfgFile(), 'utf8')); } catch (e) { return {}; } }
+function writeCfg(c) { fs.writeFileSync(cfgFile(), JSON.stringify(c, null, 2)); }
+function dataDir() {
+  const c = readCfg();
+  return c.dataDir || path.join(app.getPath('documents'), 'StockPaperTrader', 'prices');
+}
+const fetchDaily = (sym, from) => eodGet('/eod/' + encodeURIComponent(sym), { period: 'd', from, order: 'a' });
+
+ipcMain.handle('lib:dir', () => dataDir());
+ipcMain.handle('lib:chooseDir', async () => {
+  const r = await dialog.showOpenDialog(win, { title: 'CSV를 저장할 폴더 선택', defaultPath: dataDir(), properties: ['openDirectory', 'createDirectory'] });
+  if (r.canceled || !r.filePaths[0]) return dataDir();
+  const c = readCfg(); c.dataDir = r.filePaths[0]; writeCfg(c);
+  return c.dataDir;
+});
+ipcMain.handle('lib:resetDir', () => { const c = readCfg(); delete c.dataDir; writeCfg(c); return dataDir(); });
+ipcMain.handle('lib:list', () => store.list(dataDir()));
+ipcMain.handle('lib:open', async () => { fs.mkdirSync(dataDir(), { recursive: true }); const e = await shell.openPath(dataDir()); if (e) throw new Error(e); return true; });
+// tickers를 보관함에서 꺼내 줘요. 오래됐으면 EODHD에서 부족한 날짜만 받아 덧붙여요.
+ipcMain.handle('lib:load', async (e, tickers, opts) => {
+  const o = opts || {};
+  const dir = dataDir();
+  const out = [];
+  const list = Array.isArray(tickers) ? tickers.slice(0, 200) : [];
+  for (let i = 0; i < list.length; i++) {
+    let sym = String(list[i]);
+    try {
+      sym = normTicker(sym);
+      e.sender.send('lib:progress', { i: i + 1, n: list.length, sym });
+      const r = o.cacheOnly
+        ? (() => { const rows = store.read(dir, sym); if (!rows) throw new Error('보관함에 없어요'); return { sym, status: 'cached', calls: 0, rows }; })()
+        : await store.ensure(dir, sym, fetchDaily, { force: !!o.force });
+      out.push({ sym, status: r.status, calls: r.calls, added: r.added || 0, rescaled: !!r.rescaled, error: r.error, rows: o.withRows === false ? undefined : store.toBacktest(r.rows) });
+    } catch (err) {
+      out.push({ sym, status: 'error', calls: 0, error: String(err.message || err) });
+    }
+  }
+  return out;
+});
+// CSV 업로드한 데이터도 보관함에 저장해요 (rows: 백테스터 형식 {d,o,h,l,c})
+ipcMain.handle('lib:save', (_e, name, rows) => {
+  const sym = normTicker(String(name).replace(/\.csv$/i, ''));
+  const clean = (Array.isArray(rows) ? rows : []).filter((r) => r && /^\d{4}-\d{2}-\d{2}$/.test(r.d) && Number.isFinite(+r.c) && +r.c > 0)
+    .map((r) => ({ date: r.d, open: +r.o || +r.c, high: +r.h || +r.c, low: +r.l || +r.c, close: +r.c, adj: +r.c, vol: 0 }));
+  if (clean.length < 2) throw new Error('저장할 행이 없어요');
+  store.write(dataDir(), sym, clean);
+  return { sym, rows: clean.length };
+});
+ipcMain.handle('lib:remove', async (_e, syms) => {
+  const done = [];
+  for (const s of (Array.isArray(syms) ? syms : [])) {
+    const f = store.fileFor(dataDir(), String(s));
+    if (fs.existsSync(f)) { await shell.trashItem(f); done.push(s); }
+  }
+  return done;
 });
 
 // ---------- misc ----------

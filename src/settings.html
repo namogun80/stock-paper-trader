@@ -64,6 +64,12 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:12px 0 0;font
     <p class="note">키는 이 PC의 Windows 계정으로 암호화해서 앱 데이터 폴더에만 저장해요. 화면이나 파일에 평문으로 남기지 않아요.</p>
   </div>
   <div class="card">
+    <h2>CSV 데이터 보관함</h2>
+    <dl><dt>저장 위치</dt><dd id="ddir" style="overflow-wrap:anywhere">–</dd><dt>저장된 종목</dt><dd id="dcnt">–</dd></dl>
+    <div class="row"><button type="button" class="pri" id="dchoose">폴더 바꾸기</button><button type="button" id="dopen">폴더 열기</button><button type="button" id="dreset">기본 위치로</button></div>
+    <p class="note">종목마다 <code>AAPL.US.csv</code>처럼 파일 하나로 저장해요(Date, Open, High, Low, Close, Adjusted_close, Volume). 엑셀로 열어 볼 수 있고, 백테스터는 부족한 최근 날짜만 EODHD에서 받아 덧붙여요. 폴더를 바꿔도 기존 파일은 옮기지 않아요.</p>
+  </div>
+  <div class="card">
     <h2>업데이트</h2>
     <dl><dt>현재 버전</dt><dd id="ver">–</dd><dt>상태</dt><dd id="ust">앱을 켤 때 자동으로 확인해요</dd></dl>
     <div class="row"><button type="button" class="pri" id="chk">지금 업데이트 확인</button><button type="button" id="gh">릴리스 페이지 열기</button></div>
@@ -85,6 +91,11 @@ else{
       const q=u.quota||{};const rows=[['플랜',u.subscriptionType],['오늘 사용',`${u.apiRequests??q.used??'–'} / ${u.dailyRateLimit??q.limit??'–'}회`],['예비 요청',u.extraLimit??q.extraCallsInReserve??'–'],['초기화 시각',q.resetsAt||'–']];
       $('acct').innerHTML=rows.map(([a,b])=>`<dt>${a}</dt><dd>${String(b).replace(/[&<>]/g,'')}</dd>`).join('');$('acct').hidden=false;$('kst').textContent='연결됐어요.'}
     catch(e){$('kst').textContent=clean(e);$('kst').className='note err'}});
+  const dref=async()=>{try{$('ddir').textContent=await window.api.libDir();const L=await window.api.libList();$('dcnt').textContent=L.length+'개'}catch(e){$('ddir').textContent=clean(e)}};
+  dref();
+  $('dchoose').addEventListener('click',async()=>{await window.api.libChooseDir();dref()});
+  $('dreset').addEventListener('click',async()=>{await window.api.libResetDir();dref()});
+  $('dopen').addEventListener('click',()=>window.api.libOpen().catch(e=>$('ddir').textContent=clean(e)));
   $('chk').addEventListener('click',()=>{$('ust').textContent='확인 중…';window.api.checkUpdate()});
   $('gh').addEventListener('click',()=>window.api.openExternal('https://github.com/namogun80/stock-paper-trader/releases'));
   window.api.onUpdate(s=>{$('ust').textContent={checking:'확인 중…',latest:'최신 버전이에요',available:`새 버전 v${s.version}이 있어요`,downloading:`내려받는 중 ${s.percent||0}%`,downloaded:`v${s.version} 설치 준비됨 (재시작하면 설치)`,error:'확인 실패: '+(s.message||''),dev:'개발 모드라 확인하지 않아요'}[s.status]||s.status});
