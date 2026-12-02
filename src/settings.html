@@ -64,6 +64,15 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:12px 0 0;font
     <p class="note">키는 이 PC의 Windows 계정으로 암호화해서 앱 데이터 폴더에만 저장해요. 화면이나 파일에 평문으로 남기지 않아요.</p>
   </div>
   <div class="card">
+    <h2>시세 데이터 출처</h2>
+    <label style="display:flex;gap:8px;align-items:center;color:var(--ink);font-size:15px;margin-bottom:8px"><input type="radio" name="src" value="yahoo" style="width:20px;min-height:20px"> Yahoo Finance 우선, 실패하면 EODHD (추천)</label>
+    <label style="display:flex;gap:8px;align-items:center;color:var(--ink);font-size:15px"><input type="radio" name="src" value="eodhd" style="width:20px;min-height:20px"> EODHD만 사용 (무료 플랜은 최근 1년)</label>
+    <div class="row" style="align-items:center"><label for="yrs" style="margin:0">처음 받을 기간</label><select id="yrs" style="min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit"><option value="3">3년</option><option value="5">5년</option><option value="10">10년</option><option value="20">20년</option></select></div>
+    <div class="row"><button type="button" class="pri" id="bfill">보관함 전체를 채우기</button></div>
+    <p class="note" id="bst"></p>
+    <p class="note">Yahoo Finance는 공식 API가 아니라서 바뀌거나 막힐 수 있어요. 그러면 EODHD로 최근 날짜만 채우고, 이미 받은 CSV는 그대로 써요. 50개월 우상향 판정에는 5년 이상이 필요해요.</p>
+  </div>
+  <div class="card">
     <h2>CSV 데이터 보관함</h2>
     <dl><dt>저장 위치</dt><dd id="ddir" style="overflow-wrap:anywhere">–</dd><dt>공유</dt><dd id="dshare">–</dd><dt>저장된 종목</dt><dd id="dcnt">–</dd></dl>
     <div class="row"><button type="button" class="pri" id="ddrive">구글 드라이브로 옮기기</button><button type="button" id="dchoose">폴더 바꾸기</button><button type="button" id="dopen">폴더 열기</button><button type="button" id="dreset">이 PC에만 저장</button></div>
@@ -100,6 +109,19 @@ else{
   $('dchoose').addEventListener('click',async()=>{await window.api.libChooseDir();dref()});
   $('dreset').addEventListener('click',async()=>{await window.api.libResetDir();dref()});
   $('dopen').addEventListener('click',()=>window.api.libOpen().catch(e=>$('ddir').textContent=clean(e)));
+  const sref=async()=>{try{const i=await window.api.libInfo();document.querySelectorAll('input[name=src]').forEach(r=>r.checked=r.value===i.source);$('yrs').value=String(i.years);
+      const L=await window.api.libList(),lim=new Date(new Date(i.minFrom+'T00:00:00Z').getTime()+30*864e5).toISOString().slice(0,10),short=L.filter(x=>x.first&&x.first>lim);
+      $('bfill').dataset.syms=JSON.stringify(short.map(x=>x.sym));$('bfill').dataset.min=i.minFrom;
+      $('bfill').textContent=short.length?`보관함 전체를 ${i.years}년으로 채우기 (${short.length}개)`:`보관함 전체가 ${i.years}년 이상이에요`;$('bfill').disabled=!short.length;
+      $('bst').textContent=short.length?`${i.years}년보다 짧은 CSV ${short.length}개 · 종목당 1회 (${i.source==='yahoo'?'Yahoo, 실패하면 EODHD':'EODHD'})`:''}catch(e){$('bst').textContent=clean(e)}};
+  sref();
+  document.querySelectorAll('input[name=src]').forEach(r=>r.addEventListener('change',async()=>{await window.api.libSetSource({source:r.value});sref()}));
+  $('yrs').addEventListener('change',async()=>{await window.api.libSetSource({years:+$('yrs').value});sref()});
+  $('bfill').addEventListener('click',async()=>{const syms=JSON.parse($('bfill').dataset.syms||'[]');if(!syms.length)return;$('bfill').disabled=true;
+    const off=window.api.onLibProgress(p=>$('bst').textContent=`${p.i}/${p.n}: ${p.sym} 받는 중…`);let res=[];
+    try{res=await window.api.libLoad(syms,{minFrom:$('bfill').dataset.min,withRows:false})}catch(e){$('bst').textContent=clean(e)}finally{off()}
+    const ok=res.filter(r=>r.status==='extended'||r.status==='created').length,y=res.filter(r=>r.src==='yahoo').length,e=res.filter(r=>r.src==='eodhd').length,bad=res.filter(r=>r.error);
+    $('bst').textContent=`${ok}/${res.length}개를 늘렸어요 · Yahoo ${y}회, EODHD ${e}회`+(bad.length?` · 실패: ${bad.slice(0,3).map(r=>r.sym+' '+r.error).join(' / ')}`:'');setTimeout(sref,2500);dref()});
   $('chk').addEventListener('click',()=>{$('ust').textContent='확인 중…';window.api.checkUpdate()});
   $('gh').addEventListener('click',()=>window.api.openExternal('https://github.com/namogun80/stock-paper-trader/releases'));
   window.api.onUpdate(s=>{$('ust').textContent={checking:'확인 중…',latest:'최신 버전이에요',available:`새 버전 v${s.version}이 있어요`,downloading:`내려받는 중 ${s.percent||0}%`,downloaded:`v${s.version} 설치 준비됨 (재시작하면 설치)`,error:'확인 실패: '+(s.message||''),dev:'개발 모드라 확인하지 않아요'}[s.status]||s.status});

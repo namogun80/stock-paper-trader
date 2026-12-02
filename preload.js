@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld('api', {
   version: () => ipcRenderer.invoke('app:version'),
   libDir: () => ipcRenderer.invoke('lib:dir'),
   libInfo: () => ipcRenderer.invoke('lib:info'),
+  libSetSource: (o) => ipcRenderer.invoke('lib:setSource', o),
   libUseDrive: () => ipcRenderer.invoke('lib:useDrive'),
   libChooseDir: () => ipcRenderer.invoke('lib:chooseDir'),
   libResetDir: () => ipcRenderer.invoke('lib:resetDir'),

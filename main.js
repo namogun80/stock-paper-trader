@@ -110,10 +110,69 @@ function dataDir() {
   if (root) { migrate(localDataDir(), dir); c.dataDir = dir; try { writeCfg(c); } catch (e) { /* ignore */ } }
   return dir;
 }
-const fetchDaily = (sym, from) => eodGet('/eod/' + encodeURIComponent(sym), { period: 'd', from, order: 'a' });
+// ---------- 시세 출처: Yahoo Finance(무료, 긴 기록) 우선, 실패하면 EODHD ----------
+// Yahoo의 공개 차트 주소를 써요. 공식 API가 아니라서 바뀌거나 막힐 수 있어요.
+function settings() { const c = readCfg(); return { source: c.source === 'eodhd' ? 'eodhd' : 'yahoo', years: [3, 5, 10, 20].includes(+c.years) ? +c.years : 5 }; }
+function yahooSymbol(sym) {
+  const m = sym.match(/^(.+)\.([A-Z]+)$/);
+  if (!m) return sym;
+  const map = { US: '', KO: '.KS', KQ: '.KQ', LSE: '.L', TO: '.TO', V: '.V', XETRA: '.DE', PA: '.PA', AS: '.AS', MI: '.MI', MC: '.MC', SW: '.SW', HK: '.HK', TSE: '.T', AU: '.AX', SHG: '.SS', SHE: '.SZ', TW: '.TW', TWO: '.TWO', NSE: '.NS', BSE: '.BO' };
+  return m[1] + (m[2] in map ? map[m[2]] : '.' + m[2]);
+}
+let lastYahoo = 0;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function yahooDaily(sym, from) {
+  const wait = 400 - (Date.now() - lastYahoo);
+  if (wait > 0) await sleep(wait);
+  lastYahoo = Date.now();
+  const p1 = Math.floor(new Date(from + 'T00:00:00Z').getTime() / 1000);
+  const p2 = Math.floor(Date.now() / 1000) + 86400;
+  const path_ = '/v8/finance/chart/' + encodeURIComponent(yahooSymbol(sym)) + '?period1=' + p1 + '&period2=' + p2 + '&interval=1d&events=div%2Csplit&includeAdjustedClose=true';
+  let lastErr;
+  for (const host of ['https://query1.finance.yahoo.com', 'https://query2.finance.yahoo.com']) {
+    try {
+      const res = await fetch(host + path_, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36', Accept: 'application/json' } });
+      if (res.status === 404) throw new Error('Yahoo에 없는 종목이에요');
+      if (!res.ok) throw new Error('Yahoo 응답 ' + res.status);
+      const j = await res.json();
+      const r = j && j.chart && j.chart.result && j.chart.result[0];
+      if (!r || !Array.isArray(r.timestamp)) throw new Error((j && j.chart && j.chart.error && j.chart.error.description) || 'Yahoo 데이터가 비어 있어요');
+      const q = (r.indicators && r.indicators.quote && r.indicators.quote[0]) || {};
+      const adj = (r.indicators && r.indicators.adjclose && r.indicators.adjclose[0] && r.indicators.adjclose[0].adjclose) || [];
+      const off = (r.meta && r.meta.gmtoffset) || 0;
+      const rows = [];
+      r.timestamp.forEach((t, i) => {
+        const c = q.close && q.close[i];
+        if (c == null || !(c > 0)) return;
+        rows.push({ date: new Date((t + off) * 1000).toISOString().slice(0, 10), open: q.open[i] ?? c, high: q.high[i] ?? c, low: q.low[i] ?? c, close: c, adjusted_close: adj[i] ?? c, volume: (q.volume && q.volume[i]) || 0 });
+      });
+      return rows;
+    } catch (e) { lastErr = e; if (/없는 종목/.test(e.message)) break; }
+  }
+  throw lastErr;
+}
+const eodDaily = (sym, from) => eodGet('/eod/' + encodeURIComponent(sym), { period: 'd', from, order: 'a' });
+async function fetchDaily(sym, from) {
+  if (settings().source === 'yahoo') {
+    try { return { rows: await yahooDaily(sym, from), src: 'yahoo' }; } catch (e) {
+      if (!readKey()) { const err = new Error('Yahoo 실패(' + e.message + '), EODHD 키도 없어요'); err.src = 'yahoo'; throw err; }
+      try { return { rows: await eodDaily(sym, from), src: 'eodhd' }; } catch (e2) { const err = new Error('Yahoo 실패(' + e.message + '), EODHD 실패(' + e2.message + ')'); err.src = 'eodhd'; throw err; }
+    }
+  }
+  try { return { rows: await eodDaily(sym, from), src: 'eodhd' }; } catch (e) { e.src = 'eodhd'; throw e; }
+}
 
 ipcMain.handle('lib:dir', () => dataDir());
-ipcMain.handle('lib:info', () => { const dir = dataDir(); return { dir, isDrive: isOnDrive(dir), driveRoot: detectDrive(), lastSession: store.lastSessionDate() }; });
+ipcMain.handle('lib:info', () => {
+  const dir = dataDir(), st = settings();
+  return { dir, isDrive: isOnDrive(dir), driveRoot: detectDrive(), lastSession: store.lastSessionDate(), source: st.source, years: st.years, minFrom: store.addDays(new Date().toISOString().slice(0, 10), -Math.round(st.years * 365.25)) };
+});
+ipcMain.handle('lib:setSource', (_e, o) => {
+  const c = readCfg(); o = o || {};
+  if (o.source === 'yahoo' || o.source === 'eodhd') c.source = o.source;
+  if ([3, 5, 10, 20].includes(+o.years)) c.years = +o.years;
+  writeCfg(c); return settings();
+});
 ipcMain.handle('lib:useDrive', () => {
   const root = detectDrive();
   if (!root) throw new Error('Google Drive for desktop의 ‘내 드라이브’ 폴더를 찾지 못했어요. 먼저 설치하고 로그인해 주세요.');
@@ -146,8 +205,8 @@ ipcMain.handle('lib:load', async (e, tickers, opts) => {
       e.sender.send('lib:progress', { i: i + 1, n: list.length, sym });
       const r = o.cacheOnly
         ? (() => { const rows = store.read(dir, sym); if (!rows) throw new Error('보관함에 없어요'); return { sym, status: 'cached', calls: 0, rows }; })()
-        : await store.ensure(dir, sym, fetchDaily, { force: !!o.force });
-      out.push({ sym, status: r.status, calls: r.calls, added: r.added || 0, rescaled: !!r.rescaled, error: r.error, rows: o.withRows === false ? undefined : store.toBacktest(r.rows) });
+        : await store.ensure(dir, sym, fetchDaily, { force: !!o.force, minFrom: o.minFrom, historyDays: Math.round(settings().years * 365.25) });
+      out.push({ sym, status: r.status, calls: r.calls, src: r.src || null, added: r.added || 0, rescaled: !!r.rescaled, error: r.error, rows: o.withRows === false ? undefined : store.toBacktest(r.rows) });
     } catch (err) {
       out.push({ sym, status: 'error', calls: 0, error: String(err.message || err) });
     }

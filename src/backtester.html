@@ -139,7 +139,7 @@ ALPHA,14.2,1.3,18,22,30,45,210,2.1</pre><button type="button" id="fcopy">형식 
     <label for="eodt">티커 (쉼표로 구분 · 예: AAPL, MSFT, BRK.B, 005930.KO)</label>
     <textarea id="eodt" rows="2" spellcheck="false"></textarea>
     <button type="button" class="pri" id="eodgo" style="margin-top:8px;width:100%">불러오기</button>
-    <p class="note" id="eodst">보관함의 CSV를 먼저 쓰고, 최신 거래일이 빠진 종목만 EODHD에서 부족한 날짜를 받아 CSV에 덧붙여요.</p>
+    <p class="note" id="eodst">보관함의 CSV를 먼저 쓰고, 처음 받는 종목은 설정한 기간(기본 5년)을 Yahoo Finance에서 받고, 최신 거래일이 빠진 종목만 부족한 날짜를 받아 CSV에 덧붙여요.</p>
     <details id="libbox" style="margin-top:8px"><summary>보관함 종목 <span id="libn"></span></summary>
       <div id="liblist" class="lib"></div>
       <div class="libbtn"><button type="button" id="libuse">선택 분석</button><button type="button" id="libupd">선택 최신화</button><button type="button" id="libdel">선택 삭제</button><button type="button" id="libopen">폴더 열기</button></div>
@@ -434,7 +434,7 @@ $('files').addEventListener('change',async e=>{const fs=[...e.target.files];if(!
 // ---------- CSV 데이터 보관함 (desktop app) ----------
 const clean=e=>String(e&&e.message||e).replace(/^Error invoking remote method '[^']+': (Error: )?/,'');
 const shortSym=s=>s.replace(/\.US$/,'');
-const SL2={fresh:'보관함',cached:'보관함',created:'새로 받음',updated:'갱신',stale:'오래된 데이터',error:'실패'};
+const SL2={fresh:'보관함',cached:'보관함',created:'새로 받음',updated:'갱신',extended:'기간 늘림',stale:'오래된 데이터',error:'실패'};
 try{const pre=localStorage.getItem('bt_tickers');if(pre){$('eodt').value=pre;localStorage.removeItem('bt_tickers');$('eodst').textContent='스크리너에서 보낸 종목이에요. 불러오기를 눌러 주세요.'}}catch(e){}
 async function refreshLib(){if(!window.api)return;
   try{const L=await window.api.libList();$('libn').textContent=`(${L.length}개)`;
@@ -445,7 +445,7 @@ function emptyState(){
   $('kpis').innerHTML='<div class="kpi" style="grid-column:1/-1"><b style="font-size:22px">아직 분석할 데이터가 없어요</b><span>왼쪽 ‘데이터 보관함’에 티커를 입력하고 불러오기를 누르거나, S&amp;P 500 스크리너에서 종목을 골라 보내 주세요. 받은 시세는 CSV로 저장돼서 다음부터는 다시 받지 않아요.</span></div>';
   ['eq','dd','px'].forEach(id=>$(id).innerHTML='');['sigs','log'].forEach(id=>$(id).innerHTML='');$('recs').innerHTML='';$('recnote').textContent='';$('bookinfo').textContent='';$('src').textContent='';$('chips').innerHTML=''}
 async function syncNote(){if(!window.api)return;try{const i=await window.api.libInfo(),L=await window.api.libList();const stale=L.filter(x=>x.last&&x.last<i.lastSession).length;
-  $('libsync').hidden=!stale;$('libsync').textContent=`최신 거래일(${i.lastSession})이 빠진 ${stale}개 최신화 (EODHD ${stale}회)`;
+  $('libsync').hidden=!stale;$('libsync').textContent=`최신 거래일(${i.lastSession})이 빠진 ${stale}개 최신화 (종목당 1회)`;
   $('libdir').innerHTML=`저장 위치: ${esc(i.dir)} `+(i.isDrive?'<b style="color:var(--buy)">· 구글 드라이브 공유 중</b>':'<b style="color:var(--acc)">· 이 PC에만 저장 중 (설정에서 구글 드라이브로 바꿀 수 있어요)</b>')}catch(e){}}
 async function loadTickers(ts,opts){
   if(!window.api){$('err').textContent='보관함은 데스크톱 앱에서만 쓸 수 있어요.';return}
@@ -453,9 +453,9 @@ async function loadTickers(ts,opts){
   const btns=['eodgo','libuse','libupd','libdel'];btns.forEach(id=>$(id).disabled=true);
   const off=window.api.onLibProgress(p=>$('eodst').textContent=`${p.i}/${p.n}: ${shortSym(p.sym)} 확인 중…`);
   let res=[];try{res=await window.api.libLoad(ts,opts||{})}catch(e){$('err').textContent=clean(e)}finally{off();btns.forEach(id=>$(id).disabled=false)}
-  const ok=res.filter(r=>r.rows&&r.rows.length>=30),calls=res.reduce((a,r)=>a+(r.calls||0),0);
+  const ok=res.filter(r=>r.rows&&r.rows.length>=30),cy=res.filter(r=>r.calls&&r.src==='yahoo').length,ce=res.filter(r=>r.calls&&r.src==='eodhd').length;
   const cnt={};res.forEach(r=>cnt[r.status]=(cnt[r.status]||0)+1);
-  $('eodst').textContent=`${ok.length}/${res.length}개 준비됨 · `+Object.entries(cnt).map(([k,v])=>`${SL2[k]||k} ${v}`).join(', ')+` · EODHD 요청 ${calls}회`;
+  $('eodst').textContent=`${ok.length}/${res.length}개 준비됨 · `+Object.entries(cnt).map(([k,v])=>`${SL2[k]||k} ${v}`).join(', ')+(cy+ce?` · 받은 곳: Yahoo ${cy}회, EODHD ${ce}회`:' · 새로 받은 데이터 없음');
   if(ok.length){data=ok.map(r=>({t:shortSym(r.sym),rows:r.rows}));isSample=false;srcLabel=`보관함 CSV ${ok.length}개 종목으로`;$('files').value='';run()}
   await syncNote()
   const errs=res.filter(r=>r.error).map(r=>`${shortSym(r.sym)}: ${r.status==='stale'?'최신화 실패, 저장된 데이터로 분석 — ':''}${r.error}`).concat(res.filter(r=>r.rows&&r.rows.length<30).map(r=>`${shortSym(r.sym)}: 데이터가 30일치 미만`));

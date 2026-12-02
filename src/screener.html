@@ -41,6 +41,7 @@ h2{font:600 22px/1.2 "Space Grotesk","Noto Sans KR",sans-serif;margin:0 0 10px}
 .cz .src a{color:var(--mut)}
 .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
 .chip{min-height:40px;padding:6px 12px;border-radius:99px;border:1px solid var(--line);background:var(--bg);font:inherit;font-size:14px;color:var(--ink);cursor:pointer}
+.modes{display:inline-flex;gap:4px;margin-right:6px}.vd.na{color:var(--mut);font-weight:400}
 .chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 select,input[type=search]{min-height:40px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font:inherit;font-size:16px;color:var(--ink)}
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
@@ -97,15 +98,15 @@ details summary{cursor:pointer;color:var(--mut);font-size:14px}
   <p class="sub" id="lead"></p>
   <div class="kpis">
     <div class="kpi"><b id="k1"></b><span>분석한 기업</span></div>
-    <div class="kpi"><b id="k2"></b><span>1년 수익률 +10% 이상(우상향)</span></div>
+    <div class="kpi"><b id="k2"></b><span id="k2l"></span></div>
     <div class="kpi hot"><b id="k3"></b><span>그중 고점 대비 −15% 이하</span></div>
-    <div class="kpi"><b id="k4"></b><span>1년 수익률 마이너스</span></div>
+    <div class="kpi"><b id="k4"></b><span id="k4l"></span></div>
   </div>
-  <div class="card" style="margin-bottom:14px"><div class="bar" style="margin:0"><span id="basis"></span><button type="button" class="chip" id="recalc">보관함 확인 중…</button><span class="note" id="rst" style="margin:0"></span></div></div>
+  <div class="card" style="margin-bottom:14px"><div class="bar" style="margin:0"><span class="modes" role="group" aria-label="우상향 기간"><button type="button" class="chip" data-m="50m">50개월</button><button type="button" class="chip" data-m="50w">50주</button></span><span id="basis"></span><button type="button" class="chip" id="recalc">보관함 확인 중…</button><span class="note" id="rst" style="margin:0"></span></div></div>
   <div class="card">
-    <div class="legend"><span><i style="background:var(--acc)"></i>우상향 + 고점 대비 급락</span><span><i style="background:var(--up)"></i>우상향</span><span><i style="background:var(--fl)"></i>약한 상승·하락</span></div>
+    <div class="legend"><span><i style="background:var(--acc)"></i>우상향 + 고점 대비 급락</span><span><i style="background:var(--up)"></i>우상향</span><span><i style="background:var(--fl)"></i>약한 상승·하락</span><span id="nalg"></span></div>
     <div class="fig" id="ff"><svg id="sc" role="img" aria-label="1년 수익률과 고점 대비 하락률 산점도"></svg><div class="tip" id="tip"></div></div>
-    <p class="note">가로축은 약 1년 수익률, 세로축은 1년 중 최고 종가 대비 현재 하락률이에요. 분홍 영역은 1년 +10% 이상 올랐는데 고점 대비 15% 넘게 떨어진 구간이에요. 점에 마우스를 올리면 종목이 보여요.</p>
+    <p class="note" id="fnote"></p>
   </div>
 </div>
 
@@ -128,7 +129,7 @@ details summary{cursor:pointer;color:var(--mut);font-size:14px}
     </div>
     <div class="scroll"><table><thead><tr><th>선택</th><th><button data-k="t">종목</button></th><th class="nm">기업명</th><th><button data-k="s">섹터</button></th><th class="n"><button data-k="p">종가($)</button></th><th class="n"><button data-k="r">1년 수익률</button></th><th class="n"><button data-k="d">고점 대비</button></th><th class="n"><button data-k="pk">고점 시점</button></th><th>판정</th></tr></thead><tbody id="tb"></tbody></table></div>
     <div class="sel" id="selbar"><span id="selc">선택한 종목 0개</span><code id="selt"></code><button type="button" id="send">백테스터로 보내기</button><button type="button" class="ghost" id="copy">티커 복사</button><button type="button" class="ghost" id="clr">선택 해제</button></div>
-    <p class="note">고른 종목을 백테스터로 보내면 EODHD에서 일봉을 불러와 전략과 투자서 규칙으로 분석할 수 있어요.</p>
+    <p class="note">고른 종목을 백테스터로 보내면 보관함 CSV로 전략과 투자서 규칙을 분석해요. 보관함에 없는 종목은 그때 받아요.</p>
   </div>
   <details class="sec"><summary>데이터와 계산 방법</summary>
     <p class="note">대상: stockanalysis.com의 S&amp;P 500 비중 상위 100개(알파벳 GOOG·GOOGL 중복을 빼서 99개 기업). 시세: EODHD(무료 플랜, 수정주가). 1년 수익률: 2025년 12월 첫 주 대비 2026년 12월 1일 종가. 고점: 지난 1년의 주간 종가(31개 종목) 또는 월간 종가(68개 종목) 중 최고값. 월간 종가로 계산한 종목은 한 달 안의 고점을 놓칠 수 있어서 실제 하락률이 표시값보다 클 수 있어요. 액면분할(BKNG, CRWD, KLAC, APH 등)은 수정주가로 반영했어요. 이 표는 학습과 종목 선별을 돕기 위한 것이고 투자 권유가 아니에요.</p>
@@ -141,52 +142,76 @@ const SNAP_DATE="2026-12-01";
 const C=[{"h": "인텔: 실적 가이던스 충격", "t": ["INTC"], "p": "10월 29일 발표한 4분기 매출 전망이 시장 예상에 크게 못 미쳐 다음 날 하루 28.6% 떨어졌어요(1974년 이후 최대 낙폭). PC 출하가 2026년 12%, 2027년 10% 더 줄어들 것이라는 회사 전망과 이스라엘 공장 폭발에 따른 생산 차질이 겹쳤어요. 6월 고점 이후 이미 조정 중이던 상태였어요.", "s": [["Tech Insider", "https://tech-insider.org/intel-stock-falls-28-6-percent-65-76-buy-the-dip-2026/"], ["Traders Union", "https://tradersunion.com/news/stocks/show/4047209-intel-shares-plunge-29/"]]}, {"h": "메모리·저장장치: AI 투자 지속성 의문", "t": ["MU", "STX"], "p": "상반기 최고 상승주였지만 7월 이후 하락세로 돌아섰어요. 빚을 내서 하는 AI 투자가 얼마나 이어질지, 삼성·SK하이닉스의 증설로 공급 과잉이 오지 않을지가 우려 요인이에요. 11월 5일 마이크론이 대만 공장 계획(45억 달러)을 보류했다는 보도가 나온 날 마이크론은 17.5% 빠졌어요. 다만 마이크론의 직전 분기 매출은 1년 전보다 379% 늘어 실적 자체는 강해요.", "s": [["Trefis", "https://www.trefis.com/stock/mu/articles/623345/what-sent-micron-stock-lower/2026-11-06"], ["The Next Web", "https://thenextweb.com/news/memory-stocks-slide-despite-blowout-earnings"], ["BeInCrypto", "https://beincrypto.com/sandisk-micron-seagate-memory-glut-fears/"]]}, {"h": "반도체 장비: 설비투자 둔화 선반영", "t": ["KLAC", "LRCX", "AMAT"], "p": "6월에 고점을 찍은 뒤 조정을 받았고, 11월 5일 반도체지수가 12.25% 떨어진 날 장비·메모리주의 낙폭이 가장 컸어요. 장비 매출은 고객사의 앞으로의 투자 계획에 달려 있어서, 시장이 지금 주문보다 향후 설비투자 감소를 먼저 가격에 반영한 것으로 해석돼요.", "s": [["24/7 Wall St.", "https://247wallst.com/investing/2026/11/06/chip-stocks-just-had-their-second-worst-day-on-record/"], ["AlphaMaven", "https://alpha-maven.com/news/hedge-fund/chip-stocks-just-had-their-second-worst-day-on-record"]]}, {"h": "마벨: 반도체 급락 + 인수 희석 우려", "t": ["MRVL"], "p": "6월 4일 종가 고점의 절반 아래로 내려왔어요. 회사 자체 발표가 없던 11월 5일에도 16.4% 떨어져 업종 매도세의 영향을 크게 받았어요. 여기에 광부품 업체 루멘텀을 전액 주식으로 인수(1,150억 달러)하기로 해서 기존 주주 지분이 희석될 수 있다는 점이 부담이에요.", "s": [["Trefis", "https://www.trefis.com/stock/mrvl/articles/623351/what-is-behind-the-move-in-marvell-stock/2026-11-06"], ["Motley Fool", "https://fool.com/investing/2026/11/16/why-marvell-stock-is-down-today"]]}, {"h": "AMD: 선거 후 급락과 공매도 보고서", "t": ["AMD"], "p": "10월 6일 고점 이후, 중간선거 결과가 나온 11월 5일 하루 17.3% 떨어졌어요. 엔비디아 CEO 사임 뒤 반짝 반등했다가 다시 밀렸고, 11월 19일에는 헌터브룩이 AMD 칩의 중국 불법 유입 의혹을 담은 공매도 보고서를 내면서 장중 최대 11% 추가 하락했어요.", "s": [["Trefis", "https://www.trefis.com/stock/amd/articles/623346/what-just-happened-to-amd-stock/2026-11-06"], ["Panda Forecast", "https://pandaforecast.com/financial-news/amd-shares-fall-hunterbrook-china-firmware-report/"]]}, {"h": "GE 버노바: AI 전력주 동반 조정", "t": ["GEV"], "p": "3분기 매출은 27% 늘고 연간 전망도 올렸지만, 풍력 부문 손실이 더 커진다는 전망이 부담이 됐어요. 중간선거 뒤 데이터센터 규제 우려와 고객사 소프트뱅크의 손상차손 소식으로 AI 전력주가 함께 밀렸고, 8월 18일부터 11월 16일까지 약 24% 떨어졌어요.", "s": [["Motley Fool", "https://www.fool.com/investing/2026/10/28/why-ge-vernova-stock-is-sinking-today/"], ["TIKR", "https://www.tikr.com/blog/ge-vernova-sinks-13-vertiv-down-18-in-a-week-as-data-center-backlash-hits-ai-power"], ["Trefis", "https://www.trefis.com/stock/gev/articles/625753/ge-vernova-down-24-what-would-its-ceo-say/2026-11-18"]]}, {"h": "뉴몬트: 금값 하락", "t": ["NEM"], "p": "세계 최대 금광 회사라 주가가 금값에 크게 좌우돼요. 달러 강세와 금리 인상 기대로 금값이 떨어지면서 주가도 따라 내려왔어요. 2026년 생산량이 줄고 호주 사업 비용이 오르는 점도 부담이에요.", "s": [["Quiver Quant", "https://www.quiverquant.com/news/Newmont+Falls+as+Gold+Slump+Appears+to+Pressure+Gold+Miners"], ["Weiss Ratings", "https://weissratings.com/en/instant-news-alerts/newmont-corporation-nem-down-4-8-pull-the-plug"]]}, {"h": "씨티그룹: 은행주 동반 하락", "t": ["C"], "p": "11월 5일 은행주가 함께 급락했어요(골드만삭스 −6.95%, 모건스탠리 −6.69%). 4분기 트레이딩(Markets) 매출이 20% 넘게 줄 수 있다는 회사 전망과 대손충당금 증가도 주가를 눌렀어요. 6월 고점 대비 약 20% 내려왔어요.", "s": [["Weiss Ratings", "https://weissratings.com/en/instant-news-alerts/citigroup-inc-c-down-5-2-should-i-close-out-and-redeploy"], ["StockStory", "https://www.financialcontent.com/article/stockstory-2026-10-13-why-citigroup-c-stock-is-trading-lower-today"]]}, {"h": "시스코: 실적 호조에도 밸류에이션 하향", "t": ["CSCO"], "p": "11월 12일 사상 최대 분기 매출을 내고 연간 전망도 올렸지만 다음 날 6.2% 떨어졌어요. 하드웨어 비중이 커지고 메모리 비용이 올라 제품 총마진이 63.7%로 낮아졌고, 시장이 매기는 선행 PER도 6월 27.7배에서 17.2배로 내려왔어요.", "s": [["TIKR", "https://www.tikr.com/blog/cisco-raised-its-earnings-outlook-8-the-stock-fell-6-anyway"], ["StockStory", "https://stockstory.org/us/stocks/nasdaq/csco/news/why-up-down/why-cisco-stock-is-falling-today"]]}, {"h": "크라우드스트라이크: 고평가 부담", "t": ["CRWD"], "p": "10월 초 선행 PER이 200배를 넘을 만큼 비쌌던 상태에서 금리 우려와 기술주 매도, AI 보안 경쟁 우려가 겹쳤어요. 실적(매출 +26%, 연간 전망 상향)은 견조해서 사업 악화보다는 가격 부담에 따른 조정에 가까워요.", "s": [["TIKR", "https://www.tikr.com/blog/crowdstrike-stock-fell-7-on-friday-heres-what-could-drive-shares-through-2026"], ["Crypto Briefing", "https://cryptobriefing.com/crowdstrike-stock-falls-ai-competition-concerns/"], ["Quiver Quant", "https://www.quiverquant.com/news/CrowdStrike+Slides+as+High-Valuation+Cybersecurity+Trade+Cools"]]}];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const VL={flag:'우상향·급락',up:'우상향',flat:'약한 상승',down:'하락'};
-const pct=v=>(v>0?'+':'')+v.toFixed(1)+'%';
-function verdict(r,d){return r>=10?(d<=-15?'flag':'up'):r>=0?'flat':'down'}
-let basisDate=SNAP_DATE;
-function header(){const up=D.filter(x=>x.v==='up'||x.v==='flag').length,fl=D.filter(x=>x.v==='flag').length;
-  $('h1').textContent=`S&P 500 시가총액 상위 ${D.length}개 기업 중 ${up}개가 지난 1년 우상향, 그중 ${fl}개는 고점 대비 15% 넘게 빠졌어요`;
-  $('lead').textContent=`${basisDate} 종가 기준이에요. 우상향은 1년 전 대비 수익률 +10% 이상, 고점 대비 하락률은 지난 1년 중 가장 높았던 종가와 비교했어요.`;
-  $('basis').textContent=`데이터 기준일: ${basisDate}${basisDate===SNAP_DATE?' (앱에 들어 있는 스냅샷)':''}`;
-  $('k1').textContent=D.length;$('k2').textContent=up;$('k3').textContent=fl;$('k4').textContent=D.filter(x=>x.v==='down').length}
-header();
-$('k1').textContent=D.length;$('k2').textContent=D.filter(x=>x.v==='up'||x.v==='flag').length;$('k3').textContent=D.filter(x=>x.v==='flag').length;$('k4').textContent=D.filter(x=>x.v==='down').length;
-
+const VL={flag:'우상향·급락',up:'우상향',flat:'약한 상승',down:'하락',na:'데이터 부족'};
+const pct=v=>v==null||!isFinite(v)?'–':(v>0?'+':'')+v.toFixed(1)+'%';
+const D0=D.map(d=>Object.assign({},d));
+let MODE='50m';try{const m=localStorage.getItem('sp_mode');if(m==='50w'||m==='50m')MODE=m}catch(e){}
+const MD={'50m':{lab:'50개월',up:20,days:Math.round(50*30.437)},'50w':{lab:'50주',up:10,days:350}};
+let RAW=new Map(),basisDate=SNAP_DATE;
+const isoMinus=(iso,days)=>new Date(new Date(iso+'T00:00:00Z').getTime()-days*864e5).toISOString().slice(0,10);
+function monthEnds(rows){const m=new Map();for(const x of rows)m.set(x.d.slice(0,7),x.c);return[...m.values()]}
+const avg=a=>a.reduce((p,c)=>p+c,0)/a.length;
+// rows: 보관함 일봉 {d,c}. 기간 시작일 근처 데이터가 없으면 null(데이터 부족)
+function calc(rows,mode){if(!rows||rows.length<60)return null;const last=rows[rows.length-1],cfg=MD[mode],st=isoMinus(last.d,cfg.days);
+  if(rows[0].d>isoMinus(st,-20))return null;
+  const w=rows.filter(x=>x.d>=st);if(w.length<40)return null;let pk=w[0];for(const x of w)if(x.c>pk.c)pk=x;
+  const r=+(100*(last.c/w[0].c-1)).toFixed(1),d=+(100*(last.c/pk.c-1)).toFixed(1);let up=r>=cfg.up;
+  if(mode==='50m'){const me=monthEnds(rows);if(me.length<53)return null;const ma=avg(me.slice(-50)),ma3=avg(me.slice(-53,-3));up=up&&last.c>ma&&ma>ma3}
+  const v=up?(d<=-15?'flag':'up'):r>=0?'flat':'down';
+  return{p:+last.c.toFixed(2),r,d,pk:pk.d.slice(0,7),src:'d',v,last:last.d}}
+function recompute(){let n=0,lastDate='';
+  D=D0.map(d=>{const rows=RAW.get(d.t),x=calc(rows,MODE);if(x){n++;if(x.last>lastDate)lastDate=x.last;return Object.assign({},d,x)}
+    if(MODE==='50w')return Object.assign({},d);
+    return Object.assign({},d,{r:null,d:null,pk:'',v:'na',p:rows&&rows.length?+rows[rows.length-1].c.toFixed(2):d.p})});
+  basisDate=n?lastDate+` (보관함 CSV ${n}개${n<D.length?(MODE==='50w'?', 나머지는 스냅샷':', 나머지는 데이터 부족'):''})`:(MODE==='50w'?SNAP_DATE:'–');
+  return n}
+function header(){const L=MD[MODE].lab,ok=D.filter(x=>x.v!=='na'),up=D.filter(x=>x.v==='up'||x.v==='flag').length,fl=D.filter(x=>x.v==='flag').length,na=D.length-ok.length;
+  $('h1').textContent=ok.length?`S&P 500 시가총액 상위 ${D.length}개 기업 중 ${up}개가 지난 ${L} 우상향, 그중 ${fl}개는 고점 대비 15% 넘게 빠졌어요`:`${L} 우상향을 판정하려면 5년 치 데이터가 필요해요`;
+  $('lead').textContent=MODE==='50m'?`우상향은 50개월 전 대비 +20% 이상이면서 주가가 50개월 평균선 위에 있고 그 평균선이 오르는 종목이에요. 고점 대비 하락률은 50개월 중 가장 높았던 종가와 비교해요.${na?` 5년 치 CSV가 없는 ${na}개는 ‘데이터 부족’이에요.`:''}`:`우상향은 50주(약 1년) 전 대비 +10% 이상인 종목이에요. 고점 대비 하락률은 그 기간 중 가장 높았던 종가와 비교해요.`;
+  $('basis').textContent=`기준: ${basisDate}${basisDate===SNAP_DATE?' (앱에 들어 있는 스냅샷)':''}`;
+  $('k1').textContent=D.length;$('k2').textContent=up;$('k3').textContent=fl;$('k4').textContent=MODE==='50m'&&na?na:D.filter(x=>x.v==='down').length;
+  $('k2l').textContent=`${L} 수익률 +${MD[MODE].up}% 이상(우상향)`;$('k4l').textContent=MODE==='50m'&&na?'데이터 부족(5년 치 필요)':`${L} 수익률 마이너스`;
+  $('fnote').textContent=`가로축은 ${L} 수익률, 세로축은 그 기간 최고 종가 대비 현재 하락률이에요. 분홍 영역은 +${MD[MODE].up}% 이상 우상향인데 고점 대비 15% 넘게 떨어진 구간이에요.`;
+  document.querySelectorAll('.modes .chip').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===MODE))}
 // causes
 function renderCauses(){const covered=new Set(C.flatMap(c=>c.t));const extra=D.filter(d=>d.v==='flag'&&!covered.has(d.t));
-$('causes').innerHTML=C.map(c=>`<div class="cz"><h3>${esc(c.h)}</h3><div class="tk">${c.t.map(t=>{const x=D.find(d=>d.t===t);return`<span class="pill">${esc(t)} ${x?pct(x.r)+' / '+pct(x.d):''}</span>`}).join('')}</div><p>${esc(c.p)}</p><div class="src">출처: ${c.s.map(([n,u])=>`<a href="${esc(u)}">${esc(n)}</a>`).join(' · ')}</div></div>`).join('')+extra.map(d=>`<div class="cz"><h3>${esc(d.t)}: 원인 메모 없음</h3><div class="tk"><span class="pill">${esc(d.t)} ${pct(d.r)} / ${pct(d.d)}</span></div><p>다시 계산하면서 새로 표시된 종목이에요. 최근 뉴스에서 하락 원인을 확인해 보세요.</p><div class="src"><a href="https://finance.yahoo.com/quote/${encodeURIComponent(d.t.replace('.','-'))}/news">Yahoo Finance 뉴스</a></div></div>`).join('')}
+$('causes').innerHTML=C.filter(c=>c.t.some(t=>(D.find(d=>d.t===t)||{}).v==='flag')).map(c=>`<div class="cz"><h3>${esc(c.h)}</h3><div class="tk">${c.t.map(t=>{const x=D.find(d=>d.t===t);return`<span class="pill">${esc(t)} ${x?pct(x.r)+' / '+pct(x.d):''}</span>`}).join('')}</div><p>${esc(c.p)}</p><div class="src">출처: ${c.s.map(([n,u])=>`<a href="${esc(u)}">${esc(n)}</a>`).join(' · ')}</div></div>`).join('')+extra.map(d=>`<div class="cz"><h3>${esc(d.t)}: 원인 메모 없음</h3><div class="tk"><span class="pill">${esc(d.t)} ${pct(d.r)} / ${pct(d.d)}</span></div><p>다시 계산하면서 새로 표시된 종목이에요. 최근 뉴스에서 하락 원인을 확인해 보세요.</p><div class="src"><a href="https://finance.yahoo.com/quote/${encodeURIComponent(d.t.replace('.','-'))}/news">Yahoo Finance 뉴스</a></div></div>`).join('')}
 renderCauses();
+
 
 // scatter
 const sc=$('sc'),tip=$('tip');
-function draw(){const W=sc.clientWidth,H=sc.clientHeight,nar=W<520,L=nar?30:48,R=12,T=12,B=34;
-  const x0=-50,x1=220,y0=-60,y1=2,X=v=>L+(W-L-R)*(Math.max(x0,Math.min(x1,v))-x0)/(x1-x0),Y=v=>T+(H-T-B)*(y1-v)/(y1-y0);
-  let g=`<rect x="${X(10)}" y="${Y(-15)}" width="${X(x1)-X(10)}" height="${Y(y0)-Y(-15)}" fill="var(--zone)"/>`;
-  for(const v of [-50,0,50,100,150,200]){if(nar&&v%100)continue;g+=`<line x1="${X(v)}" x2="${X(v)}" y1="${T}" y2="${H-B}" stroke="var(--line)"/><text x="${X(v)}" y="${H-B+18}" text-anchor="middle" font-size="12" fill="var(--mut)">${v>0?'+':''}${v}%</text>`}
-  for(const v of [0,-15,-30,-45,-60]){g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)" ${v===-15?'stroke-dasharray="4 4"':''}/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end" font-size="12" fill="var(--mut)">${v}%</text>`}
-  g+=`<line x1="${X(10)}" x2="${X(10)}" y1="${T}" y2="${H-B}" stroke="var(--mut)" stroke-dasharray="4 4"/>`;
-  g+=`<text x="${W-R}" y="${Y(-58)}" text-anchor="end" font-size="12" fill="var(--acc)" font-weight="600">올랐지만 고점에서 크게 빠진 구간</text>`;
+function niceStep(span){const raw=span/5,p=10**Math.floor(Math.log10(raw)),f=raw/p;return(f<1.5?1:f<3.5?2:f<7.5?5:10)*p}
+function draw(){const W=sc.clientWidth,H=sc.clientHeight,nar=W<520,L=nar?30:48,R=12,T=12,B=34,pts=D.filter(d=>d.v!=='na'&&d.r!=null);
+  if(!pts.length){sc.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" font-size="14" fill="var(--mut)">5년 치 CSV가 있는 종목이 아직 없어요</text>`;return}
+  const thr=MD[MODE].up,rs=pts.map(d=>d.r).sort((a,b)=>a-b),hi=rs[Math.floor(rs.length*.97)]??rs[rs.length-1];
+  const x0=Math.min(-50,Math.floor(rs[0]/10)*10),x1=Math.max(100,Math.ceil(hi*1.08/10)*10),dmin=Math.min(-60,Math.floor(Math.min(...pts.map(d=>d.d))/15)*15);
+  const y0=dmin,y1=2,X=v=>L+(W-L-R)*(Math.max(x0,Math.min(x1,v))-x0)/(x1-x0),Y=v=>T+(H-T-B)*(y1-v)/(y1-y0),step=niceStep(x1-x0);
+  let g=`<rect x="${X(thr)}" y="${Y(-15)}" width="${X(x1)-X(thr)}" height="${Y(y0)-Y(-15)}" fill="var(--zone)"/>`;
+  for(let v=Math.ceil(x0/step)*step,k=0;v<=x1;v+=step,k++){if(nar&&k%2)continue;g+=`<line x1="${X(v)}" x2="${X(v)}" y1="${T}" y2="${H-B}" stroke="var(--line)"/><text x="${X(v)}" y="${H-B+18}" text-anchor="middle" font-size="12" fill="var(--mut)">${v>0?'+':''}${v}%</text>`}
+  for(let v=0;v>=y0;v-=15){g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)" ${v===-15?'stroke-dasharray="4 4"':''}/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end" font-size="12" fill="var(--mut)">${v}%</text>`}
+  g+=`<line x1="${X(thr)}" x2="${X(thr)}" y1="${T}" y2="${H-B}" stroke="var(--mut)" stroke-dasharray="4 4"/>`;
+  g+=`<text x="${W-R}" y="${Y(y0)-6}" text-anchor="end" font-size="12" fill="var(--acc)" font-weight="600">올랐지만 고점에서 크게 빠진 구간</text>`;
   const col=v=>v==='flag'?'var(--acc)':v==='up'?'var(--up)':'var(--fl)';
-  g+=D.map((d,i)=>`<circle data-i="${i}" cx="${X(d.r)}" cy="${Y(d.d)}" r="${d.v==='flag'?6:4.5}" fill="${col(d.v)}" opacity="${d.v==='flag'?1:.75}"/>`).join('');
+  g+=D.map((d,i)=>d.v==='na'||d.r==null?'':`<circle data-i="${i}" cx="${X(d.r)}" cy="${Y(d.d)}" r="${d.v==='flag'?6:4.5}" fill="${col(d.v)}" opacity="${d.v==='flag'?1:.75}"/>`).join('');
   if(!nar)g+=D.filter(d=>d.v==='flag').map(d=>`<text x="${X(d.r)+8}" y="${Y(d.d)+4}" font-size="12" font-weight="600" fill="var(--ink)">${esc(d.t)}</text>`).join('');
   sc.innerHTML=g;
-}
-sc.addEventListener('mousemove',e=>{const c=e.target.closest('circle');if(!c){tip.style.display='none';return}const d=D[+c.dataset.i];tip.textContent=`${d.t} · 1년 ${pct(d.r)} · 고점 대비 ${pct(d.d)}`;tip.style.display='block';const r=sc.getBoundingClientRect(),x=e.clientX-r.left,tw=tip.offsetWidth;tip.style.left=Math.max(0,Math.min(r.width-tw,x-tw/2))+'px';tip.style.top=Math.max(0,e.clientY-r.top-36)+'px'});
+  const na=D.filter(d=>d.v==='na').length;$('nalg').textContent=na?`그래프에서 뺀 데이터 부족 ${na}개`:''}
+sc.addEventListener('mousemove',e=>{const c=e.target.closest('circle');if(!c){tip.style.display='none';return}const d=D[+c.dataset.i];tip.textContent=`${d.t} · ${MD[MODE].lab} ${pct(d.r)} · 고점 대비 ${pct(d.d)}`;tip.style.display='block';const r=sc.getBoundingClientRect(),x=e.clientX-r.left,tw=tip.offsetWidth;tip.style.left=Math.max(0,Math.min(r.width-tw,x-tw/2))+'px';tip.style.top=Math.max(0,e.clientY-r.top-36)+'px'});
 sc.addEventListener('mouseleave',()=>tip.style.display='none');
 const ro=new ResizeObserver(draw);ro.observe(sc);
 
 // table
 let fv='all',sk='mc',sd=-1,sel=new Set();
 try{(JSON.parse(localStorage.getItem('sp_sel')||'[]')).forEach(t=>sel.add(t))}catch(e){}
-const VC=[['all','전체'],['upall','우상향 전체'],['flag','우상향·급락'],['up','우상향(급락 제외)'],['flat','약한 상승'],['down','하락']];
-function chips(){$('vchips').innerHTML=VC.map(([k,l])=>`<button type="button" class="chip" data-v="${k}" aria-pressed="${k===fv}">${l} (${k==='all'?D.length:k==='upall'?D.filter(x=>x.v==='up'||x.v==='flag').length:D.filter(x=>x.v===k).length})</button>`).join('')}
+const VC=[['all','전체'],['upall','우상향 전체'],['flag','우상향·급락'],['up','우상향(급락 제외)'],['flat','약한 상승'],['down','하락'],['na','데이터 부족']];
+function chips(){$('vchips').innerHTML=VC.filter(([k])=>k!=='na'||D.some(x=>x.v==='na')).map(([k,l])=>`<button type="button" class="chip" data-v="${k}" aria-pressed="${k===fv}">${l} (${k==='all'?D.length:k==='upall'?D.filter(x=>x.v==='up'||x.v==='flag').length:D.filter(x=>x.v===k).length})</button>`).join('')}
 chips();
 const secs=[...new Set(D.map(d=>d.s))].sort();$('sect').innerHTML='<option value="">모든 섹터</option>'+secs.map(s=>`<option>${esc(s)}</option>`).join('');
 function render(){const q=$('q').value.trim().toLowerCase(),s=$('sect').value;
   let rows=D.filter(d=>(fv==='all'||(fv==='upall'?(d.v==='up'||d.v==='flag'):d.v===fv))&&(!s||d.s===s)&&(!q||d.t.toLowerCase().includes(q)||d.n.toLowerCase().includes(q)));
-  rows.sort((a,b)=>{const A=a[sk]??0,B=b[sk]??0;return (A<B?-1:A>B?1:0)*sd});
-  $('tb').innerHTML=rows.map(d=>`<tr><td><input type="checkbox" data-t="${esc(d.t)}" ${sel.has(d.t)?'checked':''} aria-label="${esc(d.t)} 선택"></td><td><b>${esc(d.t)}</b></td><td class="nm">${esc(d.n)}</td><td>${esc(d.s)}</td><td class="n">${d.p.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}</td><td class="n${d.r<0?' neg':''}">${pct(d.r)}</td><td class="n${d.d<=-15?' neg':''}">${pct(d.d)}</td><td class="n">${esc(d.pk)}</td><td><span class="vd ${d.v}">${VL[d.v]}</span></td></tr>`).join('')||'<tr><td colspan="9">조건에 맞는 종목이 없어요.</td></tr>';
+  rows.sort((a,b)=>{const A=a[sk]??-1e9,B=b[sk]??-1e9;return (A<B?-1:A>B?1:0)*sd});
+  $('tb').innerHTML=rows.map(d=>`<tr><td><input type="checkbox" data-t="${esc(d.t)}" ${sel.has(d.t)?'checked':''} aria-label="${esc(d.t)} 선택"></td><td><b>${esc(d.t)}</b></td><td class="nm">${esc(d.n)}</td><td>${esc(d.s)}</td><td class="n">${d.p.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}</td><td class="n${d.r<0?' neg':''}">${pct(d.r)}</td><td class="n${d.d!=null&&d.d<=-15?' neg':''}">${pct(d.d)}</td><td class="n">${esc(d.pk)}</td><td><span class="vd ${d.v}">${VL[d.v]}</span></td></tr>`).join('')||'<tr><td colspan="9">조건에 맞는 종목이 없어요.</td></tr>';
   upd()}
 function upd(){$('selc').textContent=`선택한 종목 ${sel.size}개`;$('selt').textContent=[...sel].join(', ');try{localStorage.setItem('sp_sel',JSON.stringify([...sel]))}catch(e){}}
 $('vchips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;fv=b.dataset.v;document.querySelectorAll('#vchips .chip').forEach(c=>c.setAttribute('aria-pressed',c===b));render()});
@@ -198,30 +223,31 @@ $('clr').addEventListener('click',()=>{sel.clear();render()});
 $('send').addEventListener('click',()=>{if(!sel.size){$('selc').textContent='먼저 종목을 체크해 주세요';return}try{localStorage.setItem('bt_tickers',[...sel].join(', '))}catch(e){}location.href='backtester.html'});
 // ---------- 보관함(CSV, 구글 드라이브 공유 가능) 연동 ----------
 const clean=e=>String(e&&e.message||e).replace(/^Error invoking remote method '[^']+': (Error: )?/,'');
-function fromDaily(rows){if(!rows||rows.length<60)return null;const last=rows[rows.length-1],st=new Date(new Date(last.d+'T00:00:00Z')-364*864e5).toISOString().slice(0,10);
-  const w=rows.filter(x=>x.d>=st);if(w.length<60)return null;let pk=w[0];for(const x of w)if(x.c>pk.c)pk=x;
-  const rr=+(100*(last.c/w[0].c-1)).toFixed(1),dd=+(100*(last.c/pk.c-1)).toFixed(1);return{p:+last.c.toFixed(2),r:rr,d:dd,pk:pk.d.slice(0,7),src:'d',v:verdict(rr,dd),last:last.d}}
-function applyRes(res){let n=0,lastDate='';const m=new Map();
-  for(const r of res){if(!r.rows)continue;const t=r.sym.replace(/\.US$/,'').replace('-','.');const x=fromDaily(r.rows);if(x){m.set(t,x);n++;if(x.last>lastDate)lastDate=x.last}}
-  if(n){D=D.map(d=>m.has(d.t)?Object.assign({},d,m.get(d.t)):d);basisDate=lastDate+` (보관함 CSV ${n}개${n<D.length?', 나머지는 스냅샷':''})`;header();renderCauses();chips();draw();render()}
-  return n}
-async function staleCount(){const i=await window.api.libInfo(),L=await window.api.libList();const have=new Map(L.map(x=>[x.sym.replace(/\.US$/,'').replace('-','.'),x.last]));
-  return D.filter(d=>!have.has(d.t)||have.get(d.t)<i.lastSession).length}
-async function setRecalcLabel(){try{const n=await staleCount();$('recalc').dataset.n=n;$('recalc').textContent=n?`보관함에 없거나 오래된 ${n}개만 EODHD로 받기 (${n}회)`:'보관함이 모두 최신이에요';$('recalc').disabled=!n}catch(e){$('rst').textContent=clean(e)}}
+const tOf=sym=>sym.replace(/\.US$/,'').replace('-','.');
+function refresh(){recompute();header();renderCauses();chips();draw();render()}
+function absorb(res){let n=0;for(const r of res){if(r.rows&&r.rows.length){RAW.set(tOf(r.sym),r.rows);n++}}return n}
+let INFO=null;
+async function need(){INFO=await window.api.libInfo();const L=await window.api.libList();const have=new Map(L.map(x=>[tOf(x.sym),x]));
+  const lim=isoMinus(INFO.minFrom,-30);
+  return D0.filter(d=>{const x=have.get(d.t);if(!x||!x.last||x.last<INFO.lastSession)return true;return MODE==='50m'&&x.first>lim}).map(d=>d.t)}
+async function setRecalcLabel(){try{const n=(await need()).length;const b=$('recalc');b.dataset.n=n;
+  b.textContent=n?`${MODE==='50m'?'5년 치가 없거나 ':'보관함에 없거나 '}오래된 ${n}개 받기 (종목당 1회)`:'보관함이 모두 최신이에요';b.disabled=!n}catch(e){$('rst').textContent=clean(e)}}
 $('recalc').addEventListener('click',async()=>{
-  if(!window.api){$('rst').textContent='다시 계산은 데스크톱 앱에서만 쓸 수 있어요.';return}
+  if(!window.api){$('rst').textContent='데스크톱 앱에서만 쓸 수 있어요.';return}
   if(!confirmBox())return;
+  const list=await need();if(!list.length){setRecalcLabel();return}
   $('recalc').disabled=true;const off=window.api.onLibProgress(p=>$('rst').textContent=`${p.i}/${p.n}: ${p.sym}`);
-  let res=[];try{res=await window.api.libLoad(D.map(d=>d.t),{})}catch(e){$('rst').textContent=clean(e)}finally{off()}
-  const n=applyRes(res),calls=res.reduce((a,r)=>a+(r.calls||0),0),errs=res.filter(r=>r.error);
-  $('rst').textContent=`${n}개 종목을 보관함 CSV로 계산했어요 · EODHD 요청 ${calls}회`+(errs.length?` · 실패 ${errs.length}개: ${errs.slice(0,3).map(r=>r.sym+' '+r.error).join(' / ')}${errs.length>3?' …':''}`:'');
+  let res=[];try{res=await window.api.libLoad(list,MODE==='50m'?{minFrom:INFO.minFrom}:{})}catch(e){$('rst').textContent=clean(e)}finally{off()}
+  absorb(res);refresh();const y=res.filter(r=>r.calls&&r.src==='yahoo').length,e=res.filter(r=>r.calls&&r.src==='eodhd').length,errs=res.filter(r=>r.error);
+  $('rst').textContent=`${res.length-errs.length}개를 보관함에 저장했어요 · Yahoo ${y}회, EODHD ${e}회`+(errs.length?` · 실패 ${errs.length}개: ${errs.slice(0,3).map(r=>tOf(r.sym)+' '+r.error).join(' / ')}${errs.length>3?' …':''}`:'');
   setRecalcLabel()});
 function confirmBox(){const b=$('recalc'),n=+b.dataset.n||D.length;if(b.dataset.armed==='1'){b.dataset.armed='';return true}
-  b.dataset.armed='1';b.textContent=`EODHD 요청 ${n}회를 써요. 한 번 더 누르면 시작해요`;setTimeout(()=>{if(b.dataset.armed==='1'){b.dataset.armed='';setRecalcLabel()}},6000);return false}
-// 시작할 때: 보관함에 있는 CSV로 바로 계산 (EODHD 요청 없음)
-(async()=>{if(!window.api)return;try{const res=await window.api.libLoad(D.map(d=>d.t),{cacheOnly:true});const n=applyRes(res);
-  $('rst').textContent=n?`보관함 CSV ${n}개로 계산했어요.`:'보관함에 이 종목들의 CSV가 아직 없어서 2026-12-01 스냅샷을 보여 줘요.';setRecalcLabel()}catch(e){$('rst').textContent=clean(e)}})();
-render();
+  b.dataset.armed='1';b.textContent=`${n}개 종목을 받아요(Yahoo 우선, 종목당 1회). 한 번 더 누르면 시작해요`;setTimeout(()=>{if(b.dataset.armed==='1'){b.dataset.armed='';setRecalcLabel()}},6000);return false}
+document.querySelector('.modes').addEventListener('click',e=>{const b=e.target.closest('button[data-m]');if(!b||b.dataset.m===MODE)return;MODE=b.dataset.m;try{localStorage.setItem('sp_mode',MODE)}catch(x){}refresh();if(window.api)setRecalcLabel()});
+refresh();
+// 시작할 때: 보관함 CSV로 바로 계산 (요청 없음)
+(async()=>{if(!window.api){$('rst').textContent='데스크톱 앱에서는 보관함 CSV로 계산해요.';return}try{const res=await window.api.libLoad(D0.map(d=>d.t),{cacheOnly:true});const n=absorb(res);refresh();
+  $('rst').textContent=n?`보관함 CSV ${n}개를 읽었어요.`:'보관함에 이 종목들의 CSV가 아직 없어요. 오른쪽 버튼으로 받아 주세요.';setRecalcLabel()}catch(e){$('rst').textContent=clean(e)}})();
 }
 </script>
 </body>
