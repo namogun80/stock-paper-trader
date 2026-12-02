@@ -30,12 +30,25 @@
     if (c && c.r) for (const z of c.r.res || []) if (z.all && U.BOOK_TAG[z.id]) out.push(U.BOOK_TAG[z.id]);
     return out;
   };
+  // 4개 전략 설명 (관심 탭·추천 탭 공통)
+  U.STRAT_TIP = { ma: '20일 평균이 60일 평균 위로 올라서면 매수, 아래로 내려가면 매도', rsi: '14일 RSI가 30 아래로 떨어지면 매수, 70 위로 오르면 매도', bb: '종가가 아래 밴드 밑이면 매수, 가운데 선(20일 평균) 위로 돌아오면 매도', macd: 'MACD선이 시그널선 위로 올라서면 매수, 아래로 내려가면 매도' };
+  U.STRAT_HELP = () => `<details class="shelp"><summary>전략 설명</summary><div class="shelp-b">
+<p class="note" style="margin:0 0 10px">신호는 전날 종가로 계산하고, 매수·매도는 <b>다음 거래일 시가 주문</b>이에요. 보유 = 산 뒤 팔 신호가 아직 없는 상태, 관망 = 가지고 있지 않고 살 신호도 없는 상태예요. 모두 앱의 기본값 기준이에요.</p>
+<div class="shelp-g">
+<div><b>이동평균 교차</b> <small>20일 · 60일 · 추세 따라가기</small><div><span class="c buy">매수</span> 최근 20일 평균 가격이 60일 평균 위로 올라설 때 (골든크로스)</div><div><span class="c sell">매도</span> 20일 평균이 60일 평균 아래로 내려갈 때 (데드크로스)</div><div class="mut">잘 맞는 장: 한 방향으로 길게 오르는 장 · 약점: 옆으로 오르내리는 장에서 자주 속고, 신호가 늦어요</div></div>
+<div><b>RSI 과매도·과매수</b> <small>14일 · 30/70 · 반대로 사고팔기</small><div><span class="c buy">매수</span> 최근 14일 오른 폭과 내린 폭으로 계산한 RSI(0~100)가 30 아래로 떨어질 때 — 너무 많이 빠졌다고 봐요</div><div><span class="c sell">매도</span> RSI가 70 위로 올라갈 때 — 너무 많이 올랐다고 봐요</div><div class="mut">잘 맞는 장: 일정한 범위 안에서 오르내리는 장 · 약점: 강하게 떨어지는 장에서는 더 빠지고, 강하게 오르는 장에서는 너무 일찍 팔아요</div></div>
+<div><b>볼린저 밴드 역추세</b> <small>20일 · 2배 · 평균으로 돌아오기</small><div><span class="c buy">매수</span> 종가가 아래 밴드(20일 평균 − 표준편차 2배) 밑으로 내려갈 때</div><div><span class="c sell">매도</span> 종가가 가운데 선(20일 평균) 위로 돌아올 때</div><div class="mut">잘 맞는 장: 출렁이다 평균으로 돌아오는 장 · 약점: 나쁜 소식으로 계속 빠지는 종목을 일찍 사고, 큰 상승은 중간에 팔아요</div></div>
+<div><b>MACD 교차</b> <small>12 · 26 · 9 · 흐름의 힘</small><div><span class="c buy">매수</span> MACD선(12일 지수평균 − 26일 지수평균)이 그 9일 평균인 시그널선 위로 올라설 때</div><div><span class="c sell">매도</span> MACD선이 시그널선 아래로 내려갈 때</div><div class="mut">잘 맞는 장: 흐름이 바뀌는 초입 · 약점: 이동평균보다 빠르지만 그만큼 헛신호가 많아요</div></div>
+</div>
+<p class="note" style="margin:10px 0 0">추세를 따라가는 전략(이동평균·MACD)과 반대로 사고파는 전략(RSI·볼린저)은 같은 날 서로 반대 신호를 내는 일이 많아요. 요약이 ‘엇갈림’이면 한쪽 전략만 믿기보다 그 종목의 전략 예상 성적을 같이 보세요.</p></div></details>`;
+  U.sum = (s) => { if (!s) return '–'; const v = Object.values(s), nb = v.filter((x) => x === 'buy').length, ns = v.filter((x) => x === 'sell').length, nh = v.filter((x) => x === 'hold').length; return nb && ns ? '엇갈림' : [nb ? '매수 ' + nb : '', ns ? '매도 ' + ns : '', nh ? '보유 ' + nh : ''].filter(Boolean).join(' · ') || '관망'; };
   U.today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
   if (!nav) return;
   nav.innerHTML = '<span class="appname">모의투자 백테스터</span>' + PAGES.map(([p, l]) => `<a href="${p}.html" data-page="${p}"${p === page || (page === 'stock' && false) ? ' aria-current="page"' : ''}>${l}</a>`).join('') +
     '<button type="button" class="qk" id="qkbtn" title="티커 검색">티커 검색 Ctrl+K</button><span class="autost" id="autost"></span><span class="updbadge" id="updbadge" hidden></span>';
   const css = document.createElement('style');
   css.textContent = '.qkbox{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.35);display:flex;align-items:flex-start;justify-content:center;padding-top:12vh}.qkbox>div{background:var(--card);color:var(--ink);border-radius:12px;width:min(520px,92vw);padding:12px;border:.5px solid var(--line)}.qkbox input{width:100%;min-height:42px;font-size:16px;padding:6px 10px;border:.5px solid var(--line2);border-radius:8px;background:var(--card);color:var(--ink)}.qkbox ul{list-style:none;margin:8px 0 0;padding:0;max-height:50vh;overflow:auto}.qkbox li{padding:8px 10px;border-radius:8px;cursor:pointer;display:flex;justify-content:space-between;gap:8px;font-size:14px}.qkbox li[aria-selected=true],.qkbox li:hover{background:var(--neutralbg)}.qkbox li small{color:var(--mut)}.qkbox p{font-size:12px;color:var(--mut);margin:8px 2px 0}' +
+    '.shelp{margin-top:12px}.shelp summary{cursor:pointer;font-size:14px;color:var(--mut);min-height:30px}.shelp-b{font-size:14px;padding-top:6px}.shelp-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}.shelp-g>div>div{margin-top:4px}.shelp-g small{font-size:12px;color:var(--mut);font-weight:400}.shelp-g .mut{font-size:13px;color:var(--mut)}.shelp .c{font-size:12px;padding:2px 8px;border-radius:8px;white-space:nowrap;display:inline-block}.shelp .c.buy{background:var(--accbg);color:var(--buy)}.shelp .c.sell{background:var(--dangerbg);color:var(--acc)}' +
     '.appnav .qk{margin-left:auto;font-size:13px;color:var(--mut);min-height:32px;padding:2px 10px;border:.5px solid var(--line2);border-radius:8px;background:transparent}.appnav .autost{margin-left:8px;font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:36vw}';
   document.head.appendChild(css);
   // ---------- Ctrl+K ----------

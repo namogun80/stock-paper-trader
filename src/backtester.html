@@ -246,6 +246,7 @@ ALPHA,14.2,1.3,18,22,30,45,210,2.1</pre><button type="button" id="fcopy">형식 
     <div class="head2"><h2>오늘의 신호</h2><span class="note" id="sbdate" style="margin:0"></span></div>
     <div class="rsum" id="sbsum"></div>
     <div class="scroll" style="max-height:none"><div id="sigs"></div></div>
+    <div id="shelp"></div>
     <p class="note">4개 전략 모두 기본 설정값(이동평균 20·60일, RSI 14일 30/70, 볼린저 20일 2배, MACD 12·26·9)으로 계산해요. 매수·매도는 다음 거래일 시가에 체결될 주문, 보유는 가지고 있는 상태, 관망은 가지고 있지 않고 신호도 없는 상태예요. 줄을 누르면 근거가 펼쳐져요.</p>
   </div>
   <div class="card sec">
@@ -639,7 +640,7 @@ function drawBoard(){if(!data.length){$('sigs').innerHTML='';return}
   $('sbsum').innerHTML=`<div class="hot"><b>${cb}</b><span>매수 신호 종목</span></div><div><b>${cs}</b><span>매도 신호 종목</span></div><div><b>${ch}</b><span>보유 유지 종목</span></div><div><b>${rows.length-cb-cs-ch}</b><span>관망 종목</span></div>`;
   const lastD=rows.reduce((m,r)=>r.last.d>m?r.last.d:m,'');$('sbdate').textContent=lastD?`${lastD} 종가 기준 · ${srcScope||'분석 대상'} ${rows.length}종목`:'';
   if(!rows.length){$('sigs').innerHTML='<p class="note">신호를 계산하려면 70거래일 이상의 데이터가 필요해요.</p>';return}
-  $('sigs').innerHTML=`<table class="sb"><thead><tr><th></th><th>종목</th><th>종가</th><th>이동평균</th><th>RSI</th><th>볼린저</th><th>MACD</th><th>요약</th><th>추천</th><th>내 보유</th></tr></thead><tbody>`+rows.map(r=>{const v=recV.get(r.t),h=H.get(r.t),open=openSig.has(r.t);
+  $('sigs').innerHTML=`<table class="sb"><thead><tr><th></th><th>종목</th><th>종가</th>${['ma','rsi','bb','macd'].map(k=>`<th title="${esc((window.U&&U.STRAT_TIP[k])||'')}">${STN[k]}</th>`).join('')}<th>요약</th><th>추천</th><th>내 보유</th></tr></thead><tbody>`+rows.map(r=>{const v=recV.get(r.t),h=H.get(r.t),open=openSig.has(r.t);
     const hv=h&&h.qty>0?`${+h.qty.toFixed(4)}주 <span class="${r.last.c>=h.avg?'up':'dn'}">${pct(r.last.c/h.avg-1)}</span>`:'–';
     return`<tr class="rw" tabindex="0" data-t="${esc(r.t)}"><td>${starBtn(r.t)}</td><td><a href="stock.html?t=${encodeURIComponent(r.t)}" style="color:inherit;font-weight:500;text-decoration:none;border-bottom:.5px dashed var(--line2)">${esc(r.t)}</a></td><td>${esc(money(r.last.c))} <span class="${r.chg>=0?'up':'dn'}">${pct(r.chg)}</span>${r.late?` <span class="stale">· 데이터 ${r.late}일 지남</span>`:''}</td>`+
       ['ma','rsi','bb','macd'].map(k=>`<td><span class="sg ${r.sg[k]}">${SGL[r.sg[k]]}</span>${k==='rsi'?` <small>${r.rsi.toFixed(0)}</small>`:''}</td>`).join('')+
@@ -687,6 +688,8 @@ $('px').addEventListener('mousemove',e=>{const g=e.target.closest('g[data-k]'),t
 $('px').addEventListener('mouseleave',()=>$('ptip').style.display='none');
 
 renderBooks();funds={};isSampleF=false;emptyState();
+if(window.U&&U.STRAT_HELP)$('shelp').innerHTML=U.STRAT_HELP();
+
 // 시작: 관심 종목·매매 기록을 읽고, 분석 대상의 CSV로 추천·신호를 계산해요 (최신이면 요청 없음)
 (async()=>{if(!window.api){$('mytrades').hidden=true;document.querySelector('.scope').hidden=true;return}
   try{[WL,INFO]=await Promise.all([window.api.wlGet(),window.api.libInfo()]);await loadTR();wlRender();await loadScope();

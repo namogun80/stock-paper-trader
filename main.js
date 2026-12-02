@@ -344,6 +344,7 @@ function watchData() {
     const R = readRows(t), last = R && R.length ? R[R.length - 1] : null, prev = R && R.length > 1 ? R[R.length - 2] : null;
     const ex = R && R.length > 80 ? an.expect(R, P, st, amount) : null;
     const s = R && R.length >= 70 ? sig.signals(R.map((r) => ({ c: r.adj }))) : null;
+    const why = s ? whyOf(R) : null;
     const h = H.by.get(t) || null, peek = company.peek(t);
     const stop = h && h.qty > 0 ? (h.stop ? { price: h.stop, method: 'manual' } : an.stopFor(h.avg, P, R)) : null;
     // 새로 산다면: 지금 종가 기준 손절선과 살 수량
@@ -353,7 +354,7 @@ function watchData() {
       ticker: t, watched: W.tickers.includes(t), amount, strategy: st, last, chg: last && prev ? last.close / prev.close - 1 : null,
       late: last ? an.bizDaysBetween(last.date, store.lastSessionDate()) : null,
       expect: ex ? { from: ex.from, to: ex.to, strat: strip(ex[st]), hold: ex.hold, all: Object.fromEntries(['ma', 'rsi', 'bb', 'macd'].map((k) => [k, strip(ex[k])])) } : null,
-      signals: s, holding: h ? { qty: h.qty, avg: h.avg, realized: h.realized, n: h.n, reasons: h.reasons, since: h.since } : null,
+      signals: s, why, holding: h ? { qty: h.qty, avg: h.avg, realized: h.realized, n: h.n, reasons: h.reasons, since: h.since } : null,
       unreal: h && h.qty > 0 && last ? (last.close - h.avg) * h.qty : null, stop, below: !!(stop && last && last.close < stop.price),
       sector: peek.sector, industry: peek.industry, line: peek.line, earn: earnSoon(peek, P), newBuy: nst ? { entry, stop: nst, size } : null,
       issues: R ? an.checkRows(R) : [], hasData: !!R
@@ -370,6 +371,12 @@ function watchData() {
     tax: an.tax(trs, year, P, fxOf), fx: fxNow ? { date: fxNow.date, rate: fxNow.close } : null,
     lastSession: store.lastSessionDate(), dataIssues: readCfg().dataIssues || null, backupAt: (readCfg().backupLast || null)
   };
+}
+// 오늘 신호의 근거 값 (수정주가 기준, 기본 설정값)
+function whyOf(R) {
+  const c = R.map((r) => r.adj), n = c.length - 1, k = R[n].close ? R[n].close / R[n].adj : 1;
+  const D = sig.DEF, bb = sig.bands(c, D.bb.n, D.bb.k), f = sig.ema(c, D.macd.f), sl = sig.ema(c, D.macd.s), m = f.map((v, i) => v - sl[i]), g = sig.ema(m, D.macd.g);
+  return { ma: { a: sig.sma(c, D.ma.short)[n] * k, b: sig.sma(c, D.ma.long)[n] * k }, rsi: sig.rsi(c, D.rsi.n)[n], bb: { c: R[n].close, lo: bb.lo[n] * k, m: bb.m[n] * k, u: bb.u[n] * k }, macd: { m: m[n] * k, g: g[n] * k } };
 }
 function strip(x) { if (!x) return null; const { eq, ...r } = x; return { ...r, tr: (x.tr || []).slice(-30) }; }
 ipcMain.handle('an:watch', () => watchData());
