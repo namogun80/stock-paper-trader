@@ -23,6 +23,7 @@ button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink);font-we
 .note{font-size:14px;color:var(--mut);margin:10px 0 0}
 dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:12px 0 0;font-size:15px}dt{color:var(--mut)}dd{margin:0;font-variant-numeric:tabular-nums}
 .err{color:var(--acc)}
+.chk label{display:flex;gap:8px;align-items:center;color:var(--ink);font-size:15px;margin:0 0 8px}.chk input{width:20px;min-height:20px;height:20px;accent-color:var(--acc)}
 </style>
 </head>
 <body>
@@ -31,6 +32,7 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:12px 0 0;font
   <a href="backtester.html" data-page="backtester">백테스터·추천</a>
   <a href="screener.html" data-page="screener">S&amp;P 500 스크리너</a>
   <a href="settings.html" data-page="settings">설정</a>
+  <span class="autost" id="autost" title="자동 데이터 갱신 상태"></span>
   <span class="updbadge" id="updbadge" hidden></span>
 </nav>
 <style>
@@ -39,7 +41,8 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:12px 0 0;font
 .appnav a{color:var(--bg);text-decoration:none;padding:8px 12px;border-radius:8px;font-size:14px;min-height:36px;display:inline-flex;align-items:center}
 .appnav a[aria-current=page]{background:var(--bg);color:var(--ink);font-weight:600}
 .appnav a:focus-visible{outline:3px solid var(--acc)}
-.updbadge{margin-left:auto;font-size:13px;background:var(--acc);color:#fff;padding:4px 10px;border-radius:99px;cursor:pointer}
+.autost{margin-left:auto;font-size:13px;opacity:.92;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw}
+.updbadge{margin-left:8px;font-size:13px;background:var(--acc);color:#fff;padding:4px 10px;border-radius:99px;cursor:pointer}
 </style>
 <script>
 {
@@ -49,6 +52,13 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:12px 0 0;font
     window.api.onUpdate(s=>{const t={available:'새 버전 v'+s.version,downloading:'업데이트 내려받는 중 '+(s.percent||0)+'%',downloaded:'재시작하면 v'+s.version+' 설치'}[s.status];
       if(t){b.textContent=t;b.hidden=false}else if(s.status==='latest'||s.status==='error'){b.hidden=true}});
     document.getElementById('updbadge').addEventListener('click',()=>window.api.checkUpdate());}
+  if(window.api&&window.api.autoGet){const el=document.getElementById('autost');let cfg=null,next=null;
+    const hm=iso=>{if(!iso)return'';const d=new Date(iso);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+    const show=s=>{if(cfg&&!cfg.enabled){el.textContent='자동 갱신 꺼짐';return}const n=s.next||next;
+      el.textContent={fresh:`데이터 ${s.session||''} 기준 · 최신`,running:`데이터 받는 중 ${s.i}/${s.n}`,done:`데이터 ${s.session||''} 기준 · ${s.updated}종목 갱신${s.failed?` · 실패 ${s.failed}`:''}`,other:`다른 컴퓨터(${s.host})가 갱신 중`,error:'자동 갱신 실패 · 설정에서 확인'}[s.state]||'자동 갱신 대기';
+      if(n&&s.state!=='running')el.textContent+=` · 다음 확인 ${hm(n)}`};
+    window.api.autoGet().then(r=>{cfg=r.cfg;next=r.next;show(Object.assign({session:r.session},r.status))}).catch(()=>{});
+    window.api.onAuto(s=>{if(s.next)next=s.next;show(s)});}
 }
 </script>
 
@@ -62,6 +72,19 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:12px 0 0;font
     <p class="note" id="kst"></p>
     <dl id="acct" hidden></dl>
     <p class="note">키는 이 PC의 Windows 계정으로 암호화해서 앱 데이터 폴더에만 저장해요. 화면이나 파일에 평문으로 남기지 않아요.</p>
+  </div>
+  <div class="card">
+    <h2>자동 갱신</h2>
+    <div class="chk">
+      <label><input type="checkbox" id="aen"> 앱이 켜져 있으면 새 거래일 데이터를 자동으로 받기 (30분마다 확인)</label>
+      <div class="row" style="align-items:center;margin:0 0 4px 28px"><label for="ascope" style="margin:0">대상</label><select id="ascope" style="min-height:40px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit"><option value="watch">관심 종목 + 매매 기록 종목</option><option value="all">보관함 전체</option></select></div>
+      <label><input type="checkbox" id="anot"> 관심 종목에 새 매수·매도 신호가 나오면 Windows 알림</label>
+      <label><input type="checkbox" id="atray"> 창을 닫아도 작업 표시줄 트레이에서 계속 실행</label>
+      <label><input type="checkbox" id="aboot"> Windows를 켤 때 자동 실행 (트레이로 시작)</label>
+    </div>
+    <div class="row"><button type="button" class="pri" id="arun">지금 갱신</button></div>
+    <p class="note" id="ast"></p>
+    <p class="note">미국 장이 끝나고 데이터가 반영되는 한국 시간 아침 7~8시 이후 첫 확인에서 받아요. 최신이면 요청하지 않아요. PC와 노트북을 함께 켜 두면 먼저 시작한 쪽이 받고, 다른 쪽은 드라이브로 동기화된 CSV를 써요.</p>
   </div>
   <div class="card">
     <h2>시세 데이터 출처</h2>
@@ -122,6 +145,13 @@ else{
     try{res=await window.api.libLoad(syms,{minFrom:$('bfill').dataset.min,withRows:false})}catch(e){$('bst').textContent=clean(e)}finally{off()}
     const ok=res.filter(r=>r.status==='extended'||r.status==='created').length,y=res.filter(r=>r.src==='yahoo').length,e=res.filter(r=>r.src==='eodhd').length,bad=res.filter(r=>r.error);
     $('bst').textContent=`${ok}/${res.length}개를 늘렸어요 · Yahoo ${y}회, EODHD ${e}회`+(bad.length?` · 실패: ${bad.slice(0,3).map(r=>r.sym+' '+r.error).join(' / ')}`:'');setTimeout(sref,2500);dref()});
+  const aref=async()=>{try{const r=await window.api.autoGet();const c=r.cfg;$('aen').checked=c.enabled;$('ascope').value=c.scope;$('anot').checked=c.notify;$('atray').checked=c.tray;$('aboot').checked=c.autostart;
+      const L=r.last;$('ast').textContent=L?`마지막 자동 갱신: ${new Date(L.time).toLocaleString('ko-KR')} · ${L.checked}종목 확인, ${L.updated}종목 받음 (Yahoo ${L.yahoo}회, EODHD ${L.eodhd}회)${L.failed?` · 실패 ${L.failed}`:''}`:'아직 자동 갱신 기록이 없어요.'}catch(e){$('ast').textContent=clean(e)}};
+  aref();
+  const aset=async()=>{await window.api.autoSet({enabled:$('aen').checked,scope:$('ascope').value,notify:$('anot').checked,tray:$('atray').checked,autostart:$('aboot').checked});aref()};
+  ['aen','ascope','anot','atray','aboot'].forEach(id=>$(id).addEventListener('change',aset));
+  $('arun').addEventListener('click',async()=>{$('arun').disabled=true;$('ast').textContent='확인 중…';try{const s=await window.api.autoRun();$('ast').textContent=({fresh:'이미 최신이에요.',done:`${s.updated}종목을 받았어요.`,other:`다른 컴퓨터(${s.host})가 갱신 중이라 기다려요.`,error:'갱신에 실패했어요.'})[s.state]||'끝났어요.'}catch(e){$('ast').textContent=clean(e)}$('arun').disabled=false;setTimeout(aref,1500)});
+  window.api.onAuto(s=>{if(s.state==='running')$('ast').textContent=`받는 중 ${s.i}/${s.n}: ${s.sym}`});
   $('chk').addEventListener('click',()=>{$('ust').textContent='확인 중…';window.api.checkUpdate()});
   $('gh').addEventListener('click',()=>window.api.openExternal('https://github.com/namogun80/stock-paper-trader/releases'));
   window.api.onUpdate(s=>{$('ust').textContent={checking:'확인 중…',latest:'최신 버전이에요',available:`새 버전 v${s.version}이 있어요`,downloading:`내려받는 중 ${s.percent||0}%`,downloaded:`v${s.version} 설치 준비됨 (재시작하면 설치)`,error:'확인 실패: '+(s.message||''),dev:'개발 모드라 확인하지 않아요'}[s.status]||s.status});

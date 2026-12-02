@@ -3,11 +3,14 @@
 // - EODHD API 호출 (API 키는 Windows 자격 증명으로 암호화해 사용자 폴더에 저장)
 // - GitHub Releases 기반 자동 업데이트 (electron-updater)
 
-const { app, BrowserWindow, ipcMain, dialog, shell, safeStorage, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, safeStorage, Menu, Tray, Notification, nativeImage } = require('electron');
+const os = require('os');
 const path = require('path');
 const fs = require('fs');
 const { autoUpdater } = require('electron-updater');
 const store = require('./lib/pricestore');
+const tradesLib = require('./lib/trades');
+const sig = require('./lib/signals');
 
 let win = null;
 const keyFile = () => path.join(app.getPath('userData'), 'eodhd.key');
@@ -231,6 +234,145 @@ ipcMain.handle('lib:remove', async (_e, syms) => {
   return done;
 });
 
+// ---------- 관심 종목 · 내 매매 기록 (보관함 폴더에 저장 → 구글 드라이브로 공유) ----------
+const wlFile = () => path.join(dataDir(), 'watchlist.json');
+const trFile = () => path.join(dataDir(), 'trades.csv');
+function atomicWrite(f, text) { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f + '.tmp', text, 'utf8'); fs.renameSync(f + '.tmp', f); }
+function readWatch() { try { const v = JSON.parse(fs.readFileSync(wlFile(), 'utf8')); return Array.isArray(v.tickers) ? v.tickers.filter((t) => /^[A-Z0-9][A-Z0-9.\-]{0,20}$/.test(t)) : []; } catch (e) { return []; } }
+function writeWatch(list) { const t = [...new Set((list || []).map((x) => String(x).trim().toUpperCase()).filter((x) => /^[A-Z0-9][A-Z0-9.\-]{0,20}$/.test(x)))]; atomicWrite(wlFile(), JSON.stringify({ tickers: t, updated: new Date().toISOString() }, null, 2)); return t; }
+function readTrades() { try { return tradesLib.parse(fs.readFileSync(trFile(), 'utf8')); } catch (e) { return []; } }
+function tradeState(list) { const h = tradesLib.holdings(list); return { trades: list, holdings: [...h.by.values()], error: h.error || null }; }
+function saveTrades(list) {
+  const h = tradesLib.holdings(list);
+  if (h.error) throw new Error(h.error);
+  atomicWrite(trFile(), tradesLib.serialize(list));
+  // 매매한 종목은 관심 종목에 자동으로 넣어요
+  const w = readWatch(); const add = list.map((t) => t.ticker).filter((t) => !w.includes(t));
+  if (add.length) writeWatch(w.concat(add));
+  return tradeState(list);
+}
+ipcMain.handle('wl:get', () => readWatch());
+ipcMain.handle('wl:set', (_e, list) => writeWatch(list));
+ipcMain.handle('tr:list', () => tradeState(readTrades()));
+ipcMain.handle('tr:add', (_e, t) => saveTrades(readTrades().concat([tradesLib.normalize(t)])));
+ipcMain.handle('tr:update', (_e, id, t) => { const l = readTrades(); const i = l.findIndex((x) => x.id === id); if (i < 0) throw new Error('기록을 찾지 못했어요'); l[i] = tradesLib.normalize({ ...t, id }); return saveTrades(l); });
+ipcMain.handle('tr:remove', (_e, id) => saveTrades(readTrades().filter((x) => x.id !== id)));
+ipcMain.handle('tr:export', async () => {
+  const r = await dialog.showSaveDialog(win, { title: '매매 기록 내보내기', defaultPath: path.join(app.getPath('documents'), 'trades.csv'), filters: [{ name: 'CSV', extensions: ['csv'] }] });
+  if (r.canceled || !r.filePath) return null;
+  fs.writeFileSync(r.filePath, '\uFEFF' + tradesLib.serialize(readTrades()), 'utf8'); return r.filePath;
+});
+ipcMain.handle('tr:import', async (_e, mode) => {
+  const r = await dialog.showOpenDialog(win, { title: '매매 기록 가져오기', filters: [{ name: 'CSV', extensions: ['csv'] }], properties: ['openFile'] });
+  if (r.canceled || !r.filePaths[0]) return null;
+  const inc = tradesLib.parse(fs.readFileSync(r.filePaths[0], 'utf8'));
+  if (!inc.length) throw new Error('가져올 수 있는 줄이 없어요');
+  const cur = mode === 'replace' ? [] : readTrades(); const ids = new Set(cur.map((x) => x.id));
+  return { ...saveTrades(cur.concat(inc.filter((x) => !ids.has(x.id)))), imported: inc.length };
+});
+
+// ---------- 자동 갱신 ----------
+const AUTO_DEF = { enabled: true, scope: 'watch', notify: true, tray: true, autostart: false };
+function autoCfg() { return { ...AUTO_DEF, ...(readCfg().auto || {}) }; }
+let autoTimer = null, autoRunning = false, nextAt = null, autoStatus = { state: 'idle' };
+const lockFile = () => path.join(dataDir(), 'refresh.lock');
+function sendAll(ch, v) { if (win && !win.isDestroyed()) win.webContents.send(ch, v); }
+function setStatus(s) { autoStatus = { ...s, next: nextAt, at: new Date().toISOString() }; sendAll('auto:status', autoStatus); }
+function autoTargets(cfg) {
+  const L = store.list(dataDir());
+  if (cfg.scope === 'all') return L.map((x) => x.sym);
+  const want = new Set(readWatch().concat(readTrades().map((t) => t.ticker)));
+  return [...want].map((t) => { try { return normTicker(t); } catch (e) { return null; } }).filter(Boolean);
+}
+async function autoRefresh(manual) {
+  const cfg = autoCfg();
+  if (autoRunning || (!cfg.enabled && !manual)) return autoStatus;
+  autoRunning = true;
+  try {
+    const dir = dataDir(), last = store.lastSessionDate();
+    const targets = autoTargets(cfg);
+    const stale = targets.filter((s) => { try { const r = store.read(dir, s); return !r || !r.length || r[r.length - 1].date < last; } catch (e) { return false; } });
+    if (!stale.length) { setStatus({ state: 'fresh', session: last, count: targets.length }); return autoStatus; }
+    // 다른 컴퓨터가 갱신 중이면 기다려요 (15분 넘은 표시는 무시)
+    try { const l = JSON.parse(fs.readFileSync(lockFile(), 'utf8')); if (l.host !== os.hostname() && Date.now() - Date.parse(l.time) < 15 * 60 * 1000) { setStatus({ state: 'other', session: last, host: l.host }); return autoStatus; } } catch (e) { /* no lock */ }
+    atomicWrite(lockFile(), JSON.stringify({ host: os.hostname(), time: new Date().toISOString() }));
+    let y = 0, e = 0, ok = 0; const fails = [], changed = [];
+    try {
+      for (let i = 0; i < stale.length; i++) {
+        setStatus({ state: 'running', session: last, i: i + 1, n: stale.length, sym: stale[i] });
+        try {
+          const r = await store.ensure(dir, stale[i], fetchDaily, { historyDays: Math.round(settings().years * 365.25) });
+          if (r.calls) { if (r.src === 'eodhd') e++; else y++; }
+          if (r.status === 'stale') fails.push(stale[i]); else { ok++; if (['created', 'updated', 'extended'].includes(r.status)) changed.push(stale[i]); }
+        } catch (err) { fails.push(stale[i]); }
+      }
+    } finally { try { fs.unlinkSync(lockFile()); } catch (x) { /* ignore */ } }
+    const c = readCfg(); c.autoLast = { time: new Date().toISOString(), checked: targets.length, updated: ok, failed: fails.length, yahoo: y, eodhd: e }; writeCfg(c);
+    setStatus({ state: fails.length && !ok ? 'error' : 'done', session: last, updated: ok, failed: fails.length });
+    if (changed.length) { sendAll('lib:changed', { syms: changed }); notifySignals(cfg); }
+    return autoStatus;
+  } finally { autoRunning = false; }
+}
+const SIG_LABEL = { ma: '이동평균', rsi: 'RSI', bb: '볼린저', macd: 'MACD' };
+function notifySignals(cfg) {
+  if (!cfg.notify || !Notification.isSupported()) return;
+  const dir = dataDir(), c = readCfg(), prev = c.lastSignals || {}, now = {}, buys = [], sells = [];
+  for (const t of readWatch()) {
+    let s; try { const rows = store.read(dir, normTicker(t)); if (!rows) continue; s = sig.signals(rows.map((r) => ({ c: r.adj }))); } catch (e) { continue; }
+    if (!s) continue;
+    const key = Object.entries(s).map(([k, v]) => k + ':' + v).join(',');
+    now[t] = key;
+    if (prev[t] === key) continue;
+    const b = Object.keys(s).filter((k) => s[k] === 'buy'), d = Object.keys(s).filter((k) => s[k] === 'sell');
+    if (b.length) buys.push(t + '(' + b.map((k) => SIG_LABEL[k]).join('·') + ')');
+    if (d.length) sells.push(t + '(' + d.map((k) => SIG_LABEL[k]).join('·') + ')');
+  }
+  c.lastSignals = now; writeCfg(c);
+  if (!buys.length && !sells.length) return;
+  const n = new Notification({ title: '모의투자 백테스터 · 새 신호', body: [buys.length ? '매수 ' + buys.join(', ') : '', sells.length ? '매도 ' + sells.join(', ') : ''].filter(Boolean).join('\n') + '\n(기본 설정 기준, 다음 거래일 시가)' });
+  n.on('click', () => showWindow('backtester.html', 'signals'));
+  n.show();
+}
+function scheduleAuto() {
+  if (autoTimer) clearInterval(autoTimer);
+  nextAt = new Date(Date.now() + 30 * 60 * 1000).toISOString();
+  autoTimer = setInterval(() => { nextAt = new Date(Date.now() + 30 * 60 * 1000).toISOString(); autoRefresh(false).catch(() => {}); }, 30 * 60 * 1000);
+}
+ipcMain.handle('auto:get', () => ({ cfg: autoCfg(), status: autoStatus, last: readCfg().autoLast || null, next: nextAt, session: store.lastSessionDate() }));
+ipcMain.handle('auto:set', (_e, o) => {
+  const c = readCfg(); const a = { ...autoCfg() };
+  for (const k of ['enabled', 'notify', 'tray', 'autostart']) if (typeof (o || {})[k] === 'boolean') a[k] = o[k];
+  if (o && (o.scope === 'watch' || o.scope === 'all')) a.scope = o.scope;
+  c.auto = a; writeCfg(c);
+  if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: !!a.autostart, args: ['--hidden'] });
+  updateTray();
+  return a;
+});
+ipcMain.handle('auto:run', () => autoRefresh(true));
+
+// ---------- 트레이 ----------
+let tray = null;
+const iconPath = (n) => path.join(__dirname, 'assets', n);
+function showWindow(page, hash) {
+  if (!win || win.isDestroyed()) createWindow();
+  if (page) { const f = path.join(__dirname, 'src', page); win.loadFile(f, hash ? { hash } : undefined); }
+  win.show(); win.focus();
+}
+function updateTray() {
+  const want = autoCfg().tray;
+  if (want && !tray) {
+    tray = new Tray(nativeImage.createFromPath(iconPath('icon32.png')));
+    tray.setToolTip('모의투자 백테스터');
+    tray.setContextMenu(Menu.buildFromTemplate([
+      { label: '열기', click: () => showWindow() },
+      { label: '지금 데이터 갱신', click: () => autoRefresh(true) },
+      { type: 'separator' },
+      { label: '종료', click: () => { app.isQuitting = true; app.quit(); } }
+    ]));
+    tray.on('click', () => showWindow());
+  } else if (!want && tray) { tray.destroy(); tray = null; }
+}
+
 // ---------- misc ----------
 ipcMain.handle('app:version', () => app.getVersion());
 ipcMain.handle('open:external', (_e, url) => {
@@ -278,7 +420,7 @@ autoUpdater.on('update-downloaded', async (info) => {
     cancelId: 1,
     message: 'v' + info.version + ' 업데이트를 내려받았어요'
   });
-  if (r.response === 0) setImmediate(() => autoUpdater.quitAndInstall());
+  if (r.response === 0) setImmediate(() => { app.isQuitting = true; autoUpdater.quitAndInstall(); });
 });
 autoUpdater.on('error', (e) => {
   if (win) win.setProgressBar(-1);
@@ -306,6 +448,8 @@ function createWindow() {
     minWidth: 380,
     title: '모의투자 백테스터',
     backgroundColor: '#dff1f7',
+    icon: iconPath('icon256.png'),
+    show: !(process.argv.includes('--hidden') && autoCfg().tray),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -314,6 +458,12 @@ function createWindow() {
     }
   });
   win.loadFile(path.join(__dirname, 'src', 'backtester.html'));
+  win.on('close', (e) => {
+    if (!app.isQuitting && autoCfg().tray && tray) {
+      e.preventDefault(); win.hide();
+      if (!readCfg().trayHintShown && Notification.isSupported()) { new Notification({ title: '모의투자 백테스터', body: '트레이에서 계속 실행하며 데이터를 자동으로 갱신해요. 완전히 끄려면 트레이 아이콘에서 종료를 누르세요.' }).show(); const c = readCfg(); c.trayHintShown = true; writeCfg(c); }
+    }
+  });
   // open external links in the browser, never inside the app
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https:\/\//.test(url)) shell.openExternal(url);
@@ -325,7 +475,7 @@ function createWindow() {
 }
 
 const menu = Menu.buildFromTemplate([
-  { label: '파일', submenu: [{ role: 'reload', label: '새로고침' }, { type: 'separator' }, { role: 'quit', label: '종료' }] },
+  { label: '파일', submenu: [{ role: 'reload', label: '새로고침' }, { label: '지금 데이터 갱신', click: () => autoRefresh(true) }, { type: 'separator' }, { label: '종료', click: () => { app.isQuitting = true; app.quit(); } }] },
   { label: '보기', submenu: [{ role: 'zoomIn', label: '확대' }, { role: 'zoomOut', label: '축소' }, { role: 'resetZoom', label: '원래 크기' }, { role: 'togglefullscreen', label: '전체 화면' }, { type: 'separator' }, { role: 'toggleDevTools', label: '개발자 도구' }] },
   { label: '도움말', submenu: [
     { label: '업데이트 확인', click: () => checkUpdates(true) },
@@ -337,11 +487,16 @@ const menu = Menu.buildFromTemplate([
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
+  app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } });
+  app.on('before-quit', () => { app.isQuitting = true; });
   app.whenReady().then(() => {
     Menu.setApplicationMenu(menu);
+    if (process.platform === 'win32') app.setAppUserModelId('io.github.namogun80.stockpapertrader');
     createWindow();
+    updateTray();
     setTimeout(() => checkUpdates(false), 3000);
+    scheduleAuto();
+    setTimeout(() => autoRefresh(false).catch(() => {}), 60 * 1000);
   });
-  app.on('window-all-closed', () => app.quit());
+  app.on('window-all-closed', () => { if (!(autoCfg().tray && tray)) app.quit(); });
 }
