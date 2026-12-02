@@ -73,7 +73,12 @@ details summary{cursor:pointer;font-size:14px;color:var(--mut);min-height:32px}
 .bar{height:6px;border-radius:3px;background:var(--line);margin:8px 0 10px;overflow:hidden}.bar i{display:block;height:100%;background:var(--acc)}
 .rl{list-style:none;padding:0;margin:0;font-size:13px}.rl li{display:grid;grid-template-columns:18px minmax(0,1fr);gap:4px;padding:2px 0}
 .rl .y{color:var(--buy);font-weight:700}.rl .x{color:var(--acc);font-weight:700}.rl .u{color:var(--mut)}
-.rl .bk{color:var(--mut);font-size:12px;margin-top:6px;display:block;grid-column:1/-1}
+.rl .bk{color:var(--mut);font-size:12px;margin-top:6px;display:flex;justify-content:space-between;gap:6px;grid-column:1/-1}
+.bookpick{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 12px}
+.bookpick button{min-height:40px;padding:6px 12px;border-radius:99px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:14px;cursor:pointer;text-align:left}
+.bookpick button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.bookpick button small{opacity:.75;margin-left:4px}
+.bkall{display:flex;gap:6px}.bkall button{min-height:36px;padding:4px 10px;font-size:13px}
 .sec{margin-top:20px}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
 </style>
@@ -112,7 +117,8 @@ details summary{cursor:pointer;font-size:14px;color:var(--mut);min-height:32px}
 </div>
 <div class="band" style="padding-top:0">
   <div class="card" id="rec">
-    <div class="head2"><h2>추천 종목</h2><select id="book" aria-label="투자서 규칙 선택"></select></div>
+    <div class="head2"><h2>추천 종목</h2><div class="bkall"><button type="button" id="bkall">모두 선택</button><button type="button" id="bknone">모두 해제</button></div></div>
+    <div class="bookpick" id="books" role="group" aria-label="추천에 쓸 책 선택 (여러 권 가능)"></div>
     <p class="sub" id="bookinfo" style="margin-bottom:12px"></p>
     <div class="recs" id="recs"></div>
     <p class="note" id="recnote"></p>
@@ -383,20 +389,24 @@ const BOOKS=[
  {id:'antonacci',t:'듀얼 모멘텀 투자 전략',o:'Dual Momentum Investing',a:'게리 안토나치',i:'오르는 자산(절대 모멘텀) 중에서 가장 강한 것(상대 모멘텀)을 사요. 원래는 국채 수익률과 비교하지만 여기서는 0%를 기준으로 했어요.',r:[
   ['절대 모멘텀: 12개월 수익률 0% 초과',x=>q(()=>x.r12>0,x.r12)],
   ['상대 모멘텀: 12개월 수익률 상위 3분의 1',x=>q(()=>x.rs>=66.7,x.rs)]]}];
-function renderBooks(){$('book').innerHTML='<option value="all">종합: 모든 책의 규칙</option>'+BOOKS.map(b=>`<option value="${b.id}">${esc(b.a)} · ${esc(b.t)}</option>`).join('');try{const s=localStorage.getItem('btbook');if(s&&(s==='all'||BOOKS.some(b=>b.id===s)))$('book').value=s}catch(e){}}
+let selBooks=new Set(BOOKS.map(b=>b.id));
+try{const v=JSON.parse(localStorage.getItem('btbooks')||'null');if(Array.isArray(v)){const ok=v.filter(id=>BOOKS.some(b=>b.id===id));selBooks=new Set(ok)}}catch(e){}
+function saveBooks(){try{localStorage.setItem('btbooks',JSON.stringify([...selBooks]))}catch(e){}}
+function renderBooks(){$('books').innerHTML=BOOKS.map(b=>`<button type="button" data-id="${b.id}" aria-pressed="${selBooks.has(b.id)}" title="${esc(b.o)}">${esc(b.a)}<small>『${esc(b.t)}』</small></button>`).join('')}
 function renderRec(){
-  if(!data.length)return;const id=$('book').value,cx=contexts(),books=id==='all'?BOOKS:BOOKS.filter(b=>b.id===id);
-  $('bookinfo').innerHTML=id==='all'?'아래 7권의 규칙을 모두 적용해서, 판단할 수 있는 규칙 중 몇 %를 통과했는지로 순위를 매겨요. 70% 이상이면 추천, 50% 이상이면 관심 종목이에요.':
+  if(!data.length)return;const books=BOOKS.filter(b=>selBooks.has(b.id)),multi=books.length>1,cx=contexts();
+  if(!books.length){$('bookinfo').textContent='추천에 쓸 책을 하나 이상 골라 주세요.';$('recs').innerHTML='';$('recnote').textContent='';return}
+  $('bookinfo').innerHTML=multi?`고른 ${books.length}권(${books.map(b=>esc(b.a)).join(', ')})의 규칙을 모두 적용해서, 판단할 수 있는 규칙 중 몇 %를 통과했는지로 순위를 매겨요. 70% 이상이면 추천, 50% 이상이면 관심 종목이에요.`:
     `<b>${esc(books[0].a)}, 『${esc(books[0].t)}』</b> (${esc(books[0].o)}) — ${esc(books[0].i)} 규칙을 모두 통과하면 추천, 70% 이상이면 관심 종목이에요.`;
   const out=cx.map(x=>{const res=books.map(b=>({b,r:b.r.map(([l,fn])=>{let v=null;try{v=fn(x)}catch(e){}return[l,v]})}));
     const flat=res.flatMap(z=>z.r),known=flat.filter(z=>z[1]!=null),pass=known.filter(z=>z[1]).length,sc=known.length?pass/known.length:null;
-    const recT=id==='all'?.7:1,watchT=id==='all'?.5:.7;
+    const recT=multi?.7:1,watchT=multi?.5:.7;
     const v=sc==null?['데이터 부족','']:sc>=recT-1e-9?['추천','rec']:sc>=watchT?['관심','watch']:['제외',''];
     return{x,res,sc,pass,known:known.length,total:flat.length,v}}).sort((a,b)=>(b.sc??-1)-(a.sc??-1)||(b.x.rs??0)-(a.x.rs??0));
   $('recs').innerHTML=out.map((o,k)=>`<div class="rc${o.v[1]==='rec'?' top':''}"><div class="rch"><b>${k+1}. ${esc(o.x.t)}</b><span class="badge ${o.v[1]}">${o.v[0]}</span></div>
     <div class="note" style="margin:2px 0 0">통과 ${o.pass}/${o.known}개${o.known<o.total?` · 판단 불가 ${o.total-o.known}개`:''} · 종가 ${esc(money(o.x.last))}</div>
     <div class="bar"><i style="width:${o.sc==null?0:Math.round(o.sc*100)}%"></i></div>
-    <ul class="rl">${o.res.map(z=>(id==='all'?`<li><span class="bk">${esc(z.b.a)}</span></li>`:'')+z.r.map(([l,v])=>`<li><span class="${v==null?'u':v?'y':'x'}">${v==null?'–':v?'✓':'✕'}</span><span>${esc(l)}</span></li>`).join('')).join('')}</ul></div>`).join('');
+    <ul class="rl">${o.res.map(z=>(multi?`<li><span class="bk"><span>${esc(z.b.a)}</span><span>${z.r.filter(q=>q[1]).length}/${z.r.filter(q=>q[1]!=null).length}</span></span></li>`:'')+z.r.map(([l,v])=>`<li><span class="${v==null?'u':v?'y':'x'}">${v==null?'–':v?'✓':'✕'}</span><span>${esc(l)}</span></li>`).join('')).join('')}</ul></div>`).join('');
   const nf=data.filter(d=>funds[d.t.toUpperCase()]).length;
   $('recnote').textContent=(nf<data.length?`재무 데이터가 있는 종목은 ${nf}/${data.length}개예요. 없는 종목의 재무 규칙은 ‘–’(판단 불가)로 표시하고 점수에서 빼요. `:'')+'상대강도(RS)와 마법공식 순위는 올린 종목끼리 비교한 값이라 종목이 많을수록 정확해져요. 책의 규칙을 기계적으로 적용한 결과일 뿐 투자 권유가 아니에요.';
 }
@@ -410,7 +420,9 @@ $('strat').addEventListener('change',()=>{renderParams();run()});
 $('tk').addEventListener('input',e=>{if(e.target.type!=='file')run()});
 $('cur').addEventListener('change',run);
 $('tsel').addEventListener('change',drawPx);
-$('book').addEventListener('change',()=>{try{localStorage.setItem('btbook',$('book').value)}catch(e){}renderRec()});
+$('books').addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(!b)return;const id=b.dataset.id;selBooks.has(id)?selBooks.delete(id):selBooks.add(id);b.setAttribute('aria-pressed',selBooks.has(id));saveBooks();renderRec()});
+$('bkall').addEventListener('click',()=>{selBooks=new Set(BOOKS.map(b=>b.id));saveBooks();renderBooks();renderRec()});
+$('bknone').addEventListener('click',()=>{selBooks.clear();saveBooks();renderBooks();renderRec()});
 $('ffile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{funds=parseFunds(await f.text());isSampleF=false;$('err').textContent='';renderRec()}catch(x){$('err').textContent=x.message}});
 $('fcopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('ftpl').textContent);$('fcopy').textContent='복사했어요'}catch(e){$('fcopy').textContent='복사가 막혔어요. 직접 선택해 주세요'}});
 $('files').addEventListener('change',async e=>{const fs=[...e.target.files];if(!fs.length)return;const out=[],errs=[];
