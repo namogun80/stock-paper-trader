@@ -1,0 +1,183 @@
+'use strict';
+// 모의투자 백테스터 - Electron main process
+// - EODHD API 호출 (API 키는 Windows 자격 증명으로 암호화해 사용자 폴더에 저장)
+// - GitHub Releases 기반 자동 업데이트 (electron-updater)
+
+const { app, BrowserWindow, ipcMain, dialog, shell, safeStorage, Menu } = require('electron');
+const path = require('path');
+const fs = require('fs');
+const { autoUpdater } = require('electron-updater');
+
+let win = null;
+const keyFile = () => path.join(app.getPath('userData'), 'eodhd.key');
+
+// ---------- API key ----------
+function readKey() {
+  try {
+    const buf = fs.readFileSync(keyFile());
+    return safeStorage.isEncryptionAvailable() ? safeStorage.decryptString(buf) : buf.toString('utf8');
+  } catch (e) {
+    return null;
+  }
+}
+function writeKey(key) {
+  const k = String(key || '').trim();
+  if (!k) {
+    try { fs.unlinkSync(keyFile()); } catch (e) { /* none */ }
+    return;
+  }
+  const data = safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(k) : Buffer.from(k, 'utf8');
+  fs.writeFileSync(keyFile(), data, { mode: 0o600 });
+}
+
+// ---------- EODHD ----------
+const EOD = 'https://eodhd.com/api';
+function normTicker(t) {
+  // AAPL -> AAPL.US, BRK.B -> BRK-B.US, 005930.KO stays as is
+  let s = String(t || '').trim().toUpperCase();
+  if (!s) throw new Error('티커가 비어 있어요');
+  if (!/^[A-Z0-9.\-^]+$/.test(s)) throw new Error('티커 형식이 올바르지 않아요: ' + s);
+  const m = s.match(/^(.+)\.([A-Z]{2,6})$/);
+  if (m) return s;                    // already has exchange suffix
+  return s.replace(/\./g, '-') + '.US';
+}
+async function eodGet(pathPart, params) {
+  const key = readKey();
+  if (!key) throw new Error('설정에서 EODHD API 키를 먼저 입력해 주세요');
+  const u = new URL(EOD + pathPart);
+  for (const [k, v] of Object.entries(params || {})) if (v != null) u.searchParams.set(k, String(v));
+  u.searchParams.set('api_token', key);
+  u.searchParams.set('fmt', 'json');
+  const res = await fetch(u, { headers: { 'User-Agent': 'stock-paper-trader' } });
+  if (res.status === 401 || res.status === 403) throw new Error('API 키가 거부됐어요 (' + res.status + ')');
+  if (res.status === 402 || res.status === 429) throw new Error('EODHD 요청 한도를 넘었어요 (' + res.status + ')');
+  if (!res.ok) throw new Error('EODHD 오류 ' + res.status);
+  return res.json();
+}
+
+ipcMain.handle('key:status', () => ({ hasKey: !!readKey(), encrypted: safeStorage.isEncryptionAvailable() }));
+ipcMain.handle('key:set', (_e, key) => { writeKey(key); return { hasKey: !!readKey() }; });
+ipcMain.handle('eod:user', () => eodGet('/user'));
+ipcMain.handle('eod:history', async (_e, ticker, opts) => {
+  const o = opts || {};
+  const period = ['d', 'w', 'm'].includes(o.period) ? o.period : 'd';
+  const from = /^\d{4}-\d{2}-\d{2}$/.test(o.from || '') ? o.from : undefined;
+  const rows = await eodGet('/eod/' + encodeURIComponent(normTicker(ticker)), { period, from, order: 'a' });
+  if (!Array.isArray(rows)) throw new Error('예상하지 못한 응답이에요');
+  return rows;
+});
+
+// ---------- misc ----------
+ipcMain.handle('app:version', () => app.getVersion());
+ipcMain.handle('open:external', (_e, url) => {
+  const u = new URL(String(url));
+  if (u.protocol !== 'https:') throw new Error('https 링크만 열 수 있어요');
+  return shell.openExternal(u.toString());
+});
+
+// ---------- auto update ----------
+autoUpdater.autoDownload = false;
+autoUpdater.autoInstallOnAppQuit = true;
+let manualCheck = false;
+const sendUpd = (status, extra) => { if (win && !win.isDestroyed()) win.webContents.send('update:status', { status, ...(extra || {}) }); };
+
+autoUpdater.on('checking-for-update', () => sendUpd('checking'));
+autoUpdater.on('update-not-available', (info) => {
+  sendUpd('latest', { version: info && info.version });
+  if (manualCheck) dialog.showMessageBox(win, { type: 'info', message: '최신 버전을 쓰고 있어요', detail: '현재 버전 v' + app.getVersion() });
+  manualCheck = false;
+});
+autoUpdater.on('update-available', async (info) => {
+  manualCheck = false;
+  sendUpd('available', { version: info.version });
+  const r = await dialog.showMessageBox(win, {
+    type: 'info',
+    buttons: ['지금 내려받기', '나중에'],
+    defaultId: 0,
+    cancelId: 1,
+    message: '새 버전 v' + info.version + '이(가) 나왔어요',
+    detail: '현재 버전 v' + app.getVersion() + '. 내려받은 뒤 재시작하면 설치돼요.'
+  });
+  if (r.response === 0) autoUpdater.downloadUpdate().catch((e) => sendUpd('error', { message: String(e.message || e) }));
+});
+autoUpdater.on('download-progress', (p) => {
+  sendUpd('downloading', { percent: Math.round(p.percent || 0) });
+  if (win) win.setProgressBar((p.percent || 0) / 100);
+});
+autoUpdater.on('update-downloaded', async (info) => {
+  if (win) win.setProgressBar(-1);
+  sendUpd('downloaded', { version: info.version });
+  const r = await dialog.showMessageBox(win, {
+    type: 'info',
+    buttons: ['지금 재시작해서 설치', '앱을 닫을 때 설치'],
+    defaultId: 0,
+    cancelId: 1,
+    message: 'v' + info.version + ' 업데이트를 내려받았어요'
+  });
+  if (r.response === 0) setImmediate(() => autoUpdater.quitAndInstall());
+});
+autoUpdater.on('error', (e) => {
+  if (win) win.setProgressBar(-1);
+  sendUpd('error', { message: String((e && e.message) || e) });
+  if (manualCheck) dialog.showMessageBox(win, { type: 'warning', message: '업데이트를 확인하지 못했어요', detail: String((e && e.message) || e) });
+  manualCheck = false;
+});
+
+function checkUpdates(manual) {
+  if (!app.isPackaged) {
+    sendUpd('dev', {});
+    if (manual) dialog.showMessageBox(win, { type: 'info', message: '개발 모드에서는 업데이트를 확인하지 않아요', detail: '설치 파일로 설치한 앱에서 동작해요.' });
+    return;
+  }
+  manualCheck = !!manual;
+  autoUpdater.checkForUpdates().catch(() => { /* handled by error event */ });
+}
+ipcMain.handle('update:check', () => { checkUpdates(true); return true; });
+
+// ---------- window ----------
+function createWindow() {
+  win = new BrowserWindow({
+    width: 1320,
+    height: 900,
+    minWidth: 380,
+    title: '모의투자 백테스터',
+    backgroundColor: '#dff1f7',
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true
+    }
+  });
+  win.loadFile(path.join(__dirname, 'src', 'backtester.html'));
+  // open external links in the browser, never inside the app
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https:\/\//.test(url)) shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  win.webContents.on('will-navigate', (e, url) => {
+    if (!url.startsWith('file://')) { e.preventDefault(); if (/^https:\/\//.test(url)) shell.openExternal(url); }
+  });
+}
+
+const menu = Menu.buildFromTemplate([
+  { label: '파일', submenu: [{ role: 'reload', label: '새로고침' }, { type: 'separator' }, { role: 'quit', label: '종료' }] },
+  { label: '보기', submenu: [{ role: 'zoomIn', label: '확대' }, { role: 'zoomOut', label: '축소' }, { role: 'resetZoom', label: '원래 크기' }, { role: 'togglefullscreen', label: '전체 화면' }, { type: 'separator' }, { role: 'toggleDevTools', label: '개발자 도구' }] },
+  { label: '도움말', submenu: [
+    { label: '업데이트 확인', click: () => checkUpdates(true) },
+    { label: 'GitHub 저장소 열기', click: () => shell.openExternal('https://github.com/namogun80/stock-paper-trader') },
+    { label: '버전 정보', click: () => dialog.showMessageBox(win, { type: 'info', message: '모의투자 백테스터', detail: 'v' + app.getVersion() }) }
+  ] }
+]);
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
+  app.whenReady().then(() => {
+    Menu.setApplicationMenu(menu);
+    createWindow();
+    setTimeout(() => checkUpdates(false), 3000);
+  });
+  app.on('window-all-closed', () => app.quit());
+}

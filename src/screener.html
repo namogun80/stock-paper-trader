@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>S&amp;P 500 스크리너</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a research desk's screening sheet; the finding first, then the evidence.
+   IDEA: an analyst's annotated scatter plot clipped above a stock-picking ledger.
+   PICTURE: 1-year return vs drop-from-peak scatter; the "rising but fallen hard" corner tinted and labelled.
+   COLOUR and TYPE: ice ground, deep ink, hot pink for the flagged names; Space Grotesk numbers, Inter/Noto Sans KR text.
+   LAYOUT: title + KPIs, scatter, cause cards for flagged names, then a filterable table with selection. */
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#dff1f7);--mut:light-dark(#45616c,#8fb3c0);--card:light-dark(#f4fbfd,#0b2f3d);--line:light-dark(#b9d9e4,#1d4a5a);--acc:#ff2e7e;--up:light-dark(#0b4f8a,#6fc3ff);--fl:light-dark(#7d98a3,#6d8f9c);--zone:light-dark(rgba(255,46,126,.08),rgba(255,46,126,.12))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,"Noto Sans KR",system-ui,sans-serif;overflow-x:clip;word-break:keep-all}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px);max-width:1320px;margin:0 auto}
+h1{font:600 clamp(28px,3.6vw,42px)/1.1 "Space Grotesk","Noto Sans KR",sans-serif;margin:0 0 8px;text-wrap:balance;max-width:34ch;word-break:keep-all}
+h2{font:600 22px/1.2 "Space Grotesk","Noto Sans KR",sans-serif;margin:0 0 10px}
+.sub{color:var(--mut);margin:0;max-width:72ch}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:18px 0}
+.kpi b{display:block;font:600 clamp(26px,3vw,36px)/1.1 "Space Grotesk",sans-serif}
+.kpi span{font-size:13px;color:var(--mut)}
+.kpi.hot b{color:var(--acc)}
+.fig{position:relative;min-height:420px}.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:6px 9px;border-radius:8px;white-space:nowrap;display:none;z-index:2}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--mut);margin:0 0 8px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;vertical-align:middle;margin-right:6px}
+.macro{border-left:4px solid var(--acc);padding:4px 0 4px 14px;margin:0 0 16px;max-width:90ch}
+.causes{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.cz{border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--bg)}
+.cz h3{font:600 17px/1.3 "Space Grotesk","Noto Sans KR",sans-serif;margin:0 0 4px}
+.cz .tk{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 8px}
+.pill{font-size:13px;padding:2px 8px;border-radius:99px;border:1px solid var(--acc);white-space:nowrap}
+.cz p{margin:0 0 8px;font-size:15px}
+.cz .src{font-size:12.5px;color:var(--mut)}
+.cz .src a{color:var(--mut)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.chip{min-height:40px;padding:6px 12px;border-radius:99px;border:1px solid var(--line);background:var(--bg);font:inherit;font-size:14px;color:var(--ink);cursor:pointer}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+select,input[type=search]{min-height:40px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font:inherit;font-size:16px;color:var(--ink)}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left}
+th{color:var(--mut);font-weight:500;white-space:nowrap}
+th button{all:unset;cursor:pointer}th button:focus-visible{outline:3px solid var(--acc)}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td.nm{color:var(--mut);font-size:13px}
+.neg{color:var(--acc)}
+.vd{font-size:13px;font-weight:600;white-space:nowrap}
+.vd.flag{color:var(--acc)}.vd.up{color:var(--up)}.vd.flat,.vd.down{color:var(--mut)}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc)}
+.sel{position:sticky;bottom:0;background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+.sel button{min-height:40px;padding:6px 14px;border-radius:10px;border:0;background:var(--acc);color:#fff;font:inherit;font-weight:600;cursor:pointer}
+.sel button.ghost{background:transparent;border:1px solid var(--bg);color:var(--bg)}
+.sel code{overflow-wrap:anywhere;font-size:13px}
+.note{font-size:13px;color:var(--mut);margin:8px 0 0}
+.sec{margin-top:20px}
+details summary{cursor:pointer;color:var(--mut);font-size:14px}
+@media(max-width:600px){table{font-size:13px}td.nm,th.nm{display:none}}
+</style>
+</head>
+<body>
+<nav class="appnav" aria-label="화면 전환">
+  <span class="appname">모의투자 백테스터</span>
+  <a href="backtester.html" data-page="backtester">백테스터·추천</a>
+  <a href="screener.html" data-page="screener">S&amp;P 500 스크리너</a>
+  <a href="settings.html" data-page="settings">설정</a>
+  <span class="updbadge" id="updbadge" hidden></span>
+</nav>
+<style>
+.appnav{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:8px max(4vw,16px);background:var(--ink);color:var(--bg)}
+.appnav .appname{font:600 15px/1 "Space Grotesk","Noto Sans KR",sans-serif;margin-right:12px}
+.appnav a{color:var(--bg);text-decoration:none;padding:8px 12px;border-radius:8px;font-size:14px;min-height:36px;display:inline-flex;align-items:center}
+.appnav a[aria-current=page]{background:var(--bg);color:var(--ink);font-weight:600}
+.appnav a:focus-visible{outline:3px solid var(--acc)}
+.updbadge{margin-left:auto;font-size:13px;background:var(--acc);color:#fff;padding:4px 10px;border-radius:99px;cursor:pointer}
+</style>
+<script>
+{
+  const page=location.pathname.split('/').pop().replace('.html','');
+  document.querySelectorAll('.appnav a').forEach(a=>{if(a.dataset.page===page)a.setAttribute('aria-current','page')});
+  if(window.api&&window.api.onUpdate){const b=document.getElementById('updbadge');
+    window.api.onUpdate(s=>{const t={available:'새 버전 v'+s.version,downloading:'업데이트 내려받는 중 '+(s.percent||0)+'%',downloaded:'재시작하면 v'+s.version+' 설치'}[s.status];
+      if(t){b.textContent=t;b.hidden=false}else if(s.status==='latest'||s.status==='error'){b.hidden=true}});
+    document.getElementById('updbadge').addEventListener('click',()=>window.api.checkUpdate());}
+}
+</script>
+
+<div class="band">
+  <h1 id="h1"></h1>
+  <p class="sub" id="lead"></p>
+  <div class="kpis">
+    <div class="kpi"><b id="k1"></b><span>분석한 기업</span></div>
+    <div class="kpi"><b id="k2"></b><span>1년 수익률 +10% 이상(우상향)</span></div>
+    <div class="kpi hot"><b id="k3"></b><span>그중 고점 대비 −15% 이하</span></div>
+    <div class="kpi"><b id="k4"></b><span>1년 수익률 마이너스</span></div>
+  </div>
+  <div class="card" style="margin-bottom:14px"><div class="bar" style="margin:0"><span id="basis"></span><button type="button" class="chip" id="recalc">EODHD로 다시 계산 (종목당 1회)</button><span class="note" id="rst" style="margin:0"></span></div></div>
+  <div class="card">
+    <div class="legend"><span><i style="background:var(--acc)"></i>우상향 + 고점 대비 급락</span><span><i style="background:var(--up)"></i>우상향</span><span><i style="background:var(--fl)"></i>약한 상승·하락</span></div>
+    <div class="fig" id="ff"><svg id="sc" role="img" aria-label="1년 수익률과 고점 대비 하락률 산점도"></svg><div class="tip" id="tip"></div></div>
+    <p class="note">가로축은 약 1년 수익률, 세로축은 1년 중 최고 종가 대비 현재 하락률이에요. 분홍 영역은 1년 +10% 이상 올랐는데 고점 대비 15% 넘게 떨어진 구간이에요. 점에 마우스를 올리면 종목이 보여요.</p>
+  </div>
+</div>
+
+<div class="band" style="padding-top:0">
+  <div class="card">
+    <h2>고점 대비 크게 떨어진 이유</h2>
+    <p class="note" style="margin:-4px 0 12px">아래 원인 메모는 2026-12-01 기준으로 정리한 내용이에요. 다시 계산해서 새로 표시된 종목은 뉴스 링크만 보여요.</p>
+    <p class="macro"><b>공통 배경:</b> 11월 3일 중간선거에서 민주당이 크게 이기자 AI·데이터센터 투자가 둔화될 수 있다는 우려가 커졌어요. 11월 5일 필라델피아 반도체지수가 하루 12.25% 떨어졌는데, 기록상 두 번째로 큰 하루 낙폭이에요. 여기에 연준의 추가 금리 인상 가능성, 10년물 국채 금리 5%대, 11월 12일 엔비디아 CEO 사임이 겹쳤어요.</p>
+    <div class="causes" id="causes"></div>
+  </div>
+</div>
+
+<div class="band" style="padding-top:0">
+  <div class="card">
+    <h2>전체 종목 — 분석할 종목 고르기</h2>
+    <div class="bar" id="vchips" role="group" aria-label="판정 필터"></div>
+    <div class="bar">
+      <select id="sect" aria-label="섹터"></select>
+      <input type="search" id="q" placeholder="티커·기업명 검색" aria-label="검색">
+    </div>
+    <div class="scroll"><table><thead><tr><th>선택</th><th><button data-k="t">종목</button></th><th class="nm">기업명</th><th><button data-k="s">섹터</button></th><th class="n"><button data-k="p">종가($)</button></th><th class="n"><button data-k="r">1년 수익률</button></th><th class="n"><button data-k="d">고점 대비</button></th><th class="n"><button data-k="pk">고점 시점</button></th><th>판정</th></tr></thead><tbody id="tb"></tbody></table></div>
+    <div class="sel" id="selbar"><span id="selc">선택한 종목 0개</span><code id="selt"></code><button type="button" id="send">백테스터로 보내기</button><button type="button" class="ghost" id="copy">티커 복사</button><button type="button" class="ghost" id="clr">선택 해제</button></div>
+    <p class="note">고른 종목을 백테스터로 보내면 EODHD에서 일봉을 불러와 전략과 투자서 규칙으로 분석할 수 있어요.</p>
+  </div>
+  <details class="sec"><summary>데이터와 계산 방법</summary>
+    <p class="note">대상: stockanalysis.com의 S&amp;P 500 비중 상위 100개(알파벳 GOOG·GOOGL 중복을 빼서 99개 기업). 시세: EODHD(무료 플랜, 수정주가). 1년 수익률: 2025년 12월 첫 주 대비 2026년 12월 1일 종가. 고점: 지난 1년의 주간 종가(31개 종목) 또는 월간 종가(68개 종목) 중 최고값. 월간 종가로 계산한 종목은 한 달 안의 고점을 놓칠 수 있어서 실제 하락률이 표시값보다 클 수 있어요. 액면분할(BKNG, CRWD, KLAC, APH 등)은 수정주가로 반영했어요. 이 표는 학습과 종목 선별을 돕기 위한 것이고 투자 권유가 아니에요.</p>
+  </details>
+</div>
+<script>
+{
+let D=[{"t": "AAPL", "n": "Apple Inc", "s": "IT", "p": 351.19, "r": 24.5, "d": -0.8, "pk": "2026-11", "src": "m", "v": "up", "mc": 5162476069600}, {"t": "NVDA", "n": "NVIDIA Corp", "s": "IT", "p": 156.67, "r": -13.9, "d": -33.0, "pk": "2026-09", "src": "w", "v": "down", "mc": 3785153326200}, {"t": "GOOGL", "n": "Alphabet Inc", "s": "커뮤니케이션", "p": 299.98, "r": -5.1, "d": -21.9, "pk": "2026-04", "src": "m", "v": "down", "mc": 3660661440000}, {"t": "MSFT", "n": "Microsoft Corp", "s": "IT", "p": 475.46, "r": -1.5, "d": -8.7, "pk": "2026-10", "src": "m", "v": "down", "mc": 3536056797880}, {"t": "AMZN", "n": "Amazon.com Inc", "s": "경기소비재", "p": 262.48, "r": 11.7, "d": -3.4, "pk": "2026-07", "src": "m", "v": "up", "mc": 2845369213840}, {"t": "META", "n": "Meta Platforms Inc", "s": "커뮤니케이션", "p": 647.97, "r": -3.5, "d": -13.8, "pk": "2026-09", "src": "w", "v": "down", "mc": 1685334389515}, {"t": "TSLA", "n": "Tesla Inc", "s": "경기소비재", "p": 424.46, "r": -1.5, "d": -2.6, "pk": "2026-05", "src": "m", "v": "down", "mc": 1672004854719}, {"t": "AVGO", "n": "Broadcom Inc", "s": "IT", "p": 341.86, "r": -11.5, "d": -23.2, "pk": "2026-05", "src": "m", "v": "down", "mc": 1603682364230}, {"t": "BRK.B", "n": "Berkshire Hathaway Inc", "s": "금융", "p": 573.72, "r": 13.8, "d": -3.2, "pk": "2026-11", "src": "w", "v": "up", "mc": 1230000000000.0}, {"t": "LLY", "n": "Eli Lilly and Co", "s": "헬스케어", "p": 1376.94, "r": 31.6, "d": -2.7, "pk": "2026-10", "src": "m", "v": "up", "mc": 1228934196919}, {"t": "WMT", "n": "Walmart Inc", "s": "필수소비재", "p": 127.35, "r": 15.0, "d": -3.1, "pk": "2026-04", "src": "m", "v": "up", "mc": 1013091792498}, {"t": "JPM", "n": "JPMorgan Chase & Co", "s": "금융", "p": 324.11, "r": 7.0, "d": -8.5, "pk": "2026-08", "src": "m", "v": "flat", "mc": 861604639920}, {"t": "MU", "n": "Micron Technology Inc", "s": "IT", "p": 731.58, "r": 208.7, "d": -35.5, "pk": "2026-06", "src": "w", "v": "flag", "mc": 827344415490}, {"t": "V", "n": "Visa Inc", "s": "금융", "p": 424.97, "r": 29.2, "d": -0.9, "pk": "2026-11", "src": "m", "v": "up", "mc": 794271461546}, {"t": "AMD", "n": "Advanced Micro Devices Inc", "s": "IT", "p": 463.7, "r": 112.7, "d": -26.9, "pk": "2026-09", "src": "w", "v": "flag", "mc": 760605244859}, {"t": "XOM", "n": "ExxonMobil Holdings Corp", "s": "에너지", "p": 162.11, "r": 42.9, "d": -12.9, "pk": "2026-10", "src": "m", "v": "up", "mc": 662470390000}, {"t": "JNJ", "n": "Johnson & Johnson", "s": "헬스케어", "p": 265.81, "r": 32.3, "d": -2.2, "pk": "2026-10", "src": "m", "v": "up", "mc": 642150013455}, {"t": "MA", "n": "Mastercard Inc", "s": "금융", "p": 661.42, "r": 21.6, "d": -0.4, "pk": "2026-11", "src": "m", "v": "up", "mc": 578460939696}, {"t": "ABBV", "n": "AbbVie Inc", "s": "헬스케어", "p": 284.83, "r": 30.5, "d": -3.4, "pk": "2026-10", "src": "m", "v": "up", "mc": 505176222494}, {"t": "COST", "n": "Costco Wholesale Corp", "s": "필수소비재", "p": 1077.06, "r": 22.1, "d": -0.2, "pk": "2026-11", "src": "m", "v": "up", "mc": 477221064000}, {"t": "PLTR", "n": "Palantir Technologies Inc", "s": "IT", "p": 180.55, "r": 6.5, "d": -3.5, "pk": "2026-09", "src": "m", "v": "flat", "mc": 437481172392}, {"t": "CVX", "n": "Chevron Corp", "s": "에너지", "p": 213.61, "r": 45.6, "d": -8.5, "pk": "2026-10", "src": "m", "v": "up", "mc": 418489500000}, {"t": "KO", "n": "Coca-Cola Co", "s": "필수소비재", "p": 93.98, "r": 34.2, "d": -1.5, "pk": "2026-11", "src": "m", "v": "up", "mc": 404421838513}, {"t": "CSCO", "n": "Cisco Systems Inc", "s": "IT", "p": 101.68, "r": 32.8, "d": -15.9, "pk": "2026-07", "src": "w", "v": "flag", "mc": 401617196504}, {"t": "PG", "n": "Procter & Gamble Co", "s": "필수소비재", "p": 172.02, "r": 21.8, "d": -0.5, "pk": "2026-11", "src": "m", "v": "up", "mc": 397894991050}, {"t": "HD", "n": "The Home Depot Inc", "s": "경기소비재", "p": 355.28, "r": 1.7, "d": -4.7, "pk": "2026-02", "src": "m", "v": "flat", "mc": 355135514922}, {"t": "GE", "n": "GE Aerospace", "s": "산업재", "p": 337.01, "r": 16.4, "d": -9.6, "pk": "2026-06", "src": "m", "v": "up", "mc": 349564563717}, {"t": "MRK", "n": "Merck & Co Inc", "s": "헬스케어", "p": 141.1, "r": 41.8, "d": -5.6, "pk": "2026-10", "src": "m", "v": "up", "mc": 347846166576}, {"t": "ORCL", "n": "Oracle Corp", "s": "IT", "p": 109.23, "r": -46.0, "d": -51.3, "pk": "2026-05", "src": "m", "v": "down", "mc": 339206635404}, {"t": "BAC", "n": "Bank of America Corp", "s": "금융", "p": 48.7, "r": -8.3, "d": -24.1, "pk": "2026-08", "src": "w", "v": "down", "mc": 336579084915}, {"t": "INTC", "n": "Intel Corp", "s": "IT", "p": 62.54, "r": 51.0, "d": -53.3, "pk": "2026-06", "src": "w", "v": "flag", "mc": 328735939000}, {"t": "PANW", "n": "Palo Alto Networks Inc", "s": "IT", "p": 397.57, "r": 109.8, "d": -1.6, "pk": "2026-11", "src": "m", "v": "up", "mc": 325116000000}, {"t": "UNH", "n": "UnitedHealth Group Inc", "s": "헬스케어", "p": 350.6, "r": 8.8, "d": -17.6, "pk": "2026-06", "src": "w", "v": "flat", "mc": 315001935606}, {"t": "PM", "n": "Philip Morris International Inc", "s": "필수소비재", "p": 179.74, "r": 25.9, "d": -13.9, "pk": "2026-10", "src": "w", "v": "up", "mc": 280891911224}, {"t": "CAT", "n": "Caterpillar Inc", "s": "산업재", "p": 590.01, "r": 4.1, "d": -44.4, "pk": "2026-06", "src": "m", "v": "flat", "mc": 278092543341}, {"t": "MS", "n": "Morgan Stanley", "s": "금융", "p": 174.82, "r": 1.3, "d": -20.8, "pk": "2026-06", "src": "w", "v": "flat", "mc": 273222551500}, {"t": "AMAT", "n": "Applied Materials Inc", "s": "IT", "p": 345.56, "r": 29.6, "d": -44.7, "pk": "2026-06", "src": "w", "v": "flag", "mc": 273014783497}, {"t": "RTX", "n": "RTX Corp", "s": "산업재", "p": 200.21, "r": 19.9, "d": -6.3, "pk": "2026-07", "src": "m", "v": "up", "mc": 269973799074}, {"t": "TXN", "n": "Texas Instruments Inc", "s": "IT", "p": 295.0, "r": 78.7, "d": -2.5, "pk": "2026-05", "src": "m", "v": "up", "mc": 269884179836}, {"t": "LRCX", "n": "Lam Research Corp", "s": "IT", "p": 207.14, "r": 30.9, "d": -46.7, "pk": "2026-06", "src": "w", "v": "flag", "mc": 257541256563}, {"t": "TMO", "n": "Thermo Fisher Scientific Inc", "s": "헬스케어", "p": 676.96, "r": 16.6, "d": -2.9, "pk": "2026-10", "src": "m", "v": "up", "mc": 255390729766}, {"t": "AMGN", "n": "Amgen Inc", "s": "헬스케어", "p": 466.63, "r": 41.3, "d": 0.0, "pk": "2026-11", "src": "m", "v": "up", "mc": 254253825631}, {"t": "NFLX", "n": "Netflix Inc", "s": "커뮤니케이션", "p": 61.02, "r": -44.1, "d": -36.6, "pk": "2026-02", "src": "m", "v": "down", "mc": 254001985811}, {"t": "GS", "n": "The Goldman Sachs Group Inc", "s": "금융", "p": 849.02, "r": 0.8, "d": -22.2, "pk": "2026-06", "src": "w", "v": "flat", "mc": 250302359787}, {"t": "WFC", "n": "Wells Fargo & Co", "s": "금융", "p": 81.49, "r": -7.2, "d": -13.2, "pk": "2026-01", "src": "w", "v": "down", "mc": 245659722727}, {"t": "ANET", "n": "Arista Networks Inc", "s": "IT", "p": 195.71, "r": 50.8, "d": -3.9, "pk": "2026-09", "src": "m", "v": "up", "mc": 245137120860}, {"t": "LIN", "n": "Linde PLC", "s": "소재", "p": 523.75, "r": 29.6, "d": -1.2, "pk": "2026-11", "src": "m", "v": "up", "mc": 242148330071}, {"t": "CRWD", "n": "CrowdStrike Holdings Inc", "s": "IT", "p": 232.97, "r": 82.0, "d": -15.3, "pk": "2026-10", "src": "w", "v": "flag", "mc": 237294848960}, {"t": "IBM", "n": "International Business Machines Corp", "s": "IT", "p": 246.54, "r": -17.5, "d": -16.0, "pk": "2026-05", "src": "m", "v": "down", "mc": 232688742191}, {"t": "DIS", "n": "The Walt Disney Co", "s": "커뮤니케이션", "p": 130.98, "r": 23.9, "d": 0.0, "pk": "2026-11", "src": "m", "v": "up", "mc": 224229964012}, {"t": "GILD", "n": "Gilead Sciences Inc", "s": "헬스케어", "p": 174.36, "r": 42.7, "d": -0.4, "pk": "2026-11", "src": "m", "v": "up", "mc": 218134755062}, {"t": "AXP", "n": "American Express Co", "s": "금융", "p": 314.51, "r": -14.1, "d": -16.9, "pk": "2025-12", "src": "w", "v": "down", "mc": 211223885670}, {"t": "GEV", "n": "GE Vernova Inc", "s": "산업재", "p": 802.72, "r": 37.3, "d": -31.6, "pk": "2026-06", "src": "m", "v": "flag", "mc": 210947621602}, {"t": "APH", "n": "Amphenol Corp", "s": "IT", "p": 83.81, "r": 18.6, "d": -4.8, "pk": "2026-06", "src": "m", "v": "up", "mc": 206800624495}, {"t": "KLAC", "n": "KLA Corp", "s": "IT", "p": 152.66, "r": 31.1, "d": -49.3, "pk": "2026-06", "src": "m", "v": "flag", "mc": 198428149226}, {"t": "C", "n": "Citigroup Inc", "s": "금융", "p": 119.09, "r": 11.6, "d": -15.9, "pk": "2026-06", "src": "w", "v": "flag", "mc": 198077784000}, {"t": "MCD", "n": "McDonald's Corp", "s": "경기소비재", "p": 271.82, "r": -8.1, "d": -18.2, "pk": "2026-02", "src": "m", "v": "down", "mc": 194576346595}, {"t": "VZ", "n": "Verizon Communications Inc", "s": "커뮤니케이션", "p": 46.8, "r": 22.5, "d": -5.0, "pk": "2026-08", "src": "m", "v": "up", "mc": 194381661958}, {"t": "PEP", "n": "PepsiCo Inc", "s": "필수소비재", "p": 141.28, "r": -2.6, "d": -14.2, "pk": "2026-02", "src": "m", "v": "down", "mc": 193100412736}, {"t": "QCOM", "n": "Qualcomm Inc", "s": "IT", "p": 170.67, "r": -0.8, "d": -31.4, "pk": "2026-05", "src": "w", "v": "down", "mc": 182595500000}, {"t": "ABT", "n": "Abbott Laboratories", "s": "헬스케어", "p": 104.85, "r": -14.1, "d": -14.7, "pk": "2026-01", "src": "w", "v": "down", "mc": 181430688585}, {"t": "BLK", "n": "BlackRock Inc", "s": "금융", "p": 1166.45, "r": 13.7, "d": 0.0, "pk": "2026-11", "src": "m", "v": "up", "mc": 180476196356}, {"t": "NEE", "n": "NextEra Energy Inc", "s": "유틸리티", "p": 85.73, "r": 3.9, "d": -10.5, "pk": "2026-04", "src": "m", "v": "flat", "mc": 180200535730}, {"t": "UNP", "n": "Union Pacific Corp", "s": "산업재", "p": 302.67, "r": 32.7, "d": -0.4, "pk": "2026-10", "src": "m", "v": "up", "mc": 179808830979}, {"t": "ADI", "n": "Analog Devices Inc", "s": "IT", "p": 369.19, "r": 32.9, "d": -14.8, "pk": "2026-06", "src": "w", "v": "up", "mc": 177871084954}, {"t": "WELL", "n": "Welltower Inc", "s": "부동산", "p": 241.99, "r": 20.2, "d": -1.4, "pk": "2026-11", "src": "m", "v": "up", "mc": 177526250747}, {"t": "DE", "n": "Deere & Co", "s": "산업재", "p": 653.14, "r": 39.6, "d": -3.3, "pk": "2026-10", "src": "m", "v": "up", "mc": 176103141593}, {"t": "COP", "n": "ConocoPhillips", "s": "에너지", "p": 140.0, "r": 59.9, "d": -8.5, "pk": "2026-10", "src": "m", "v": "up", "mc": 170561160000}, {"t": "SCHW", "n": "Charles Schwab Corp", "s": "금융", "p": 93.5, "r": 1.0, "d": -16.5, "pk": "2026-08", "src": "w", "v": "flat", "mc": 161692889259}, {"t": "PFE", "n": "Pfizer Inc", "s": "헬스케어", "p": 28.27, "r": 19.1, "d": -6.0, "pk": "2026-10", "src": "m", "v": "up", "mc": 161293821703}, {"t": "CRM", "n": "Salesforce Inc", "s": "IT", "p": 194.49, "r": -24.7, "d": -26.4, "pk": "2025-12", "src": "w", "v": "down", "mc": 161269319000}, {"t": "DHR", "n": "Danaher Corp", "s": "헬스케어", "p": 224.79, "r": 0.1, "d": -3.2, "pk": "2026-10", "src": "m", "v": "flat", "mc": 158024235078}, {"t": "T", "n": "AT&T Inc", "s": "커뮤니케이션", "p": 22.77, "r": -7.6, "d": -18.7, "pk": "2026-03", "src": "m", "v": "down", "mc": 153254770600}, {"t": "TJX", "n": "TJX Companies Inc", "s": "경기소비재", "p": 136.33, "r": -9.0, "d": -14.8, "pk": "2026-02", "src": "m", "v": "down", "mc": 150366454138}, {"t": "ISRG", "n": "Intuitive Surgical Inc", "s": "헬스케어", "p": 416.49, "r": -26.8, "d": -26.5, "pk": "2025-12", "src": "m", "v": "down", "mc": 149760219884}, {"t": "CB", "n": "Chubb Ltd", "s": "금융", "p": 373.67, "r": 28.6, "d": -0.9, "pk": "2026-11", "src": "m", "v": "up", "mc": 143119234976}, {"t": "ACN", "n": "Accenture PLC", "s": "IT", "p": 227.66, "r": -11.6, "d": -18.2, "pk": "2026-01", "src": "w", "v": "down", "mc": 139314740534}, {"t": "LMT", "n": "Lockheed Martin Corp", "s": "산업재", "p": 599.25, "r": 39.2, "d": -6.7, "pk": "2026-02", "src": "m", "v": "up", "mc": 138429530520}, {"t": "ETN", "n": "Eaton Corp PLC", "s": "산업재", "p": 351.36, "r": 5.3, "d": -21.9, "pk": "2026-08", "src": "w", "v": "flat", "mc": 138296288000}, {"t": "BA", "n": "Boeing Co", "s": "산업재", "p": 173.57, "r": -12.5, "d": -25.7, "pk": "2026-01", "src": "m", "v": "down", "mc": 137141386616}, {"t": "STX", "n": "Seagate Technology Holdings PLC", "s": "IT", "p": 593.65, "r": 114.2, "d": -44.4, "pk": "2026-06", "src": "w", "v": "flag", "mc": 135326273755}, {"t": "UBER", "n": "Uber Technologies Inc", "s": "산업재", "p": 65.96, "r": -23.3, "d": -19.3, "pk": "2025-12", "src": "m", "v": "down", "mc": 134788542384}, {"t": "SPGI", "n": "S&P Global Inc", "s": "금융", "p": 460.46, "r": -1.5, "d": -10.1, "pk": "2026-01", "src": "w", "v": "down", "mc": 134261387000}, {"t": "LOW", "n": "Lowe's Companies Inc", "s": "경기소비재", "p": 236.7, "r": -1.8, "d": -9.8, "pk": "2026-01", "src": "m", "v": "down", "mc": 132800041717}, {"t": "VRTX", "n": "Vertex Pharmaceuticals Inc", "s": "헬스케어", "p": 519.73, "r": 21.6, "d": -7.0, "pk": "2026-10", "src": "m", "v": "up", "mc": 132245250758}, {"t": "MRVL", "n": "Marvell Technology Inc", "s": "IT", "p": 153.67, "r": 55.6, "d": -50.5, "pk": "2026-06", "src": "w", "v": "flag", "mc": 131022055658}, {"t": "PGR", "n": "Progressive Corp", "s": "금융", "p": 226.57, "r": 6.3, "d": -2.2, "pk": "2026-11", "src": "m", "v": "flat", "mc": 130889489000}, {"t": "BMY", "n": "Bristol-Myers Squibb Co", "s": "헬스케어", "p": 61.67, "r": 31.6, "d": -6.7, "pk": "2026-08", "src": "m", "v": "up", "mc": 126058773197}, {"t": "MO", "n": "Altria Group Inc", "s": "필수소비재", "p": 75.64, "r": 34.2, "d": -3.1, "pk": "2026-10", "src": "m", "v": "up", "mc": 126038615049}, {"t": "SBUX", "n": "Starbucks Corp", "s": "경기소비재", "p": 109.47, "r": 31.9, "d": 0.0, "pk": "2026-11", "src": "m", "v": "up", "mc": 125046168000}, {"t": "ADP", "n": "Automatic Data Processing Inc", "s": "산업재", "p": 312.42, "r": 24.5, "d": -0.9, "pk": "2026-11", "src": "m", "v": "up", "mc": 124546600796}, {"t": "MCK", "n": "McKesson Corp", "s": "헬스케어", "p": 1044.68, "r": 23.1, "d": -2.9, "pk": "2026-11", "src": "m", "v": "up", "mc": 121799620418}, {"t": "PLD", "n": "Prologis Inc", "s": "부동산", "p": 128.1, "r": 0.9, "d": -10.7, "pk": "2026-07", "src": "m", "v": "flat", "mc": 121732199910}, {"t": "SYK", "n": "Stryker Corp", "s": "헬스케어", "p": 315.59, "r": -14.5, "d": -17.9, "pk": "2026-02", "src": "m", "v": "down", "mc": 120866000404}, {"t": "PH", "n": "Parker Hannifin Corp", "s": "산업재", "p": 958.78, "r": 12.6, "d": -4.4, "pk": "2026-02", "src": "m", "v": "up", "mc": 120260370161}, {"t": "MDT", "n": "Medtronic PLC", "s": "헬스케어", "p": 93.11, "r": -7.7, "d": -3.6, "pk": "2026-10", "src": "m", "v": "down", "mc": 119738113607}, {"t": "BKNG", "n": "Booking Holdings Inc", "s": "경기소비재", "p": 150.78, "r": -26.9, "d": -30.9, "pk": "2026-01", "src": "w", "v": "down", "mc": 117708606211}, {"t": "COF", "n": "Capital One Financial Corp", "s": "금융", "p": 182.54, "r": -19.6, "d": -25.6, "pk": "2025-12", "src": "w", "v": "down", "mc": 111985521963}, {"t": "NEM", "n": "Newmont Corp", "s": "소재", "p": 106.07, "r": 19.2, "d": -19.0, "pk": "2026-08", "src": "w", "v": "flag", "mc": 110154477610}];
+const SNAP_DATE="2026-12-01";
+const C=[{"h": "인텔: 실적 가이던스 충격", "t": ["INTC"], "p": "10월 29일 발표한 4분기 매출 전망이 시장 예상에 크게 못 미쳐 다음 날 하루 28.6% 떨어졌어요(1974년 이후 최대 낙폭). PC 출하가 2026년 12%, 2027년 10% 더 줄어들 것이라는 회사 전망과 이스라엘 공장 폭발에 따른 생산 차질이 겹쳤어요. 6월 고점 이후 이미 조정 중이던 상태였어요.", "s": [["Tech Insider", "https://tech-insider.org/intel-stock-falls-28-6-percent-65-76-buy-the-dip-2026/"], ["Traders Union", "https://tradersunion.com/news/stocks/show/4047209-intel-shares-plunge-29/"]]}, {"h": "메모리·저장장치: AI 투자 지속성 의문", "t": ["MU", "STX"], "p": "상반기 최고 상승주였지만 7월 이후 하락세로 돌아섰어요. 빚을 내서 하는 AI 투자가 얼마나 이어질지, 삼성·SK하이닉스의 증설로 공급 과잉이 오지 않을지가 우려 요인이에요. 11월 5일 마이크론이 대만 공장 계획(45억 달러)을 보류했다는 보도가 나온 날 마이크론은 17.5% 빠졌어요. 다만 마이크론의 직전 분기 매출은 1년 전보다 379% 늘어 실적 자체는 강해요.", "s": [["Trefis", "https://www.trefis.com/stock/mu/articles/623345/what-sent-micron-stock-lower/2026-11-06"], ["The Next Web", "https://thenextweb.com/news/memory-stocks-slide-despite-blowout-earnings"], ["BeInCrypto", "https://beincrypto.com/sandisk-micron-seagate-memory-glut-fears/"]]}, {"h": "반도체 장비: 설비투자 둔화 선반영", "t": ["KLAC", "LRCX", "AMAT"], "p": "6월에 고점을 찍은 뒤 조정을 받았고, 11월 5일 반도체지수가 12.25% 떨어진 날 장비·메모리주의 낙폭이 가장 컸어요. 장비 매출은 고객사의 앞으로의 투자 계획에 달려 있어서, 시장이 지금 주문보다 향후 설비투자 감소를 먼저 가격에 반영한 것으로 해석돼요.", "s": [["24/7 Wall St.", "https://247wallst.com/investing/2026/11/06/chip-stocks-just-had-their-second-worst-day-on-record/"], ["AlphaMaven", "https://alpha-maven.com/news/hedge-fund/chip-stocks-just-had-their-second-worst-day-on-record"]]}, {"h": "마벨: 반도체 급락 + 인수 희석 우려", "t": ["MRVL"], "p": "6월 4일 종가 고점의 절반 아래로 내려왔어요. 회사 자체 발표가 없던 11월 5일에도 16.4% 떨어져 업종 매도세의 영향을 크게 받았어요. 여기에 광부품 업체 루멘텀을 전액 주식으로 인수(1,150억 달러)하기로 해서 기존 주주 지분이 희석될 수 있다는 점이 부담이에요.", "s": [["Trefis", "https://www.trefis.com/stock/mrvl/articles/623351/what-is-behind-the-move-in-marvell-stock/2026-11-06"], ["Motley Fool", "https://fool.com/investing/2026/11/16/why-marvell-stock-is-down-today"]]}, {"h": "AMD: 선거 후 급락과 공매도 보고서", "t": ["AMD"], "p": "10월 6일 고점 이후, 중간선거 결과가 나온 11월 5일 하루 17.3% 떨어졌어요. 엔비디아 CEO 사임 뒤 반짝 반등했다가 다시 밀렸고, 11월 19일에는 헌터브룩이 AMD 칩의 중국 불법 유입 의혹을 담은 공매도 보고서를 내면서 장중 최대 11% 추가 하락했어요.", "s": [["Trefis", "https://www.trefis.com/stock/amd/articles/623346/what-just-happened-to-amd-stock/2026-11-06"], ["Panda Forecast", "https://pandaforecast.com/financial-news/amd-shares-fall-hunterbrook-china-firmware-report/"]]}, {"h": "GE 버노바: AI 전력주 동반 조정", "t": ["GEV"], "p": "3분기 매출은 27% 늘고 연간 전망도 올렸지만, 풍력 부문 손실이 더 커진다는 전망이 부담이 됐어요. 중간선거 뒤 데이터센터 규제 우려와 고객사 소프트뱅크의 손상차손 소식으로 AI 전력주가 함께 밀렸고, 8월 18일부터 11월 16일까지 약 24% 떨어졌어요.", "s": [["Motley Fool", "https://www.fool.com/investing/2026/10/28/why-ge-vernova-stock-is-sinking-today/"], ["TIKR", "https://www.tikr.com/blog/ge-vernova-sinks-13-vertiv-down-18-in-a-week-as-data-center-backlash-hits-ai-power"], ["Trefis", "https://www.trefis.com/stock/gev/articles/625753/ge-vernova-down-24-what-would-its-ceo-say/2026-11-18"]]}, {"h": "뉴몬트: 금값 하락", "t": ["NEM"], "p": "세계 최대 금광 회사라 주가가 금값에 크게 좌우돼요. 달러 강세와 금리 인상 기대로 금값이 떨어지면서 주가도 따라 내려왔어요. 2026년 생산량이 줄고 호주 사업 비용이 오르는 점도 부담이에요.", "s": [["Quiver Quant", "https://www.quiverquant.com/news/Newmont+Falls+as+Gold+Slump+Appears+to+Pressure+Gold+Miners"], ["Weiss Ratings", "https://weissratings.com/en/instant-news-alerts/newmont-corporation-nem-down-4-8-pull-the-plug"]]}, {"h": "씨티그룹: 은행주 동반 하락", "t": ["C"], "p": "11월 5일 은행주가 함께 급락했어요(골드만삭스 −6.95%, 모건스탠리 −6.69%). 4분기 트레이딩(Markets) 매출이 20% 넘게 줄 수 있다는 회사 전망과 대손충당금 증가도 주가를 눌렀어요. 6월 고점 대비 약 20% 내려왔어요.", "s": [["Weiss Ratings", "https://weissratings.com/en/instant-news-alerts/citigroup-inc-c-down-5-2-should-i-close-out-and-redeploy"], ["StockStory", "https://www.financialcontent.com/article/stockstory-2026-10-13-why-citigroup-c-stock-is-trading-lower-today"]]}, {"h": "시스코: 실적 호조에도 밸류에이션 하향", "t": ["CSCO"], "p": "11월 12일 사상 최대 분기 매출을 내고 연간 전망도 올렸지만 다음 날 6.2% 떨어졌어요. 하드웨어 비중이 커지고 메모리 비용이 올라 제품 총마진이 63.7%로 낮아졌고, 시장이 매기는 선행 PER도 6월 27.7배에서 17.2배로 내려왔어요.", "s": [["TIKR", "https://www.tikr.com/blog/cisco-raised-its-earnings-outlook-8-the-stock-fell-6-anyway"], ["StockStory", "https://stockstory.org/us/stocks/nasdaq/csco/news/why-up-down/why-cisco-stock-is-falling-today"]]}, {"h": "크라우드스트라이크: 고평가 부담", "t": ["CRWD"], "p": "10월 초 선행 PER이 200배를 넘을 만큼 비쌌던 상태에서 금리 우려와 기술주 매도, AI 보안 경쟁 우려가 겹쳤어요. 실적(매출 +26%, 연간 전망 상향)은 견조해서 사업 악화보다는 가격 부담에 따른 조정에 가까워요.", "s": [["TIKR", "https://www.tikr.com/blog/crowdstrike-stock-fell-7-on-friday-heres-what-could-drive-shares-through-2026"], ["Crypto Briefing", "https://cryptobriefing.com/crowdstrike-stock-falls-ai-competition-concerns/"], ["Quiver Quant", "https://www.quiverquant.com/news/CrowdStrike+Slides+as+High-Valuation+Cybersecurity+Trade+Cools"]]}];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const VL={flag:'우상향·급락',up:'우상향',flat:'약한 상승',down:'하락'};
+const pct=v=>(v>0?'+':'')+v.toFixed(1)+'%';
+function verdict(r,d){return r>=10?(d<=-15?'flag':'up'):r>=0?'flat':'down'}
+let basisDate=SNAP_DATE;
+try{const c=JSON.parse(localStorage.getItem('sp_cache')||'null');if(c&&Array.isArray(c.rows)&&c.rows.length){const m=new Map(c.rows.map(x=>[x.t,x]));D=D.map(d=>m.has(d.t)?Object.assign({},d,m.get(d.t)):d);basisDate=c.date||SNAP_DATE}}catch(e){}
+function header(){const up=D.filter(x=>x.v==='up'||x.v==='flag').length,fl=D.filter(x=>x.v==='flag').length;
+  $('h1').textContent=`S&P 500 시가총액 상위 ${D.length}개 기업 중 ${up}개가 지난 1년 우상향, 그중 ${fl}개는 고점 대비 15% 넘게 빠졌어요`;
+  $('lead').textContent=`${basisDate} 종가 기준이에요. 우상향은 1년 전 대비 수익률 +10% 이상, 고점 대비 하락률은 지난 1년 중 가장 높았던 종가와 비교했어요.`;
+  $('basis').textContent=`데이터 기준일: ${basisDate}${basisDate===SNAP_DATE?' (앱에 들어 있는 스냅샷)':''}`;
+  $('k1').textContent=D.length;$('k2').textContent=up;$('k3').textContent=fl;$('k4').textContent=D.filter(x=>x.v==='down').length}
+header();
+$('k1').textContent=D.length;$('k2').textContent=D.filter(x=>x.v==='up'||x.v==='flag').length;$('k3').textContent=D.filter(x=>x.v==='flag').length;$('k4').textContent=D.filter(x=>x.v==='down').length;
+
+// causes
+function renderCauses(){const covered=new Set(C.flatMap(c=>c.t));const extra=D.filter(d=>d.v==='flag'&&!covered.has(d.t));
+$('causes').innerHTML=C.map(c=>`<div class="cz"><h3>${esc(c.h)}</h3><div class="tk">${c.t.map(t=>{const x=D.find(d=>d.t===t);return`<span class="pill">${esc(t)} ${x?pct(x.r)+' / '+pct(x.d):''}</span>`}).join('')}</div><p>${esc(c.p)}</p><div class="src">출처: ${c.s.map(([n,u])=>`<a href="${esc(u)}">${esc(n)}</a>`).join(' · ')}</div></div>`).join('')+extra.map(d=>`<div class="cz"><h3>${esc(d.t)}: 원인 메모 없음</h3><div class="tk"><span class="pill">${esc(d.t)} ${pct(d.r)} / ${pct(d.d)}</span></div><p>다시 계산하면서 새로 표시된 종목이에요. 최근 뉴스에서 하락 원인을 확인해 보세요.</p><div class="src"><a href="https://finance.yahoo.com/quote/${encodeURIComponent(d.t.replace('.','-'))}/news">Yahoo Finance 뉴스</a></div></div>`).join('')}
+renderCauses();
+
+// scatter
+const sc=$('sc'),tip=$('tip');
+function draw(){const W=sc.clientWidth,H=sc.clientHeight,nar=W<520,L=nar?30:48,R=12,T=12,B=34;
+  const x0=-50,x1=220,y0=-60,y1=2,X=v=>L+(W-L-R)*(Math.max(x0,Math.min(x1,v))-x0)/(x1-x0),Y=v=>T+(H-T-B)*(y1-v)/(y1-y0);
+  let g=`<rect x="${X(10)}" y="${Y(-15)}" width="${X(x1)-X(10)}" height="${Y(y0)-Y(-15)}" fill="var(--zone)"/>`;
+  for(const v of [-50,0,50,100,150,200]){if(nar&&v%100)continue;g+=`<line x1="${X(v)}" x2="${X(v)}" y1="${T}" y2="${H-B}" stroke="var(--line)"/><text x="${X(v)}" y="${H-B+18}" text-anchor="middle" font-size="12" fill="var(--mut)">${v>0?'+':''}${v}%</text>`}
+  for(const v of [0,-15,-30,-45,-60]){g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)" ${v===-15?'stroke-dasharray="4 4"':''}/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end" font-size="12" fill="var(--mut)">${v}%</text>`}
+  g+=`<line x1="${X(10)}" x2="${X(10)}" y1="${T}" y2="${H-B}" stroke="var(--mut)" stroke-dasharray="4 4"/>`;
+  g+=`<text x="${W-R}" y="${Y(-58)}" text-anchor="end" font-size="12" fill="var(--acc)" font-weight="600">올랐지만 고점에서 크게 빠진 구간</text>`;
+  const col=v=>v==='flag'?'var(--acc)':v==='up'?'var(--up)':'var(--fl)';
+  g+=D.map((d,i)=>`<circle data-i="${i}" cx="${X(d.r)}" cy="${Y(d.d)}" r="${d.v==='flag'?6:4.5}" fill="${col(d.v)}" opacity="${d.v==='flag'?1:.75}"/>`).join('');
+  if(!nar)g+=D.filter(d=>d.v==='flag').map(d=>`<text x="${X(d.r)+8}" y="${Y(d.d)+4}" font-size="12" font-weight="600" fill="var(--ink)">${esc(d.t)}</text>`).join('');
+  sc.innerHTML=g;
+}
+sc.addEventListener('mousemove',e=>{const c=e.target.closest('circle');if(!c){tip.style.display='none';return}const d=D[+c.dataset.i];tip.textContent=`${d.t} · 1년 ${pct(d.r)} · 고점 대비 ${pct(d.d)}`;tip.style.display='block';const r=sc.getBoundingClientRect(),x=e.clientX-r.left,tw=tip.offsetWidth;tip.style.left=Math.max(0,Math.min(r.width-tw,x-tw/2))+'px';tip.style.top=Math.max(0,e.clientY-r.top-36)+'px'});
+sc.addEventListener('mouseleave',()=>tip.style.display='none');
+const ro=new ResizeObserver(draw);ro.observe(sc);
+
+// table
+let fv='all',sk='mc',sd=-1,sel=new Set();
+try{(JSON.parse(localStorage.getItem('sp_sel')||'[]')).forEach(t=>sel.add(t))}catch(e){}
+const VC=[['all','전체'],['upall','우상향 전체'],['flag','우상향·급락'],['up','우상향(급락 제외)'],['flat','약한 상승'],['down','하락']];
+function chips(){$('vchips').innerHTML=VC.map(([k,l])=>`<button type="button" class="chip" data-v="${k}" aria-pressed="${k===fv}">${l} (${k==='all'?D.length:k==='upall'?D.filter(x=>x.v==='up'||x.v==='flag').length:D.filter(x=>x.v===k).length})</button>`).join('')}
+chips();
+const secs=[...new Set(D.map(d=>d.s))].sort();$('sect').innerHTML='<option value="">모든 섹터</option>'+secs.map(s=>`<option>${esc(s)}</option>`).join('');
+function render(){const q=$('q').value.trim().toLowerCase(),s=$('sect').value;
+  let rows=D.filter(d=>(fv==='all'||(fv==='upall'?(d.v==='up'||d.v==='flag'):d.v===fv))&&(!s||d.s===s)&&(!q||d.t.toLowerCase().includes(q)||d.n.toLowerCase().includes(q)));
+  rows.sort((a,b)=>{const A=a[sk]??0,B=b[sk]??0;return (A<B?-1:A>B?1:0)*sd});
+  $('tb').innerHTML=rows.map(d=>`<tr><td><input type="checkbox" data-t="${esc(d.t)}" ${sel.has(d.t)?'checked':''} aria-label="${esc(d.t)} 선택"></td><td><b>${esc(d.t)}</b></td><td class="nm">${esc(d.n)}</td><td>${esc(d.s)}</td><td class="n">${d.p.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}</td><td class="n${d.r<0?' neg':''}">${pct(d.r)}</td><td class="n${d.d<=-15?' neg':''}">${pct(d.d)}</td><td class="n">${esc(d.pk)}</td><td><span class="vd ${d.v}">${VL[d.v]}</span></td></tr>`).join('')||'<tr><td colspan="9">조건에 맞는 종목이 없어요.</td></tr>';
+  upd()}
+function upd(){$('selc').textContent=`선택한 종목 ${sel.size}개`;$('selt').textContent=[...sel].join(', ');try{localStorage.setItem('sp_sel',JSON.stringify([...sel]))}catch(e){}}
+$('vchips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;fv=b.dataset.v;document.querySelectorAll('#vchips .chip').forEach(c=>c.setAttribute('aria-pressed',c===b));render()});
+$('sect').addEventListener('change',render);$('q').addEventListener('input',render);
+document.querySelector('thead').addEventListener('click',e=>{const b=e.target.closest('button[data-k]');if(!b)return;const k=b.dataset.k;sd=sk===k?-sd:(k==='t'||k==='s'||k==='pk'?1:-1);sk=k;render()});
+$('tb').addEventListener('change',e=>{const t=e.target.dataset.t;if(!t)return;e.target.checked?sel.add(t):sel.delete(t);upd()});
+$('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText([...sel].join(', '));$('copy').textContent='복사했어요'}catch(e){$('copy').textContent='복사가 막혔어요 — 옆 글자를 직접 선택하세요'}setTimeout(()=>$('copy').textContent='티커 복사',2500)});
+$('clr').addEventListener('click',()=>{sel.clear();render()});
+$('send').addEventListener('click',()=>{if(!sel.size){$('selc').textContent='먼저 종목을 체크해 주세요';return}try{localStorage.setItem('bt_tickers',[...sel].join(', '))}catch(e){}location.href='backtester.html'});
+$('recalc').addEventListener('click',async()=>{
+  if(!window.api){$('rst').textContent='다시 계산은 데스크톱 앱에서만 쓸 수 있어요.';return}
+  if(!confirmBox())return;
+  const from=new Date(Date.now()-372*864e5).toISOString().slice(0,10),upd=[],errs=[];let lastDate='';
+  $('recalc').disabled=true;
+  for(let i=0;i<D.length;i++){const d=D[i];$('rst').textContent=`${i+1}/${D.length}: ${d.t}`;
+    try{const r=await window.api.eodHistory(d.t,{from,period:'w'});const a=r.map(x=>({dt:String(x.date),c:+x.adjusted_close})).filter(x=>isFinite(x.c)&&x.c>0);
+      if(a.length<20)throw new Error('주봉이 부족해요');let pk=a[0];for(const x of a)if(x.c>pk.c)pk=x;const base=a[0].c,last=a[a.length-1];
+      const rr=+(100*(last.c/base-1)).toFixed(1),dd=+(100*(last.c/pk.c-1)).toFixed(1);if(last.dt>lastDate)lastDate=last.dt;
+      upd.push({t:d.t,p:+last.c.toFixed(2),r:rr,d:dd,pk:pk.dt.slice(0,7),src:'w',v:verdict(rr,dd)})}
+    catch(e){const msg=String(e.message||e).replace(/^Error invoking remote method '[^']+': (Error: )?/,'');errs.push(d.t+': '+msg);if(/한도|키/.test(msg))break}}
+  $('recalc').disabled=false;
+  if(upd.length){const m=new Map(upd.map(x=>[x.t,x]));D=D.map(d=>m.has(d.t)?Object.assign({},d,m.get(d.t)):d);basisDate=lastDate||basisDate;
+    try{localStorage.setItem('sp_cache',JSON.stringify({date:basisDate,rows:upd}))}catch(e){}
+    header();renderCauses();chips();draw();render()}
+  $('rst').textContent=`${upd.length}개 종목을 새로 계산했어요.`+(errs.length?` 실패 ${errs.length}개: ${errs.slice(0,3).join(' / ')}${errs.length>3?' …':''}`:'');
+});
+function confirmBox(){if($('recalc').dataset.armed==='1'){$('recalc').dataset.armed='';$('recalc').textContent='EODHD로 다시 계산 (종목당 1회)';return true}
+  $('recalc').dataset.armed='1';$('recalc').textContent=`EODHD 요청 약 ${D.length}회를 써요. 한 번 더 누르면 시작해요`;setTimeout(()=>{if($('recalc').dataset.armed==='1'){$('recalc').dataset.armed='';$('recalc').textContent='EODHD로 다시 계산 (종목당 1회)'}},6000);return false}
+render();
+}
+</script>
+</body>
+</html>

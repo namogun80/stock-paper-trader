@@ -1,0 +1,61 @@
+{
+  "name": "stock-paper-trader",
+  "productName": "모의투자 백테스터",
+  "version": "0.1.0",
+  "description": "투자서 규칙 기반 종목 추천, S&P 500 우상향 스크리너, 모의투자 백테스터 (Windows 데스크톱 앱)",
+  "main": "main.js",
+  "author": "namogun80",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/namogun80/stock-paper-trader.git"
+  },
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win",
+    "release": "electron-builder --win --publish always"
+  },
+  "dependencies": {
+    "electron-updater": "^6.3.9"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "io.github.namogun80.stockpapertrader",
+    "productName": "모의투자 백테스터",
+    "artifactName": "stock-paper-trader-setup-${version}.${ext}",
+    "files": [
+      "main.js",
+      "preload.js",
+      "src/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "모의투자 백테스터"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "namogun80",
+        "repo": "stock-paper-trader",
+        "releaseType": "release"
+      }
+    ]
+  }
+}
