@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>관심 · 모의투자 백테스터</title>
+<link rel="stylesheet" href="common.css">
+<style>
+.amt{width:96px;text-align:right}.stsel{width:auto}
+.sect i{display:inline-block;width:10px;height:10px;border-radius:2px}
+.kwt td input[type=text]{width:100%;min-width:140px}
+</style>
+</head>
+<body>
+<nav class="appnav" id="appnav" aria-label="화면 전환"></nav>
+<script src="nav.js"></script>
+<div class="band"><h1>관심 종목</h1><p class="sub">종목마다 투자 금액과 전략을 정해 두면, 그 금액으로 최근 기간을 모의매매한 ‘전략 예상’과 키움에서 실제로 매매한 결과를 함께 보여 줘요. 목록과 설정은 보관함 폴더(구글 드라이브)에 저장돼요.</p></div>
+<div class="band">
+  <div class="grid">
+    <div class="card"><div class="head"><h2>관심 종목 요약</h2><span class="r" id="sumr"></span></div><div class="metrics" id="sum"></div></div>
+    <div class="card">
+      <div class="row" style="margin-bottom:8px"><input id="addin" placeholder="티커 추가 (예: MU)" spellcheck="false" style="width:170px" aria-label="관심 종목 추가"><button type="button" id="addbtn">추가</button><span class="note" style="margin:0 0 0 auto">투자 금액·전략은 칸에서 바로 고쳐요 · 줄을 누르면 펼쳐져요</span></div>
+      <div class="scroll"><div id="tbl"></div></div>
+      <p class="err" id="err"></p>
+    </div>
+    <div class="cols">
+      <div class="card"><h3>분야별 비중</h3><p class="note" style="margin-top:2px">설정한 투자 금액 기준</p><div id="sect" style="margin-top:8px"></div></div>
+      <div class="card"><h3>매매 이유별 성적표</h3><p class="note" style="margin-top:2px">실제 매매 중 매도까지 끝난 것만 · 3건 미만은 흐리게</p><div id="reasons" style="margin-top:6px"></div></div>
+    </div>
+    <div class="cols">
+      <div class="card"><h3 id="twrh">내 계좌 vs SPY</h3><div id="twr" style="margin-top:6px"></div></div>
+      <div class="card"><h3 id="taxh">원화 환산 · 양도소득세 추정</h3><div id="tax" style="margin-top:6px"></div></div>
+    </div>
+    <div class="card" id="kw">
+      <div class="head"><h2>키움 거래내역 가져오기</h2><span class="r">영웅문 → 해외주식 체결·거래내역 → 엑셀(xlsx)·CSV로 저장한 파일</span></div>
+      <div class="drop">키움에서 내려받은 해외주식 거래내역 파일을 고르면 미리 보기를 보여 줘요 <button type="button" id="kwpick" style="margin-left:6px">파일 선택</button></div>
+      <div id="kwprev"></div>
+      <div class="head" style="margin-top:16px"><h3>키움 잔고와 맞추기</h3><button type="button" id="kwhold">잔고 파일 선택</button></div>
+      <div id="kwh"></div>
+      <div class="row" style="margin-top:14px"><button type="button" id="trexp">매매 기록 CSV 내보내기</button><button type="button" id="trimp">매매 기록 CSV 가져오기</button><span class="note" id="trnote" style="margin:0"></span></div>
+      <p class="note">결제일은 체결 다음 영업일(T+1)로 계산하고, 세금 연도는 결제일 기준이에요. 파일의 칸 이름을 못 찾으면 알려 주세요. 수수료 칸이 없으면 설정한 키움 수수료로 계산해요.</p>
+    </div>
+  </div>
+</div>
+<script>
+{
+const U=window.U,$=id=>document.getElementById(id),esc=U.esc;
+let D=null,open=new Set(),KW=null;
+const SC=['#185fa5','#85B7EB','#B4B2A9','#D3D1C7','#378ADD','#5F5E5A','#0C447C','#888780'];
+function render(){
+  const P=D.prefs,R=D.rows.filter(r=>r.watched||(r.holding&&r.holding.n));
+  // 요약
+  const ex=R.filter(r=>r.watched&&r.expect),expP=ex.reduce((a,r)=>a+r.expect.strat.pnl,0),expA=ex.reduce((a,r)=>a+r.amount,0);
+  const un=R.reduce((a,r)=>a+(r.unreal||0),0),re=R.reduce((a,r)=>a+(r.holding?r.holding.realized:0),0);
+  const nb=R.filter(r=>r.watched&&r.expect&&r.expect.strat.state==='buy').length,ns=R.filter(r=>r.watched&&r.expect&&r.expect.strat.state==='sell').length;
+  const fx=D.fx&&P.showKrw?D.fx.rate:null,k=v=>fx&&v!=null?`<small>${U.krw(v*fx)}</small>`:'';
+  $('sum').innerHTML=[['설정한 투자 금액',`<b>${U.usd0(D.totalAmount)}</b>${k(D.totalAmount)}`],[`전략 예상 (${P.periodDays>=360?'최근 1년':'최근 '+P.periodDays+'일'})`,`<b class="${U.cls(expP)}">${U.usdS(expP)}${expA?' · '+U.pct(expP/expA):''}</b>`],['실제 평가손익',`<b class="${U.cls(un)}">${U.usdS(un)}</b>${k(un)}`],['실제 실현손익',`<b class="${U.cls(re)}">${U.usdS(re)}</b>${k(re)}`],['오늘 신호 (고른 전략)',`<b>매수 ${nb} · 매도 ${ns}</b>`]].map(([l,v])=>`<div class="m"><span>${l}</span>${v}</div>`).join('');
+  const last=R.reduce((m,r)=>r.last&&r.last.date>m?r.last.date:m,'');$('sumr').textContent=`${last||'–'} 종가 기준 · ${R.length}종목${fx?` · 환율 ${fx.toFixed(1)}원 (${D.fx.date})`:''}`;
+  if(D.error)$('err').textContent=D.error;
+  // 표
+  if(!R.length){$('tbl').innerHTML='<div class="empty">아직 관심 종목이 없어요. 위에 티커를 추가하거나 추천·스크리너의 ☆를 눌러 주세요.</div>'}
+  else $('tbl').innerHTML=`<table class="t"><thead><tr><th>종목</th><th>분야</th><th>종가</th><th>투자 금액($)</th><th>전략</th><th>전략 예상</th><th>보유만 했다면</th><th>오늘 신호</th><th>실제 보유</th><th>실제 손익</th><th>손절선</th><th></th></tr></thead><tbody>`+R.map(r=>{
+    const e=r.expect,h=r.holding,o=open.has(r.ticker),held=h&&h.qty>0,act=(h?h.realized:0)+(r.unreal||0);
+    const row=`<tr class="rw" data-t="${esc(r.ticker)}"><td>${U.tk(r.ticker)}${r.watched?'':' <small class="mut">(보유만)</small>'}</td><td>${esc(r.industry||r.sector||'–')}</td>
+      <td>${r.last?U.usd(r.last.close)+` <span class="${U.cls(r.chg)}">${U.pct(r.chg)}</span>`:'<span class="mut">데이터 없음</span>'}${r.late>=2?` <span class="st">· ${r.late}일 지남</span>`:''}</td>
+      <td><input class="amt" type="number" min="1" step="100" value="${r.amount}" data-amt="${esc(r.ticker)}" aria-label="${esc(r.ticker)} 투자 금액"></td>
+      <td><select class="stsel" data-st="${esc(r.ticker)}" aria-label="${esc(r.ticker)} 전략">${['ma','rsi','bb','macd'].map(k=>`<option value="${k}"${k===r.strategy?' selected':''}>${U.STN[k]}</option>`).join('')}</select></td>
+      <td class="${e?U.cls(e.strat.pnl):''}">${e?`${U.usdS(e.strat.pnl)} (${U.pct(e.strat.ret,0)})`:'–'}</td><td class="${e?U.cls(e.hold.ret):''}">${e?U.pct(e.hold.ret,0):'–'}</td>
+      <td>${e?U.sg(e.strat.state):'–'}${r.earn&&r.earn.soon?' <span class="c h">실적 '+esc(r.earn.date.slice(5))+'</span>':''}</td>
+      <td>${held?U.qty(h.qty):h?'0주':'–'}</td><td class="${h?U.cls(act):''}">${h?U.usdS(act):'–'}</td>
+      <td>${r.stop?`<span class="${r.below?'dn':''}">${U.usd(r.stop.price)}</span>`:'–'}</td><td class="mut">${o?'▲':'▼'}</td></tr>`;
+    if(!o)return row;
+    const s=e&&e.strat,trs=D.trades.filter(t=>t.ticker===r.ticker).sort((a,b)=>a.date<b.date?1:-1);
+    const nx=s?{buy:'다음 거래일 시가 매수',sell:'다음 거래일 시가 매도',hold:'보유 유지',wait:'관망'}[s.state]:'–';
+    return row+`<tr class="det"><td colspan="12"><div class="metrics" style="margin-bottom:10px"><div class="m"><span>예상 최종 금액</span><b>${s?U.usd0(s.final):'–'}</b><small>${e?esc(e.from)+' ~ '+esc(e.to):''}</small></div><div class="m"><span>최대 낙폭</span><b class="dn">${s?U.pct(s.mdd):'–'}</b></div><div class="m"><span>승률</span><b>${s&&s.win!=null?Math.round(s.win*100)+'%':'–'}</b><small>${s?s.trades+'번 거래':''}</small></div><div class="m"><span>다음 행동 (${U.STN[r.strategy]})</span><b style="font-size:15px">${nx}</b></div>${r.newBuy&&r.newBuy.size?`<div class="m"><span>새로 산다면</span><b style="font-size:15px">${r.newBuy.size.qty}주 · 손절 ${U.usd(r.newBuy.stop.price)}</b><small>손절 시 ${U.usdS(-r.newBuy.size.loss)}</small></div>`:''}</div>
+      ${r.line?`<p style="margin:0 0 10px;font-size:13px">${esc(r.line)}</p>`:''}
+      <div class="cols" style="font-size:12px"><div><b>전략 백테스트 거래 (${U.STN[r.strategy]}, ${U.usd0(r.amount)} 기준)</b>${s&&s.tr.length?s.tr.slice().reverse().slice(0,8).map(t=>`<div>${esc(t.d)} ${t.side==='buy'?'매수':'매도'} ${t.q}주 ${U.usd(t.p)}${t.pnl!=null?` <span class="${U.cls(t.pnl)}">${U.usdS(t.pnl)}</span>`:''}</div>`).join(''):'<div class="mut">이 기간에는 거래가 없었어요</div>'}</div>
+      <div><b>내 실제 매매 (${esc(r.ticker)})</b>${trs.length?trs.slice(0,8).map(t=>`<div>${esc(t.date)} ${t.side==='buy'?'매수':'매도'} ${+t.qty.toFixed(4)}주 ${U.usd(t.price)}${t.reasons&&t.reasons.length?' · <span class="mut">'+esc(t.reasons.join(', '))+'</span>':''}</div>`).join(''):'<div class="mut">아직 기록이 없어요</div>'}<div class="row" style="margin-top:6px"><a href="stock.html?t=${encodeURIComponent(r.ticker)}#trade"><button type="button" class="sm">${esc(r.ticker)} 매매 기록 추가·수정</button></a><a href="stock.html?t=${encodeURIComponent(r.ticker)}"><button type="button" class="sm">종목 상세 ↗</button></a>${r.watched?`<button type="button" class="sm" data-rm="${esc(r.ticker)}">관심에서 빼기</button>`:''}</div></div></div></td></tr>`}).join('')+'</tbody></table>';
+  // 분야
+  const W=R.filter(r=>r.watched),tot=W.reduce((a,r)=>a+r.amount,0),by=new Map();W.forEach(r=>{const k=r.sector||'분야 모름';by.set(k,(by.get(k)||0)+r.amount)});
+  const S=[...by.entries()].sort((a,b)=>b[1]-a[1]);
+  $('sect').innerHTML=tot?`<div class="bar">${S.map(([k,v],i)=>`<span style="width:${v/tot*100}%;background:${SC[i%SC.length]}" title="${esc(k)}"></span>`).join('')}</div><div class="legend2">${S.map(([k,v],i)=>`<i style="background:${SC[i%SC.length]}"></i><span>${esc(k)}</span><span>${Math.round(v/tot*100)}%</span>`).join('')}</div>${S.length&&S[0][1]/tot>.5?`<p class="note st">‘${esc(S[0][0])}’ 비중이 50%를 넘어요 — 그 분야 경기에 계좌가 크게 흔들릴 수 있어요.</p>`:''}`:'<p class="note">관심 종목이 없어요.</p>';
+  // 이유별
+  $('reasons').innerHTML=D.reasons.length?`<table class="t"><thead><tr><th>이유</th><th class="n">매도</th><th class="n">승률</th><th class="n">평균 손익</th><th class="n">손익 합</th></tr></thead><tbody>${D.reasons.map(x=>`<tr${x.n<3?' style="opacity:.55"':''}><td>${esc(x.reason)}</td><td class="n">${x.n}</td><td class="n">${Math.round(x.win*100)}%</td><td class="n ${U.cls(x.avg)}">${U.pct(x.avg)}</td><td class="n ${U.cls(x.pnl)}">${U.usdS(x.pnl)}</td></tr>`).join('')}</tbody></table>`:'<p class="note">매도까지 끝난 실제 매매가 생기면 이유별로 정리해 줘요. 매수 기록에 이유를 체크해 두세요.</p>';
+  // SPY 비교
+  $('twrh').textContent=`내 계좌 vs ${P.benchmark}`+(D.twr?` (${D.twr.from}부터)`:'');
+  const w=D.twr;
+  if(w&&w.series.length>1){const a=w.series.map(x=>x.v),b=w.benchSeries.map(x=>x.v),lo=Math.min(0,...a,...b),hi=Math.max(0,...a,...b),Wd=300,Hd=110,X=i=>i/(a.length-1)*Wd,Y=v=>6+(Hd-12)*(1-(v-lo)/((hi-lo)||1));
+    const pl=s=>s.map((v,i)=>(i?'L':'M')+X(i).toFixed(1)+','+Y(v).toFixed(1)).join('');
+    $('twr').innerHTML=`<div class="fig"><svg viewBox="0 0 ${Wd} ${Hd}" role="img" aria-label="내 계좌와 ${esc(P.benchmark)} 수익률 비교"><line x1="0" x2="${Wd}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--line)"/><path d="${pl(b)}" fill="none" stroke="var(--mut)" stroke-width="1.4" stroke-dasharray="4 3"/><path d="${pl(a)}" fill="none" stroke="var(--buy)" stroke-width="1.8"/></svg></div><div class="row" style="font-size:13px;justify-content:space-between"><span style="color:var(--buy)">내 계좌 ${U.pct(w.mine)}</span><span class="mut">${esc(P.benchmark)} ${U.pct(w.bench)}</span><span>차이 <b class="${U.cls(w.mine-w.bench)}">${U.sgn(w.mine-w.bench,x=>(x*100).toFixed(1)+'%p')}</b></span></div><p class="note">입출금 시점을 빼고 계산한 시간가중 수익률이에요. 현금은 빼고 보유 주식만 계산해요.</p>`}
+  else $('twr').innerHTML=`<p class="note">실제 매매 기록과 ${esc(P.benchmark)} 데이터가 있으면 같은 기간 수익률을 비교해 줘요.</p>`;
+  // 세금
+  const t=D.tax;$('taxh').textContent=`원화 환산 · ${t.year}년 양도소득세 추정`;
+  $('tax').innerHTML=`<table class="t"><tr><td>실현손익 (결제일 ${t.year}년, 매매일 환율)</td><td class="n ${U.cls(t.gain)}">${U.krw(t.gain)}</td></tr><tr><td class="mut">· 그중 키움 수수료·SEC Fee (경비로 이미 뺌)</td><td class="n">${U.krw(t.feeKrw)}</td></tr><tr><td>기본공제</td><td class="n">−${U.krw(t.deduction)}</td></tr><tr><td>과세표준</td><td class="n">${U.krw(t.base)}</td></tr><tr><td><b>예상 세금 (${P.taxRate}%)</b></td><td class="n"><b>${U.krw(t.tax)}</b></td></tr></table>
+    <p class="note">${t.left>0?`공제까지 ${U.krw(t.left)} 남음 · `:''}올해 손익에 넣으려면 결제일이 12-31 이전이어야 해서 미국 시간 12-30 체결분까지예요. 선입선출로 계산한 추정치이고 RIA 같은 특례는 반영하지 않았어요. 신고는 다음 해 5월, 키움 양도세 신고대행 자료로 최종 확인하세요.${t.missingFx?` 환율을 몰라 계산에서 빠진 매도 ${t.missingFx}건이 있어요.`:''}</p>`;
+}
+async function load(){try{D=await window.api.anWatch();render()}catch(e){$('err').textContent=U.clean(e)}}
+$('tbl').addEventListener('change',async e=>{const a=e.target.closest('input[data-amt]'),s=e.target.closest('select[data-st]');
+  try{if(a)await window.api.wlItem(a.dataset.amt,{amount:+a.value});if(s)await window.api.wlItem(s.dataset.st,{strategy:s.value});await load()}catch(x){$('err').textContent=U.clean(x)}});
+$('tbl').addEventListener('click',async e=>{if(e.target.closest('input,select,a,button:not([data-rm])'))return;const rm=e.target.closest('button[data-rm]');
+  if(rm){if(rm.dataset.armed!=='1'){rm.dataset.armed='1';rm.textContent='정말 뺄까요?';return}const W=await window.api.wlGet();await window.api.wlSet(W.filter(x=>x!==rm.dataset.rm));open.delete(rm.dataset.rm);return load()}
+  const r=e.target.closest('tr.rw');if(r){open.has(r.dataset.t)?open.delete(r.dataset.t):open.add(r.dataset.t);render()}});
+async function add(){const t=$('addin').value.split(/[\s,;]+/).map(x=>x.trim().toUpperCase()).filter(x=>/^[A-Z0-9][A-Z0-9.\-]{0,20}$/.test(x));if(!t.length)return;$('addin').value='';
+  const W=await window.api.wlGet();await window.api.wlSet([...new Set(W.concat(t))]);await load();
+  for(const x of t){try{$('err').textContent=x+' 시세를 확인하는 중…';await window.api.anEnsure(x)}catch(er){$('err').textContent=x+': '+U.clean(er)}}
+  $('err').textContent='';load()}
+$('addbtn').addEventListener('click',add);$('addin').addEventListener('keydown',e=>{if(e.key==='Enter')add()});
+// ---------- 키움 ----------
+$('kwpick').addEventListener('click',async()=>{try{const r=await window.api.kwTrades();if(!r)return;KW=r;drawKW()}catch(e){$('kwprev').innerHTML=`<p class="err">${esc(U.clean(e))}</p>`}});
+function drawKW(){const r=KW,nw=r.rows.filter(x=>!x.dup);
+  $('kwprev').innerHTML=`<p class="note">${esc(r.file)} · 체결 ${r.rows.length}건 읽음 · <span class="up">새 기록 ${nw.length}</span> · 이미 있음 ${r.rows.length-nw.length} (건너뜀)${r.skipped.length?` · 못 읽은 줄 ${r.skipped.length}`:''} · 찾은 칸: ${esc(r.found.join(', '))}</p>
+  ${r.rows.length?`<div class="scroll"><table class="t kwt"><thead><tr><th></th><th>체결일</th><th>결제일</th><th>종목</th><th>구분</th><th class="n">수량</th><th class="n">체결가</th><th class="n">수수료</th><th class="n">환율</th><th>매매 이유 (쉼표로 구분)</th></tr></thead><tbody>${r.rows.map((x,i)=>`<tr${x.dup?' style="opacity:.5"':''}><td><input type="checkbox" data-k="${i}"${x.dup?'':' checked'} aria-label="저장"></td><td>${esc(x.date)}</td><td>${esc(x.settle||'자동')}</td><td>${esc(x.ticker)}</td><td>${U.sg(x.side)}</td><td class="n">${+x.qty}</td><td class="n">${U.usd(x.price)}</td><td class="n">${x.fee?U.usd(x.fee):`<span class="mut" title="파일에 수수료 칸이 없어 설정한 수수료로 계산">${U.usd(x.feeEst)}*</span>`}</td><td class="n">${x.fx?x.fx.toFixed(2):'–'}</td><td>${x.dup?'이미 있음':`<input type="text" data-r="${i}" value="${esc((x.reasons||[]).join(', ')||(x.side==='sell'?'':'직접 판단'))}">`}</td></tr>`).join('')}</tbody></table></div>
+  <div class="row" style="justify-content:flex-end;margin-top:8px"><button type="button" id="kwcancel">취소</button><button type="button" class="pri" id="kwsave">선택한 기록 저장</button></div>`:''}
+  ${r.skipped.length?`<details><summary class="note">못 읽은 줄 보기</summary>${r.skipped.slice(0,20).map(s=>`<div class="note">${s.row}번째 줄: ${esc(s.why)}</div>`).join('')}</details>`:''}`;
+  const sv=$('kwsave');if(sv)sv.addEventListener('click',async()=>{const pick=[...document.querySelectorAll('#kwprev input[data-k]:checked')].map(i=>+i.dataset.k);
+    const list=pick.map(i=>{const x=r.rows[i],inp=document.querySelector(`#kwprev input[data-r="${i}"]`);return{...x,fee:x.fee||+x.feeEst.toFixed(4),reasons:inp?inp.value.split(/[,，]/).map(s=>s.trim()).filter(Boolean):[]}});
+    try{const res=await window.api.trAddMany(list);$('kwprev').innerHTML=`<p class="note up">${res.added}건을 저장했어요.</p>`;KW=null;load()}catch(e){$('kwprev').insertAdjacentHTML('beforeend',`<p class="err">${esc(U.clean(e))}</p>`)}});
+  const cc=$('kwcancel');if(cc)cc.addEventListener('click',()=>{KW=null;$('kwprev').innerHTML=''})}
+$('kwhold').addEventListener('click',async()=>{try{const r=await window.api.kwHoldings();if(!r)return;
+  $('kwh').innerHTML=`<p class="note">${esc(r.file)}</p><table class="t"><thead><tr><th>종목</th><th class="n">앱 기록</th><th class="n">키움 잔고</th><th></th></tr></thead><tbody>${r.rows.map(x=>{const d=x.kiwoom-x.app;return`<tr><td>${U.tk(x.ticker)}</td><td class="n">${U.qty(x.app)}</td><td class="n">${U.qty(x.kiwoom)}</td><td class="w ${Math.abs(d)<1e-6?'up':'st'}">${Math.abs(d)<1e-6?'일치':d>0?`앱에 빠진 매수 ${+d.toFixed(4)}주 · 거래내역을 가져와 주세요`:`앱 기록이 ${+(-d).toFixed(4)}주 많아요 · 빠진 매도가 있는지 확인`}</td></tr>`}).join('')}</tbody></table>`}catch(e){$('kwh').innerHTML=`<p class="err">${esc(U.clean(e))}</p>`}});
+$('trexp').addEventListener('click',async()=>{try{const f=await window.api.trExport();if(f)$('trnote').textContent='저장했어요: '+f}catch(e){$('trnote').textContent=U.clean(e)}});
+$('trimp').addEventListener('click',async()=>{try{const r=await window.api.trImport('merge');if(r){$('trnote').textContent=`${r.imported}줄을 읽어 새 기록을 더했어요.`;load()}}catch(e){$('trnote').textContent=U.clean(e)}});
+if(window.api){load();window.api.onLibChanged(load)}
+}
+</script>
+</body>
+</html>

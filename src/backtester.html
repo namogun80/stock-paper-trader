@@ -117,14 +117,8 @@ details summary{cursor:pointer;font-size:14px;color:var(--mut);min-height:32px}
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
-<nav class="appnav" aria-label="화면 전환">
-  <span class="appname">모의투자 백테스터</span>
-  <a href="backtester.html" data-page="backtester">백테스터·추천</a>
-  <a href="screener.html" data-page="screener">S&amp;P 500 스크리너</a>
-  <a href="settings.html" data-page="settings">설정</a>
-  <span class="autost" id="autost" title="자동 데이터 갱신 상태"></span>
-  <span class="updbadge" id="updbadge" hidden></span>
-</nav>
+<nav class="appnav" id="appnav" aria-label="화면 전환"></nav>
+<script src="nav.js"></script>
 <style>
 .appnav{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:8px max(4vw,16px);background:var(--card);color:var(--ink);border-bottom:1px solid var(--line)}
 .appnav .appname{font:600 15px/1 "Space Grotesk","Noto Sans KR",sans-serif;margin-right:12px}
@@ -173,26 +167,10 @@ input[type=checkbox],input[type=radio]{border:0!important;accent-color:var(--buy
 .chip:not([aria-pressed=true]){background:var(--card)}
 .appnav a{border-radius:8px!important;font-size:14px}
 </style>
-<script>
-{
-  const page=location.pathname.split('/').pop().replace('.html','');
-  document.querySelectorAll('.appnav a').forEach(a=>{if(a.dataset.page===page)a.setAttribute('aria-current','page')});
-  if(window.api&&window.api.onUpdate){const b=document.getElementById('updbadge');
-    window.api.onUpdate(s=>{const t={available:'새 버전 v'+s.version,downloading:'업데이트 내려받는 중 '+(s.percent||0)+'%',downloaded:'재시작하면 v'+s.version+' 설치'}[s.status];
-      if(t){b.textContent=t;b.hidden=false}else if(s.status==='latest'||s.status==='error'){b.hidden=true}});
-    document.getElementById('updbadge').addEventListener('click',()=>window.api.checkUpdate());}
-  if(window.api&&window.api.autoGet){const el=document.getElementById('autost');let cfg=null,next=null;
-    const hm=iso=>{if(!iso)return'';const d=new Date(iso);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
-    const show=s=>{if(cfg&&!cfg.enabled){el.textContent='자동 갱신 꺼짐';return}const n=s.next||next;
-      el.textContent={fresh:`데이터 ${s.session||''} 기준 · 최신`,running:`데이터 받는 중 ${s.i}/${s.n}`,done:`데이터 ${s.session||''} 기준 · ${s.updated}종목 갱신${s.failed?` · 실패 ${s.failed}`:''}`,other:`다른 컴퓨터(${s.host})가 갱신 중`,error:'자동 갱신 실패 · 설정에서 확인'}[s.state]||'자동 갱신 대기';
-      if(n&&s.state!=='running')el.textContent+=` · 다음 확인 ${hm(n)}`};
-    window.api.autoGet().then(r=>{cfg=r.cfg;next=r.next;show(Object.assign({session:r.session},r.status))}).catch(()=>{});
-    window.api.onAuto(s=>{if(s.next)next=s.next;show(s)});}
-}
-</script>
+
 
 <div class="band">
-  <h1>모의투자 백테스터</h1>
+  <h1>추천 종목 · 백테스터</h1>
   <p class="sub">종목별 CSV 보관함(EODHD에서 받아 자동 저장·갱신)이나 직접 올린 CSV로 매매 전략을 가상으로 돌려 보고, 자산 추이와 수익률을 계산해요. 신호는 전날 종가로 정하고 다음 날 시가에 체결해요.</p>
 </div>
 <div class="band" style="padding-top:0">
@@ -203,6 +181,7 @@ input[type=checkbox],input[type=radio]{border:0!important;accent-color:var(--buy
     <div class="rsum" id="rsum"></div>
     <div class="rbar"><button type="button" class="rf" data-f="main">추천·관심만</button><button type="button" class="rf" data-f="all">전체</button><input type="search" id="rq" placeholder="티커 검색" aria-label="티커 검색">
       <span class="rleg"><i class="dt y"></i>통과 <i class="dt n"></i>탈락 <i class="dt u"></i>판단 불가</span></div>
+    <div class="rbar" id="secf"></div>
     <div class="scroll" style="max-height:none"><div id="recs"></div></div>
     <p class="note" id="recnote"></p>
     <button type="button" id="soloback" hidden style="margin-top:8px"></button>
@@ -274,7 +253,8 @@ ALPHA,14.2,1.3,18,22,30,45,210,2.1</pre><button type="button" id="fcopy">형식 
     <div class="legend"><span><i style="background:var(--ink)"></i>종가</span><span id="ovl"></span><span><i style="background:var(--buy)"></i>▲ 매수</span><span><i style="background:var(--acc)"></i>▼ 매도</span><span class="mylg"><i class="o b"></i>내 매수 <i class="o s"></i>내 매도 <i style="background:none;border-top:2px dashed var(--buy);height:0;width:18px"></i>내 평균 단가</span></div>
     <div class="fig"><svg id="px" role="img" aria-label="가격 차트"></svg><div class="tip" id="ptip"></div></div>
   </div>
-  <div class="card sec" id="mytrades">
+  <div class="card sec"><h2>내 매매 기록</h2><p class="note">실제 매매 기록은 <a href="watch.html">관심 탭</a>(키움 거래내역 가져오기)과 각 종목의 상세 화면으로 옮겼어요. 종목 이름을 누르면 상세 화면이 열려요.</p></div>
+  <div class="card sec" id="mytrades" hidden>
     <h2>내 매매 기록</h2>
     <form class="trf" id="trf" onsubmit="return false">
       <div><label for="tdate">날짜</label><input type="date" id="tdate" required></div>
@@ -507,19 +487,23 @@ function renderBooks(){$('books').innerHTML=BOOKS.map(b=>`<button type="button" 
 let REC={out:[],books:[]},recF='main',openRec=new Set(),fullData=null;
 try{const f=localStorage.getItem('bt_recf');if(f==='all'||f==='main')recF=f}catch(e){}
 const dots=z=>z.r.map(([,v])=>`<i class="dt ${v==null?'u':v?'y':'n'}"></i>`).join('');
+let PEEK={},SECF='';
+async function loadPeek(){if(!window.api||!REC.out.length)return;try{const L=await window.api.coPeek(REC.out.map(o=>o.x.t));PEEK=Object.fromEntries(L.map(x=>[x.ticker,x]));drawRec()}catch(e){}}
 function drawRec(){const {out,books}=REC,q=($('rq').value||'').trim().toUpperCase();
   const cnt=k=>out.filter(o=>o.v[1]===k).length,weak=out.filter(o=>o.known<o.total/2).length;
   $('rsum').innerHTML=`<div class="hot"><b>${cnt('rec')}</b><span>추천</span></div><div><b>${cnt('watch')}</b><span>관심</span></div><div><b>${out.filter(o=>o.v[0]==='제외').length}</b><span>제외</span></div><div><b>${weak}</b><span>판단 불가 많음</span></div>`;
   document.querySelectorAll('.rbar .rf').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f===recF));
-  const rows=out.map((o,k)=>({o,k})).filter(({o})=>(recF==='all'||o.v[1]==='rec'||o.v[1]==='watch')&&(!q||o.x.t.toUpperCase().includes(q)));
+  const secs={};out.forEach(o=>{const s=(PEEK[o.x.t]||{}).sector;if(s)secs[s]=(secs[s]||0)+1});
+  $('secf').innerHTML=Object.keys(secs).length?`<span class="note" style="margin:0 4px 0 0">분야</span><button type="button" class="rf" data-sec="" aria-pressed="${!SECF}">전체</button>`+Object.entries(secs).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<button type="button" class="rf" data-sec="${esc(k)}" aria-pressed="${SECF===k}">${esc(k)} ${v}</button>`).join(''):'';
+  const rows=out.map((o,k)=>({o,k})).filter(({o})=>(recF==='all'||o.v[1]==='rec'||o.v[1]==='watch')&&(!q||o.x.t.toUpperCase().includes(q))&&(!SECF||(PEEK[o.x.t]||{}).sector===SECF));
   if(!rows.length){$('recs').innerHTML=`<p class="note">${out.length?(recF==='main'?'추천·관심 종목이 없어요. ‘전체’를 눌러 모든 종목을 보세요.':'검색과 맞는 종목이 없어요.'):''}</p>`;return}
   const sh=b=>b.a.split(' ').slice(-1)[0];
-  $('recs').innerHTML=`<table class="rtab"><thead><tr><th></th><th>순위</th><th>종목</th><th>판정</th><th>통과율</th>${books.map(b=>`<th title="${esc(b.a)} 『${esc(b.t)}』">${esc(sh(b))}</th>`).join('')}<th></th></tr></thead><tbody>`+
+  $('recs').innerHTML=`<table class="rtab"><thead><tr><th></th><th>순위</th><th>종목</th><th>분야</th><th>판정</th><th>통과율</th>${books.map(b=>`<th title="${esc(b.a)} 『${esc(b.t)}』">${esc(sh(b))}</th>`).join('')}<th></th></tr></thead><tbody>`+
     rows.map(({o,k})=>{const open=openRec.has(o.x.t);
-      const det=open?`<tr class="det"><td colspan="${6+books.length}"><div class="detg">${o.res.map(z=>{const p=z.r.filter(q=>q[1]).length,kn=z.r.filter(q=>q[1]!=null).length,un=z.r.length-kn,bad=z.r.filter(q=>q[1]===false),unk=z.r.filter(q=>q[1]==null);
+      const pk=PEEK[o.x.t]||{};const det=open?`<tr class="det"><td colspan="${7+books.length}">${pk.line?`<div style="font-size:13px;margin-bottom:10px"><b>회사</b> · ${esc(pk.line)}${pk.ttm&&pk.ttm.rev?` · 매출 $${(pk.ttm.rev/1e9).toFixed(1)}B${pk.ttm.opMargin!=null?' · 영업이익률 '+(pk.ttm.opMargin*100).toFixed(0)+'%':''}`:''} · <a href="stock.html?t=${encodeURIComponent(o.x.t)}">종목 상세 ↗</a></div>`:''}<div class="detg">${o.res.map(z=>{const p=z.r.filter(q=>q[1]).length,kn=z.r.filter(q=>q[1]!=null).length,un=z.r.length-kn,bad=z.r.filter(q=>q[1]===false),unk=z.r.filter(q=>q[1]==null);
           return`<div><b>${esc(z.b.a)} ${p}/${kn}${un?` (판단 불가 ${un})`:''}</b>${!bad.length&&!unk.length?'<div class="ok">모든 조건 통과</div>':''}${bad.map(q=>`<div class="x">✕ ${esc(q[0])}</div>`).join('')}${!kn?`<div class="u">– 데이터가 없어 판단할 수 없어요 (재무 CSV 필요)</div>`:unk.map(q=>`<div class="u">– ${esc(q[0])}</div>`).join('')}</div>`}).join('')}</div>
-        <div class="detb"><button type="button" data-act="chart" data-t="${esc(o.x.t)}">이 종목 차트 보기</button><button type="button" data-act="solo" data-t="${esc(o.x.t)}">백테스트에 이 종목만</button></div></td></tr>`:'';
-      return`<tr class="rw" tabindex="0" data-t="${esc(o.x.t)}" aria-expanded="${open}"><td>${starBtn(o.x.t)}</td><td>${k+1}</td><td><b>${esc(o.x.t)}</b></td><td><span class="badge ${o.v[1]}">${o.v[0]}</span></td>
+        <div class="detb"><button type="button" data-act="chart" data-t="${esc(o.x.t)}">이 종목 차트 보기</button><button type="button" data-act="solo" data-t="${esc(o.x.t)}">백테스트에 이 종목만</button><button type="button" data-act="detail" data-t="${esc(o.x.t)}">종목 상세</button></div></td></tr>`:'';
+      return`<tr class="rw" tabindex="0" data-t="${esc(o.x.t)}" aria-expanded="${open}"><td>${starBtn(o.x.t)}</td><td>${k+1}</td><td><a href="stock.html?t=${encodeURIComponent(o.x.t)}" style="color:inherit;font-weight:500;text-decoration:none;border-bottom:.5px dashed var(--line2)">${esc(o.x.t)}</a></td><td style="white-space:nowrap">${esc(pk.industry||pk.sector||'–')}</td><td><span class="badge ${o.v[1]}">${o.v[0]}</span></td>
         <td class="pc">${o.sc==null?'–':Math.round(o.sc*100)+'%'}<small>${o.pass}/${o.known}</small></td>${o.res.map(z=>`<td class="dots">${dots(z)}</td>`).join('')}<td class="chev">${open?'▲':'▼'}</td></tr>`+det}).join('')+'</tbody></table>'}
 function renderRec(){
   if(!data.length)return;const books=BOOKS.filter(b=>selBooks.has(b.id)),multi=books.length>1,cx=contexts();
@@ -531,7 +515,10 @@ function renderRec(){
     const recT=multi?.7:1,watchT=multi?.5:.7;
     const v=sc==null?['데이터 부족','']:sc>=recT-1e-9?['추천','rec']:sc>=watchT?['관심','watch']:['제외',''];
     return{x,res,sc,pass,known:known.length,total:flat.length,v}}).sort((a,b)=>(b.sc??-1)-(a.sc??-1)||(b.x.rs??0)-(a.x.rs??0));
-  REC={out,books};drawRec();
+  REC={out,books};drawRec();loadPeek();
+  // 종목 상세·관심 탭에서 쓸 수 있게 결과를 저장해요
+  try{const c={at:new Date().toISOString(),books:books.map(b=>b.a),out:{}};out.forEach(o=>{c.out[o.x.t]={v:o.v,sc:o.sc,pass:o.pass,known:o.known,res:o.res.map(z=>{const kn=z.r.filter(q=>q[1]!=null).length;return{id:z.b.id,a:z.b.a,p:z.r.filter(q=>q[1]).length,kn,un:z.r.length-kn,bad:z.r.filter(q=>q[1]===false).map(q=>q[0]),all:kn>0&&z.r.every(q=>q[1]===true)}})}});
+    const prev=JSON.parse(localStorage.getItem('rec_cache')||'null');if(prev&&prev.out)for(const k in prev.out)if(!c.out[k])c.out[k]=prev.out[k];localStorage.setItem('rec_cache',JSON.stringify(c))}catch(e){}
   const nf=data.filter(d=>funds[d.t.toUpperCase()]).length;
   $('recnote').textContent=(nf<data.length?`재무 데이터가 있는 종목은 ${nf}/${data.length}개예요. 없는 종목의 재무 규칙은 ‘–’(판단 불가)로 표시하고 점수에서 빼요. `:'')+'상대강도(RS)와 마법공식 순위는 올린 종목끼리 비교한 값이라 종목이 많을수록 정확해져요. 책의 규칙을 기계적으로 적용한 결과일 뿐 투자 권유가 아니에요.';
 }
@@ -548,9 +535,11 @@ $('tsel').addEventListener('change',drawPx);
 $('books').addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(!b)return;const id=b.dataset.id;selBooks.has(id)?selBooks.delete(id):selBooks.add(id);b.setAttribute('aria-pressed',selBooks.has(id));saveBooks();renderRec()});
 document.querySelector('.rbar').addEventListener('click',e=>{const b=e.target.closest('.rf');if(!b)return;recF=b.dataset.f;try{localStorage.setItem('bt_recf',recF)}catch(x){}drawRec()});
 $('rq').addEventListener('input',drawRec);
+$('secf').addEventListener('click',e=>{const b=e.target.closest('button[data-sec]');if(!b)return;SECF=b.dataset.sec;drawRec()});
 function toggleRow(t){openRec.has(t)?openRec.delete(t):openRec.add(t);drawRec()}
 $('recs').addEventListener('click',e=>{if(starClick(e))return;const a=e.target.closest('button[data-act]');
   if(a){const t=a.dataset.t;
+    if(a.dataset.act==='detail'){location.href='stock.html?t='+encodeURIComponent(t);return}
     if(a.dataset.act==='chart'){const o=[...$('tsel').options].find(x=>x.value===t||x.textContent===t);if(o){$('tsel').value=o.value;drawPx()}$('px').scrollIntoView({behavior:'smooth',block:'center'})}
     else{const d=data.find(x=>x.t===t);if(!d)return;if(!fullData)fullData=data;data=[d];run();$('soloback').hidden=false;$('soloback').textContent=`${t}만 분석 중 · 전체 ${fullData.length}개로 돌아가기`;$('kpis').scrollIntoView({behavior:'smooth',block:'start'})}
     return}
@@ -652,12 +641,12 @@ function drawBoard(){if(!data.length){$('sigs').innerHTML='';return}
   if(!rows.length){$('sigs').innerHTML='<p class="note">신호를 계산하려면 70거래일 이상의 데이터가 필요해요.</p>';return}
   $('sigs').innerHTML=`<table class="sb"><thead><tr><th></th><th>종목</th><th>종가</th><th>이동평균</th><th>RSI</th><th>볼린저</th><th>MACD</th><th>요약</th><th>추천</th><th>내 보유</th></tr></thead><tbody>`+rows.map(r=>{const v=recV.get(r.t),h=H.get(r.t),open=openSig.has(r.t);
     const hv=h&&h.qty>0?`${+h.qty.toFixed(4)}주 <span class="${r.last.c>=h.avg?'up':'dn'}">${pct(r.last.c/h.avg-1)}</span>`:'–';
-    return`<tr class="rw" tabindex="0" data-t="${esc(r.t)}"><td>${starBtn(r.t)}</td><td><b>${esc(r.t)}</b></td><td>${esc(money(r.last.c))} <span class="${r.chg>=0?'up':'dn'}">${pct(r.chg)}</span>${r.late?` <span class="stale">· 데이터 ${r.late}일 지남</span>`:''}</td>`+
+    return`<tr class="rw" tabindex="0" data-t="${esc(r.t)}"><td>${starBtn(r.t)}</td><td><a href="stock.html?t=${encodeURIComponent(r.t)}" style="color:inherit;font-weight:500;text-decoration:none;border-bottom:.5px dashed var(--line2)">${esc(r.t)}</a></td><td>${esc(money(r.last.c))} <span class="${r.chg>=0?'up':'dn'}">${pct(r.chg)}</span>${r.late?` <span class="stale">· 데이터 ${r.late}일 지남</span>`:''}</td>`+
       ['ma','rsi','bb','macd'].map(k=>`<td><span class="sg ${r.sg[k]}">${SGL[r.sg[k]]}</span>${k==='rsi'?` <small>${r.rsi.toFixed(0)}</small>`:''}</td>`).join('')+
       `<td><b>${esc(r.sum)}</b></td><td>${v?`<span class="badge ${v[1]}">${v[0]}</span>`:'–'}</td><td>${hv}</td></tr>`+
       (open?`<tr class="det"><td colspan="10" style="background:var(--bg)"><div class="detg">${['ma','rsi','bb','macd'].map(k=>`<div><b>${STN[k]} · ${SGL[r.sg[k]]}</b><div>${esc(r.why[k])}</div></div>`).join('')}</div><div class="detb"><button type="button" data-act="chart" data-t="${esc(r.t)}">이 종목 차트 보기</button><button type="button" data-act="trade" data-t="${esc(r.t)}">매매 기록하기</button></div></td></tr>`:'')}).join('')+'</tbody></table>'}
 $('sigs').addEventListener('click',e=>{if(starClick(e))return;const a=e.target.closest('button[data-act]');
-  if(a){const t=a.dataset.t;if(a.dataset.act==='chart'){$('tsel').value=t;drawPx();$('px').scrollIntoView({behavior:'smooth',block:'center'})}else{$('ttk').value=t;$('tdate').value=new Date().toISOString().slice(0,10);$('trf').scrollIntoView({behavior:'smooth',block:'center'});$('tqty').focus()}return}
+  if(a){const t=a.dataset.t;if(a.dataset.act==='chart'){$('tsel').value=t;drawPx();$('px').scrollIntoView({behavior:'smooth',block:'center'})}else{location.href='stock.html?t='+encodeURIComponent(t)+'#trade'}return}
   const r=e.target.closest('tr.rw');if(r){openSig.has(r.dataset.t)?openSig.delete(r.dataset.t):openSig.add(r.dataset.t);drawBoard()}});
 $('sigs').addEventListener('keydown',e=>{const r=e.target.closest('tr.rw');if(r&&(e.key==='Enter'||e.key===' ')){e.preventDefault();r.click()}});
 

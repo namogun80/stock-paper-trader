@@ -11,6 +11,9 @@ const { autoUpdater } = require('electron-updater');
 const store = require('./lib/pricestore');
 const tradesLib = require('./lib/trades');
 const sig = require('./lib/signals');
+const an = require('./lib/analysis');
+const kw = require('./lib/kiwoom');
+const companyLib = require('./lib/company');
 
 let win = null;
 const keyFile = () => path.join(app.getPath('userData'), 'eodhd.key');
@@ -155,7 +158,14 @@ async function yahooDaily(sym, from) {
   throw lastErr;
 }
 const eodDaily = (sym, from) => eodGet('/eod/' + encodeURIComponent(sym), { period: 'd', from, order: 'a' });
+const FX_SYM = 'USDKRW.FX';
 async function fetchDaily(sym, from) {
+  if (sym === FX_SYM) {
+    try { return { rows: await yahooDaily('KRW=X', from), src: 'yahoo' }; } catch (e) {
+      if (!readKey()) throw e;
+      return { rows: await eodDaily('USDKRW.FOREX', from), src: 'eodhd' };
+    }
+  }
   if (settings().source === 'yahoo') {
     try { return { rows: await yahooDaily(sym, from), src: 'yahoo' }; } catch (e) {
       if (!readKey()) { const err = new Error('Yahoo 실패(' + e.message + '), EODHD 키도 없어요'); err.src = 'yahoo'; throw err; }
@@ -238,8 +248,26 @@ ipcMain.handle('lib:remove', async (_e, syms) => {
 const wlFile = () => path.join(dataDir(), 'watchlist.json');
 const trFile = () => path.join(dataDir(), 'trades.csv');
 function atomicWrite(f, text) { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f + '.tmp', text, 'utf8'); fs.renameSync(f + '.tmp', f); }
-function readWatch() { try { const v = JSON.parse(fs.readFileSync(wlFile(), 'utf8')); return Array.isArray(v.tickers) ? v.tickers.filter((t) => /^[A-Z0-9][A-Z0-9.\-]{0,20}$/.test(t)) : []; } catch (e) { return []; } }
-function writeWatch(list) { const t = [...new Set((list || []).map((x) => String(x).trim().toUpperCase()).filter((x) => /^[A-Z0-9][A-Z0-9.\-]{0,20}$/.test(x)))]; atomicWrite(wlFile(), JSON.stringify({ tickers: t, updated: new Date().toISOString() }, null, 2)); return t; }
+function readWatchAll() { try { const v = JSON.parse(fs.readFileSync(wlFile(), 'utf8')); return { tickers: Array.isArray(v.tickers) ? v.tickers.filter((t) => /^[A-Z0-9][A-Z0-9.\-]{0,20}$/.test(t)) : [], items: v.items && typeof v.items === 'object' ? v.items : {} }; } catch (e) { return { tickers: [], items: {} }; } }
+function readWatch() { return readWatchAll().tickers; }
+function writeWatch(list, items) { const cur = readWatchAll(); const t = [...new Set((list || []).map((x) => String(x).trim().toUpperCase()).filter((x) => /^[A-Z0-9][A-Z0-9.\-]{0,20}$/.test(x)))]; atomicWrite(wlFile(), JSON.stringify({ tickers: t, items: items || cur.items, updated: new Date().toISOString() }, null, 2)); return t; }
+// 종목별 투자 금액·전략 (관심 탭). 보관함 폴더에 저장돼서 두 컴퓨터가 같이 써요.
+function setItem(t, o) {
+  const w = readWatchAll(); const k = String(t).toUpperCase(); const it = { ...(w.items[k] || {}) };
+  if (o.amount != null) { const a = +o.amount; if (!(a > 0) || a > 1e9) throw new Error('투자 금액이 올바르지 않아요'); it.amount = Math.round(a * 100) / 100; }
+  if (o.strategy != null) { if (!['ma', 'rsi', 'bb', 'macd'].includes(o.strategy)) throw new Error('전략이 올바르지 않아요'); it.strategy = o.strategy; }
+  w.items[k] = it; writeWatch(w.tickers.includes(k) ? w.tickers : w.tickers.concat(k), w.items); return w.items;
+}
+// 공유 설정(수수료·손절·세금 등): 보관함 폴더의 prefs.json
+const pfFile = () => path.join(dataDir(), 'prefs.json');
+function readPrefs() { try { return an.prefs(JSON.parse(fs.readFileSync(pfFile(), 'utf8'))); } catch (e) { return an.prefs({}); } }
+function writePrefs(o) {
+  const cur = readPrefs(), nx = { ...cur };
+  for (const k of Object.keys(an.PREF_DEF)) if (o && o[k] !== undefined) nx[k] = o[k];
+  const p = an.prefs(nx);
+  if (p.feePct < 0 || p.feePct > 5 || p.stopPct <= 0 || p.stopPct > 50 || p.riskPct <= 0 || p.riskPct > 20 || p.taxRate < 0 || p.taxRate > 60 || p.amount <= 0) throw new Error('설정 값이 범위를 벗어났어요');
+  atomicWrite(pfFile(), JSON.stringify(p, null, 2)); return p;
+}
 function readTrades() { try { return tradesLib.parse(fs.readFileSync(trFile(), 'utf8')); } catch (e) { return []; } }
 function tradeState(list) { const h = tradesLib.holdings(list); return { trades: list, holdings: [...h.by.values()], error: h.error || null }; }
 function saveTrades(list) {
@@ -253,10 +281,18 @@ function saveTrades(list) {
 }
 ipcMain.handle('wl:get', () => readWatch());
 ipcMain.handle('wl:set', (_e, list) => writeWatch(list));
+ipcMain.handle('wl:item', (_e, t, o) => setItem(t, o || {}));
+ipcMain.handle('pf:get', () => ({ prefs: readPrefs(), defaults: an.PREF_DEF }));
+ipcMain.handle('pf:set', (_e, o) => writePrefs(o));
 ipcMain.handle('tr:list', () => tradeState(readTrades()));
 ipcMain.handle('tr:add', (_e, t) => saveTrades(readTrades().concat([tradesLib.normalize(t)])));
 ipcMain.handle('tr:update', (_e, id, t) => { const l = readTrades(); const i = l.findIndex((x) => x.id === id); if (i < 0) throw new Error('기록을 찾지 못했어요'); l[i] = tradesLib.normalize({ ...t, id }); return saveTrades(l); });
 ipcMain.handle('tr:remove', (_e, id) => saveTrades(readTrades().filter((x) => x.id !== id)));
+ipcMain.handle('tr:addMany', (_e, list) => {
+  const cur = readTrades(); const keys = new Set(cur.map(kw.tradeKey));
+  const add = (Array.isArray(list) ? list : []).map((t) => tradesLib.normalize(t)).filter((t) => !keys.has(kw.tradeKey(t)));
+  return { ...saveTrades(cur.concat(add)), added: add.length };
+});
 ipcMain.handle('tr:export', async () => {
   const r = await dialog.showSaveDialog(win, { title: '매매 기록 내보내기', defaultPath: path.join(app.getPath('documents'), 'trades.csv'), filters: [{ name: 'CSV', extensions: ['csv'] }] });
   if (r.canceled || !r.filePath) return null;
@@ -271,6 +307,180 @@ ipcMain.handle('tr:import', async (_e, mode) => {
   return { ...saveTrades(cur.concat(inc.filter((x) => !ids.has(x.id)))), imported: inc.length };
 });
 
+// ---------- 분석 (관심·오늘·종목 상세) ----------
+const company = companyLib.create({ dir: () => dataDir(), fetch: (u, o) => fetch(u, o), yahooFetch: async (u, o) => { const w = 400 - (Date.now() - lastYahoo); if (w > 0) await sleep(w); lastYahoo = Date.now(); return fetch(u, o); } });
+const symOf = (t) => { try { return normTicker(t); } catch (e) { return null; } };
+function readRows(t) { const s = symOf(t); if (!s) return null; try { return store.read(dataDir(), s); } catch (e) { return null; } }
+function fxRows() { try { return store.read(dataDir(), FX_SYM) || []; } catch (e) { return []; } }
+function fxOfFactory() {
+  const R = fxRows();
+  return (d) => { if (!R.length || !d) return null; let lo = 0, hi = R.length - 1, ans = null; while (lo <= hi) { const m = (lo + hi) >> 1; if (R[m].date <= d) { ans = R[m]; lo = m + 1; } else hi = m - 1; } return ans ? ans.close : null; };
+}
+// 지금 보유 중인 종목 + 손절선
+function holdingsNow(P) {
+  P = P || readPrefs();
+  const h = tradesLib.holdings(readTrades());
+  const out = [];
+  for (const x of h.by.values()) {
+    if (!(x.qty > 0)) continue;
+    const rows = readRows(x.ticker); const last = rows && rows.length ? rows[rows.length - 1] : null;
+    const stop = x.stop ? { price: x.stop, method: 'manual' } : an.stopFor(x.avg, P, rows);
+    out.push({ ...x, last, stop });
+  }
+  return out;
+}
+function bizUntil(d) { const t = new Date().toISOString().slice(0, 10); return d >= t ? an.bizDaysBetween(t, d) : -1; }
+function earnSoon(peek, P) {
+  const e = peek && peek.earnings; if (!e || !e.dates || !e.dates.length) return null;
+  const d = e.dates.find((x) => x >= new Date().toISOString().slice(0, 10)); if (!d) return null;
+  const n = bizUntil(d); return { date: d, days: n, soon: n >= 0 && n <= P.earnWarnDays, estimate: e.estimate };
+}
+function watchData() {
+  const P = readPrefs(), W = readWatchAll(), trs = readTrades(), H = tradesLib.holdings(trs);
+  const tickers = [...new Set(W.tickers.concat(trs.map((t) => t.ticker)))];
+  const totalAmount = W.tickers.reduce((a, t) => a + ((W.items[t] && W.items[t].amount) || P.amount), 0);
+  const rows = tickers.map((t) => {
+    const it = W.items[t] || {}, amount = it.amount || P.amount, st = it.strategy || P.strategy;
+    const R = readRows(t), last = R && R.length ? R[R.length - 1] : null, prev = R && R.length > 1 ? R[R.length - 2] : null;
+    const ex = R && R.length > 80 ? an.expect(R, P, st, amount) : null;
+    const s = R && R.length >= 70 ? sig.signals(R.map((r) => ({ c: r.adj }))) : null;
+    const h = H.by.get(t) || null, peek = company.peek(t);
+    const stop = h && h.qty > 0 ? (h.stop ? { price: h.stop, method: 'manual' } : an.stopFor(h.avg, P, R)) : null;
+    // 새로 산다면: 지금 종가 기준 손절선과 살 수량
+    const entry = last ? last.close : null, nst = entry ? an.stopFor(entry, P, R) : null;
+    const size = entry && nst ? an.sizeFor(entry, nst.price, totalAmount * P.riskPct / 100, P) : null;
+    return {
+      ticker: t, watched: W.tickers.includes(t), amount, strategy: st, last, chg: last && prev ? last.close / prev.close - 1 : null,
+      late: last ? an.bizDaysBetween(last.date, store.lastSessionDate()) : null,
+      expect: ex ? { from: ex.from, to: ex.to, strat: strip(ex[st]), hold: ex.hold, all: Object.fromEntries(['ma', 'rsi', 'bb', 'macd'].map((k) => [k, strip(ex[k])])) } : null,
+      signals: s, holding: h ? { qty: h.qty, avg: h.avg, realized: h.realized, n: h.n, reasons: h.reasons, since: h.since } : null,
+      unreal: h && h.qty > 0 && last ? (last.close - h.avg) * h.qty : null, stop, below: !!(stop && last && last.close < stop.price),
+      sector: peek.sector, industry: peek.industry, line: peek.line, earn: earnSoon(peek, P), newBuy: nst ? { entry, stop: nst, size } : null,
+      issues: R ? an.checkRows(R) : [], hasData: !!R
+    };
+  });
+  const results = [...H.by.values()].flatMap((x) => x.results || []);
+  const px = {}; for (const t of new Set(trs.map((x) => x.ticker))) { const R = readRows(t); if (R) px[t] = new Map(R.map((r) => [r.date, r.close])); }
+  const bR = readRows(P.benchmark);
+  const fxOf = fxOfFactory(), fxNow = fxRows().length ? fxRows()[fxRows().length - 1] : null;
+  const year = new Date().getFullYear();
+  return {
+    prefs: P, totalAmount, rows, error: H.error || null, trades: trs,
+    reasons: an.reasonStats(results), twr: bR ? an.twr(trs, px, bR) : null,
+    tax: an.tax(trs, year, P, fxOf), fx: fxNow ? { date: fxNow.date, rate: fxNow.close } : null,
+    lastSession: store.lastSessionDate(), dataIssues: readCfg().dataIssues || null, backupAt: (readCfg().backupLast || null)
+  };
+}
+function strip(x) { if (!x) return null; const { eq, ...r } = x; return { ...r, tr: (x.tr || []).slice(-30) }; }
+ipcMain.handle('an:watch', () => watchData());
+ipcMain.handle('an:stock', (_e, t) => {
+  const P = readPrefs(), tk = String(t || '').toUpperCase().replace(/\.US$/, ''), R = readRows(tk);
+  const W = readWatchAll(), it = W.items[tk] || {}, amount = it.amount || P.amount;
+  const trs = readTrades().filter((x) => x.ticker === tk), H = tradesLib.holdings(readTrades()).by.get(tk) || null;
+  const total = W.tickers.reduce((a, x) => a + ((W.items[x] && W.items[x].amount) || P.amount), 0) || amount;
+  const last = R && R.length ? R[R.length - 1] : null;
+  const ex = R && R.length > 80 ? an.expect(R, P, it.strategy || P.strategy, amount) : null;
+  const stop = H && H.qty > 0 ? (H.stop ? { price: H.stop, method: 'manual' } : an.stopFor(H.avg, P, R)) : null;
+  const nst = last ? { pct: an.stopFor(last.close, P, R, 'pct'), atr: an.stopFor(last.close, P, R, 'atr') } : null;
+  const budget = total * P.riskPct / 100;
+  const bR = readRows(P.benchmark);
+  return {
+    ticker: tk, prefs: P, amount, strategy: it.strategy || P.strategy, watched: W.tickers.includes(tk), hasData: !!R,
+    rows: R ? an.adjRows(R.slice(-760)) : [], bench: bR ? bR.slice(-760).map((r) => ({ d: r.date, c: r.adj })) : [],
+    last, prev: R && R.length > 1 ? R[R.length - 2] : null, signals: R && R.length >= 70 ? sig.signals(R.map((r) => ({ c: r.adj }))) : null,
+    expect: ex ? { from: ex.from, to: ex.to, hold: ex.hold, all: Object.fromEntries(['ma', 'rsi', 'bb', 'macd'].map((k) => [k, strip(ex[k])])) } : null,
+    trades: trs, holding: H, stop, newStop: nst, budget,
+    size: nst ? { pct: an.sizeFor(last.close, nst.pct.price, budget, P), atr: nst.atr && nst.atr.method === 'atr' ? an.sizeFor(last.close, nst.atr.price, budget, P) : null } : null,
+    atr: R ? an.atr(R) : null, peek: company.peek(tk), earn: earnSoon(company.peek(tk), P), fx: fxOfFactory()(new Date().toISOString().slice(0, 10)),
+    issues: R ? an.checkRows(R) : []
+  };
+});
+ipcMain.handle('an:ensure', async (_e, t, force) => {
+  // 종목 상세를 처음 열 때 시세가 없으면 받아요 (보관함에 저장)
+  const s = normTicker(t);
+  const r = await store.ensure(dataDir(), s, fetchDaily, { force: !!force, full: !!force, historyDays: Math.round(settings().years * 365.25) });
+  const P = readPrefs(); const b = symOf(P.benchmark);
+  if (b) { try { await store.ensure(dataDir(), b, fetchDaily, { historyDays: Math.round(settings().years * 365.25) }); } catch (e) { /* 비교 지수 실패는 무시 */ } }
+  if (readTrades().length) { try { await store.ensure(dataDir(), FX_SYM, fetchDaily, { historyDays: Math.round(settings().years * 365.25) }); } catch (e) { /* 환율 실패는 무시 */ } }
+  return { status: r.status, error: r.error || null };
+});
+ipcMain.handle('co:get', (_e, t, force) => company.get(String(t), { force: !!force }));
+ipcMain.handle('co:peek', (_e, list) => (Array.isArray(list) ? list : []).slice(0, 300).map((t) => company.peek(String(t))));
+ipcMain.handle('an:search', () => {
+  // Ctrl+K 검색 후보: 관심·매매·보관함·스크리너 종목
+  const set = new Map();
+  const add = (t, why) => { const k = String(t).toUpperCase().replace(/\.US$/, ''); if (!set.has(k)) set.set(k, why); };
+  readWatch().forEach((t) => add(t, '관심')); readTrades().forEach((t) => add(t.ticker, '매매'));
+  try { store.list(dataDir()).forEach((x) => add(x.sym, '보관함')); } catch (e) { /* none */ }
+  try { JSON.parse(fs.readFileSync(path.join(__dirname, 'assets', 'universe.json'), 'utf8')).stocks.forEach((d) => add(d.t, d.n)); } catch (e) { /* none */ }
+  return [...set.entries()].filter(([t]) => t !== FX_SYM).map(([t, why]) => ({ t, why, name: (company.peek(t).line || '').slice(0, 0) }));
+});
+
+// ---------- 키움 거래내역·잔고 가져오기 ----------
+ipcMain.handle('kw:trades', async () => {
+  const r = await dialog.showOpenDialog(win, { title: '키움 해외주식 거래내역 파일 선택', filters: [{ name: '엑셀·CSV·텍스트', extensions: ['xlsx', 'xlsm', 'csv', 'txt', 'xls'] }], properties: ['openFile'] });
+  if (r.canceled || !r.filePaths[0]) return null;
+  const file = r.filePaths[0], buf = fs.readFileSync(file);
+  const p = kw.parseTrades(buf, file);
+  const cur = readTrades(), keys = new Set(cur.map(kw.tradeKey)), P = readPrefs();
+  const sigCache = new Map();
+  const reasonsFor = (t) => {
+    // 그날 켜져 있던 매수 신호를 미리 체크해 줘요 (전날 종가 기준)
+    if (t.side !== 'buy') return [];
+    let R = sigCache.get(t.ticker); if (R === undefined) { R = readRows(t.ticker); sigCache.set(t.ticker, R); }
+    if (!R) return [];
+    const upto = R.filter((x) => x.date < t.date); if (upto.length < 70) return [];
+    const s = sig.signals(upto.map((x) => ({ c: x.adj }))); const L = { ma: '이동평균', rsi: 'RSI', bb: '볼린저', macd: 'MACD' };
+    return Object.keys(s).filter((k) => s[k] === 'buy').map((k) => L[k]);
+  };
+  return { file: path.basename(file), found: p.found, skipped: p.skipped, rows: p.trades.map((t) => ({ ...t, dup: keys.has(kw.tradeKey(t)), reasons: reasonsFor(t), feeEst: an.fees(t.side, t.qty, t.price, P) })) };
+});
+ipcMain.handle('kw:holdings', async () => {
+  const r = await dialog.showOpenDialog(win, { title: '키움 해외주식 잔고 파일 선택', filters: [{ name: '엑셀·CSV·텍스트', extensions: ['xlsx', 'xlsm', 'csv', 'txt', 'xls'] }], properties: ['openFile'] });
+  if (r.canceled || !r.filePaths[0]) return null;
+  const k = kw.parseHoldings(fs.readFileSync(r.filePaths[0]), r.filePaths[0]);
+  const mine = new Map([...tradesLib.holdings(readTrades()).by.values()].map((h) => [h.ticker, h.qty]));
+  const all = [...new Set([...Object.keys(k), ...mine.keys()])].sort();
+  return { file: path.basename(r.filePaths[0]), rows: all.map((t) => ({ ticker: t, app: +(mine.get(t) || 0).toFixed(6), kiwoom: +(k[t] || 0).toFixed(6) })).filter((x) => x.app || x.kiwoom) };
+});
+
+// ---------- 백업 · 데이터 점검 ----------
+const BK_FILES = ['trades.csv', 'watchlist.json', 'prefs.json'];
+const bkDir = () => path.join(dataDir(), 'backup');
+function runBackup(force) {
+  const P = readPrefs(); if (!P.backup && !force) return null;
+  const today = new Date().toISOString().slice(0, 10), d = path.join(bkDir(), today);
+  if (!force && fs.existsSync(d)) return null;
+  fs.mkdirSync(d, { recursive: true }); let n = 0;
+  for (const f of BK_FILES) { const src = path.join(dataDir(), f); if (fs.existsSync(src)) { fs.copyFileSync(src, path.join(d, f)); n++; } }
+  // 오래된 백업 정리
+  const keep = an.addDays(today, -Math.max(1, P.backupDays));
+  for (const x of fs.readdirSync(bkDir())) if (/^\d{4}-\d{2}-\d{2}$/.test(x) && x < keep) { try { fs.rmSync(path.join(bkDir(), x), { recursive: true, force: true }); } catch (e) { /* skip */ } }
+  const c = readCfg(); c.backupLast = { time: new Date().toISOString(), files: n }; writeCfg(c);
+  return { date: today, files: n };
+}
+ipcMain.handle('bk:list', () => { try { return fs.readdirSync(bkDir()).filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x)).sort().reverse(); } catch (e) { return []; } });
+ipcMain.handle('bk:now', () => runBackup(true));
+ipcMain.handle('bk:restore', (_e, day) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(day))) throw new Error('날짜가 올바르지 않아요');
+  const d = path.join(bkDir(), day); if (!fs.existsSync(d)) throw new Error('그 날짜의 백업이 없어요');
+  runBackup(true); // 되돌리기 전 지금 상태도 백업
+  let n = 0; for (const f of BK_FILES) { const src = path.join(d, f); if (fs.existsSync(src)) { fs.copyFileSync(src, path.join(dataDir(), f)); n++; } }
+  return { restored: n };
+});
+function checkData(targets) {
+  const out = [];
+  for (const s of targets || autoTargets(autoCfg())) {
+    if (s === FX_SYM) continue;
+    let R = null; try { R = store.read(dataDir(), s); } catch (e) { /* skip */ }
+    if (!R) continue;
+    for (const i of an.checkRows(R)) out.push({ sym: s.replace(/\.US$/, ''), ...i });
+  }
+  const c = readCfg(); c.dataIssues = { time: new Date().toISOString(), checked: (targets || []).length, issues: out.slice(-40) }; writeCfg(c);
+  return c.dataIssues;
+}
+ipcMain.handle('dc:run', () => checkData(autoTargets(autoCfg())));
+
 // ---------- 자동 갱신 ----------
 const AUTO_DEF = { enabled: true, scope: 'watch', notify: true, tray: true, autostart: false };
 function autoCfg() { return { ...AUTO_DEF, ...(readCfg().auto || {}) }; }
@@ -281,8 +491,11 @@ function setStatus(s) { autoStatus = { ...s, next: nextAt, at: new Date().toISOS
 function autoTargets(cfg) {
   const L = store.list(dataDir());
   if (cfg.scope === 'all') return L.map((x) => x.sym);
-  const want = new Set(readWatch().concat(readTrades().map((t) => t.ticker)));
-  return [...want].map((t) => { try { return normTicker(t); } catch (e) { return null; } }).filter(Boolean);
+  const trs = readTrades();
+  const want = new Set(readWatch().concat(trs.map((t) => t.ticker), [readPrefs().benchmark]));
+  const out = [...want].map((t) => { try { return normTicker(t); } catch (e) { return null; } }).filter(Boolean);
+  if (trs.length) out.push(FX_SYM);
+  return out;
 }
 async function autoRefresh(manual) {
   const cfg = autoCfg();
@@ -292,7 +505,8 @@ async function autoRefresh(manual) {
     const dir = dataDir(), last = store.lastSessionDate();
     const targets = autoTargets(cfg);
     const stale = targets.filter((s) => { try { const r = store.read(dir, s); return !r || !r.length || r[r.length - 1].date < last; } catch (e) { return false; } });
-    if (!stale.length) { setStatus({ state: 'fresh', session: last, count: targets.length }); return autoStatus; }
+    try { runBackup(false); } catch (e) { /* 백업 실패는 다음에 다시 */ }
+    if (!stale.length) { checkData(targets); setStatus({ state: 'fresh', session: last, count: targets.length }); return autoStatus; }
     // 다른 컴퓨터가 갱신 중이면 기다려요 (15분 넘은 표시는 무시)
     try { const l = JSON.parse(fs.readFileSync(lockFile(), 'utf8')); if (l.host !== os.hostname() && Date.now() - Date.parse(l.time) < 15 * 60 * 1000) { setStatus({ state: 'other', session: last, host: l.host }); return autoStatus; } } catch (e) { /* no lock */ }
     atomicWrite(lockFile(), JSON.stringify({ host: os.hostname(), time: new Date().toISOString() }));
@@ -308,6 +522,7 @@ async function autoRefresh(manual) {
       }
     } finally { try { fs.unlinkSync(lockFile()); } catch (x) { /* ignore */ } }
     const c = readCfg(); c.autoLast = { time: new Date().toISOString(), checked: targets.length, updated: ok, failed: fails.length, yahoo: y, eodhd: e }; writeCfg(c);
+    checkData(targets);
     setStatus({ state: fails.length && !ok ? 'error' : 'done', session: last, updated: ok, failed: fails.length });
     if (changed.length) { sendAll('lib:changed', { syms: changed }); notifySignals(cfg); }
     return autoStatus;
@@ -327,10 +542,19 @@ function notifySignals(cfg) {
     if (b.length) buys.push(t + '(' + b.map((k) => SIG_LABEL[k]).join('·') + ')');
     if (d.length) sells.push(t + '(' + d.map((k) => SIG_LABEL[k]).join('·') + ')');
   }
-  c.lastSignals = now; writeCfg(c);
+  c.lastSignals = now;
+  // 손절선 아래로 마감한 보유 종목 (같은 날짜는 한 번만 알려요)
+  const P = readPrefs(), stops = [], sent = c.stopSent || {};
+  if (P.stopAlert) for (const h of holdingsNow()) {
+    if (!h.stop || !h.last || h.last.close >= h.stop.price) continue;
+    if (sent[h.ticker] === h.last.date) continue;
+    sent[h.ticker] = h.last.date; stops.push(h.ticker + ' $' + h.last.close.toFixed(2) + ' < 손절선 $' + h.stop.price.toFixed(2));
+  }
+  c.stopSent = sent; writeCfg(c);
+  if (stops.length) { const n2 = new Notification({ title: '모의투자 백테스터 · 손절선 아래', body: stops.join('\n') + '\n(종가 기준 · 키움에서 확인하세요)' }); n2.on('click', () => showWindow('today.html')); n2.show(); }
   if (!buys.length && !sells.length) return;
   const n = new Notification({ title: '모의투자 백테스터 · 새 신호', body: [buys.length ? '매수 ' + buys.join(', ') : '', sells.length ? '매도 ' + sells.join(', ') : ''].filter(Boolean).join('\n') + '\n(기본 설정 기준, 다음 거래일 시가)' });
-  n.on('click', () => showWindow('backtester.html', 'signals'));
+  n.on('click', () => showWindow('today.html'));
   n.show();
 }
 function scheduleAuto() {
@@ -457,7 +681,7 @@ function createWindow() {
       sandbox: true
     }
   });
-  win.loadFile(path.join(__dirname, 'src', 'backtester.html'));
+  win.loadFile(path.join(__dirname, 'src', 'today.html'));
   win.on('close', (e) => {
     if (!app.isQuitting && autoCfg().tray && tray) {
       e.preventDefault(); win.hide();

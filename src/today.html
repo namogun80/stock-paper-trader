@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>오늘 · 모의투자 백테스터</title>
+<link rel="stylesheet" href="common.css">
+</head>
+<body>
+<nav class="appnav" id="appnav" aria-label="화면 전환"></nav>
+<script src="nav.js"></script>
+<div class="band">
+  <div class="head"><div><h1>오늘 확인할 일</h1><p class="sub" id="sub">관심 종목과 보유 종목의 손절선, 새 신호, 실적 발표, 데이터 상태를 모았어요.</p></div><div class="row"><button type="button" id="refresh">지금 데이터 갱신</button></div></div>
+</div>
+<div class="band">
+  <div class="card">
+    <div class="metrics" id="kpi"></div>
+    <div class="scroll" style="margin-top:12px"><div id="acts"></div></div>
+    <p class="err" id="err"></p>
+    <p class="note">신호는 전날 종가로 계산하고 다음 거래일 시가 주문을 뜻해요. 살 수량은 손절됐을 때 손실(키움 수수료 포함)이 관심 투자 금액 합계의 설정 비율을 넘지 않게 계산해요. 주문은 키움(영웅문)에서 직접 넣어 주세요. 투자 자문이 아니에요.</p>
+  </div>
+</div>
+<script>
+{
+const U=window.U,$=id=>document.getElementById(id),esc=U.esc;
+let D=null;
+const ORD={stop:0,sell:1,buy:2,earn:3,data:4,none:5};
+function actions(){
+  const P=D.prefs,A=[];
+  for(const r of D.rows){
+    const s=r.signals||{},held=r.holding&&r.holding.qty>0;
+    if(!r.hasData){A.push({k:'none',t:r.ticker,tag:'<span class="c w">데이터</span>',txt:'아직 시세 CSV가 없어요',btn:`<button type="button" class="sm" data-get="${esc(r.ticker)}">데이터 받기</button>`});continue}
+    if(r.below)A.push({k:'stop',t:r.ticker,tag:'<span class="c s">손절</span>',txt:`종가 ${U.usd(r.last.close)}가 손절선 ${U.usd(r.stop.price)} 아래로 마감 (평균 단가 ${U.pct(r.last.close/r.holding.avg-1)}) · ${U.qty(r.holding.qty)} 보유`});
+    const buys=Object.keys(s).filter(k=>s[k]==='buy'),sells=Object.keys(s).filter(k=>s[k]==='sell');
+    if(held&&sells.length)A.push({k:'sell',t:r.ticker,tag:'<span class="c s">매도 신호</span>',txt:`${sells.map(k=>U.STN[k]).join('·')} 매도 · ${U.qty(r.holding.qty)} 보유, 평가손익 <span class="${U.cls(r.unreal)}">${U.usdS(r.unreal)}</span>`});
+    if(buys.length&&r.watched){const nb=r.newBuy,sz=nb&&nb.size;
+      const info=nb&&sz&&sz.qty>0?`살 수량 ${sz.qty}주, 지정가 ${U.usd(nb.entry)}, 손절 ${U.usd(nb.stop.price)} · 손절 시 ${U.usdS(-sz.loss)}`:nb&&sz?'손실 한도 안에서 살 수 있는 수량이 0주예요 (한도·손절 방식을 설정에서 확인)':'';
+      A.push({k:'buy',t:r.ticker,tag:'<span class="c b">매수 신호</span>',txt:`${buys.map(k=>U.STN[k]).join('·')} 매수${held?' (이미 보유 중)':''} · ${info}`,btn:sz&&sz.qty>0?`<button type="button" class="sm" data-copy="${esc(r.ticker)}">키움 주문 정보 복사</button>`:''})}
+    if(r.earn&&r.earn.soon)A.push({k:'earn',t:r.ticker,tag:'<span class="c h">실적</span>',txt:`${r.earn.date}${r.earn.estimate?' (예정)':''} 실적 발표 · ${r.earn.days===0?'오늘':r.earn.days+'거래일 뒤'} · 발표 전후로 신호가 흔들릴 수 있어요`});
+    if(r.late>=2)A.push({k:'data',t:r.ticker,tag:'<span class="c w">데이터</span>',txt:`<span class="st">마지막 데이터 ${r.last.date} · ${r.late}거래일 지남</span>`,btn:`<button type="button" class="sm" data-get="${esc(r.ticker)}">다시 받기</button>`});
+    for(const i of (r.issues||[]).slice(-2))A.push({k:'data',t:r.ticker,tag:'<span class="c w">데이터</span>',txt:`<span class="st">${i.type==='jump'?`${i.date} 하루 ${U.pct(i.change,0)} 변동 · 분할 미반영 의심, 다시 받기 권장`:`${i.from} ~ ${i.date} 사이 ${i.days}거래일 빠짐`}</span>`,btn:`<button type="button" class="sm" data-get="${esc(r.ticker)}" data-force="1">다시 받기</button>`});
+  }
+  return A.sort((a,b)=>ORD[a.k]-ORD[b.k]||(a.t<b.t?-1:1));
+}
+function render(){
+  const A=actions(),P=D.prefs,w=D.twr,tx=D.tax;
+  const n=k=>new Set(A.filter(a=>a.k===k).map(a=>a.t)).size;
+  const sb=D.rows.filter(r=>r.signals&&Object.values(r.signals).includes('buy')).length,ss=D.rows.filter(r=>r.signals&&Object.values(r.signals).includes('sell')).length;
+  $('kpi').innerHTML=[
+    ['손절선 아래',`<b class="${n('stop')?'dn':''}">${n('stop')}종목</b>`],
+    ['새 신호',`<b>매수 ${sb} · 매도 ${ss}</b>`],
+    ['실적 발표 임박',`<b>${n('earn')}종목</b>`],
+    [`내 계좌 vs ${esc(P.benchmark)}`,w?`<b class="${U.cls(w.mine-w.bench)}">${U.sgn(w.mine-w.bench,x=>(x*100).toFixed(1)+'%p')}</b><small>${U.pct(w.mine)} vs ${U.pct(w.bench)}</small>`:'<b>–</b><small>실제 매매 기록이 생기면 계산해요</small>'],
+    [`${tx.year}년 예상 세금`,`<b>${U.krw(tx.tax)}</b><small>${tx.missingFx?'환율 없는 매도 '+tx.missingFx+'건 제외':'공제까지 '+U.krw(tx.left)+' 남음'}</small>`]
+  ].map(([l,v])=>`<div class="m"><span>${l}</span>${v}</div>`).join('');
+  const last=D.rows.reduce((m,r)=>r.last&&r.last.date>m?r.last.date:m,'');
+  $('sub').textContent=`${last?last+' 종가 기준 · ':''}관심·보유 ${D.rows.length}종목${D.backupAt?' · 백업 '+D.backupAt.time.slice(5,16).replace('T',' '):''}`;
+  if(!D.rows.length){$('acts').innerHTML='<div class="empty">관심 종목이 아직 없어요. <a href="watch.html">관심 탭</a>에서 종목을 추가하거나, 추천·스크리너의 ☆를 눌러 주세요.</div>';return}
+  $('acts').innerHTML=A.length?`<table class="t"><thead><tr><th>종목</th><th>무엇</th><th>내용</th><th></th></tr></thead><tbody>${A.map(a=>`<tr><td>${U.tk(a.t)}</td><td>${a.tag}</td><td class="w">${a.txt}</td><td class="n">${a.btn||`<a href="stock.html?t=${encodeURIComponent(a.t)}"><button type="button" class="sm">상세 ↗</button></a>`}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">오늘은 손절·신호·실적·데이터 문제가 없어요.</div>';
+}
+async function load(){try{D=await window.api.anWatch();render()}catch(e){$('err').textContent=U.clean(e)}}
+$('acts').addEventListener('click',async e=>{
+  const c=e.target.closest('button[data-copy]'),g=e.target.closest('button[data-get]');
+  if(c){const r=D.rows.find(x=>x.ticker===c.dataset.copy),nb=r.newBuy;
+    const txt=`${r.ticker} 매수 ${nb.size.qty}주 · 지정가 $${nb.entry.toFixed(2)} · 손절가 $${nb.stop.price.toFixed(2)} (${nb.stop.method==='atr'?'ATR×'+D.prefs.atrMult:'−'+D.prefs.stopPct+'%'})`;
+    try{await navigator.clipboard.writeText(txt);c.textContent='복사했어요'}catch(x){c.textContent=txt}return}
+  if(g){g.disabled=true;g.textContent='받는 중…';try{await window.api.anEnsure(g.dataset.get,g.dataset.force==='1');await load()}catch(x){$('err').textContent=g.dataset.get+': '+U.clean(x);g.disabled=false;g.textContent='다시 받기'}}});
+$('refresh').addEventListener('click',async()=>{const b=$('refresh');b.disabled=true;try{await window.api.autoRun();await load()}catch(e){$('err').textContent=U.clean(e)}b.disabled=false});
+if(window.api){load();window.api.onLibChanged(load)}else $('acts').innerHTML='<div class="empty">데스크톱 앱에서 열어 주세요.</div>';
+}
+</script>
+</body>
+</html>

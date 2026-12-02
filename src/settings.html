@@ -26,14 +26,8 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:12px 0 0;font
 </style>
 </head>
 <body>
-<nav class="appnav" aria-label="화면 전환">
-  <span class="appname">모의투자 백테스터</span>
-  <a href="backtester.html" data-page="backtester">백테스터·추천</a>
-  <a href="screener.html" data-page="screener">S&amp;P 500 스크리너</a>
-  <a href="settings.html" data-page="settings">설정</a>
-  <span class="autost" id="autost" title="자동 데이터 갱신 상태"></span>
-  <span class="updbadge" id="updbadge" hidden></span>
-</nav>
+<nav class="appnav" id="appnav" aria-label="화면 전환"></nav>
+<script src="nav.js"></script>
 <style>
 .appnav{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:8px max(4vw,16px);background:var(--card);color:var(--ink);border-bottom:1px solid var(--line)}
 .appnav .appname{font:600 15px/1 "Space Grotesk","Noto Sans KR",sans-serif;margin-right:12px}
@@ -82,24 +76,9 @@ input[type=checkbox],input[type=radio]{border:0!important;accent-color:var(--buy
 .chip:not([aria-pressed=true]){background:var(--card)}
 .appnav a{border-radius:8px!important;font-size:14px}
 </style>
-<script>
-{
-  const page=location.pathname.split('/').pop().replace('.html','');
-  document.querySelectorAll('.appnav a').forEach(a=>{if(a.dataset.page===page)a.setAttribute('aria-current','page')});
-  if(window.api&&window.api.onUpdate){const b=document.getElementById('updbadge');
-    window.api.onUpdate(s=>{const t={available:'새 버전 v'+s.version,downloading:'업데이트 내려받는 중 '+(s.percent||0)+'%',downloaded:'재시작하면 v'+s.version+' 설치'}[s.status];
-      if(t){b.textContent=t;b.hidden=false}else if(s.status==='latest'||s.status==='error'){b.hidden=true}});
-    document.getElementById('updbadge').addEventListener('click',()=>window.api.checkUpdate());}
-  if(window.api&&window.api.autoGet){const el=document.getElementById('autost');let cfg=null,next=null;
-    const hm=iso=>{if(!iso)return'';const d=new Date(iso);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
-    const show=s=>{if(cfg&&!cfg.enabled){el.textContent='자동 갱신 꺼짐';return}const n=s.next||next;
-      el.textContent={fresh:`데이터 ${s.session||''} 기준 · 최신`,running:`데이터 받는 중 ${s.i}/${s.n}`,done:`데이터 ${s.session||''} 기준 · ${s.updated}종목 갱신${s.failed?` · 실패 ${s.failed}`:''}`,other:`다른 컴퓨터(${s.host})가 갱신 중`,error:'자동 갱신 실패 · 설정에서 확인'}[s.state]||'자동 갱신 대기';
-      if(n&&s.state!=='running')el.textContent+=` · 다음 확인 ${hm(n)}`};
-    window.api.autoGet().then(r=>{cfg=r.cfg;next=r.next;show(Object.assign({session:r.session},r.status))}).catch(()=>{});
-    window.api.onAuto(s=>{if(s.next)next=s.next;show(s)});}
-}
-</script>
 
+
+<style>.pf{display:grid;gap:8px;font-size:15px}.pf label{display:flex;flex-wrap:wrap;gap:6px;align-items:center;color:var(--ink);margin:0}.pf input[type=number],.pf select,.pf input[type=text]{min-height:38px;padding:4px 8px;border:.5px solid var(--line2);border-radius:8px;background:var(--card);color:var(--ink);font:inherit;font-size:15px;width:auto}.pf input[type=number]{width:100px}.pf .ck input{width:18px;height:18px}#bklist{min-height:38px}</style>
 <div class="band">
   <h1>설정</h1>
   <div class="card">
@@ -124,6 +103,50 @@ input[type=checkbox],input[type=radio]{border:0!important;accent-color:var(--buy
     <p class="note" id="ast"></p>
     <p class="note">미국 장이 끝나고 데이터가 반영되는 한국 시간 아침 7~8시 이후 첫 확인에서 받아요. 최신이면 요청하지 않아요. PC와 노트북을 함께 켜 두면 먼저 시작한 쪽이 받고, 다른 쪽은 드라이브로 동기화된 CSV를 써요.</p>
   </div>
+  <div class="card" id="pfc">
+    <h2>위험 관리</h2>
+    <div class="pf">
+      <label>손절선 <select id="p_stopMethod"><option value="pct">평균 단가 − 고정 비율 (미너비니·오닐)</option><option value="atr">평균 단가 − ATR(20일) × 배수 (터틀)</option></select></label>
+      <label>고정 비율 <input type="number" id="p_stopPct" min="1" max="50" step="0.5">%</label>
+      <label>ATR 배수 <input type="number" id="p_atrMult" min="0.5" max="10" step="0.5">배</label>
+      <label>1회 손실 한도 <input type="number" id="p_riskPct" min="0.1" max="20" step="0.1">% (관심 투자 금액 합계 기준, 살 수량 계산에 써요)</label>
+      <label>관심 종목 기본 투자 금액 $<input type="number" id="p_amount" min="1" step="100"></label>
+      <label>기본 전략 <select id="p_strategy"><option value="ma">이동평균 교차</option><option value="rsi">RSI</option><option value="bb">볼린저 밴드</option><option value="macd">MACD</option></select></label>
+      <label>전략 예상 기간 <select id="p_periodDays"><option value="182">최근 6개월</option><option value="365">최근 1년</option><option value="730">최근 2년</option><option value="1095">최근 3년</option></select></label>
+      <label class="ck"><input type="checkbox" id="p_stopAlert"> 종가가 손절선 아래로 마감하면 Windows 알림</label>
+      <label>실적 발표 <input type="number" id="p_earnWarnDays" min="0" max="20" step="1">거래일 전부터 주의 표시</label>
+    </div>
+  </div>
+  <div class="card">
+    <h2>증권사 · 키움증권</h2>
+    <div class="pf">
+      <label>매매 수수료 <input type="number" id="p_feePct" min="0" max="5" step="0.01">% <span class="note" style="display:inline">기본 0.25%(온라인). 이벤트 수수료를 받고 있으면 바꿔 주세요</span></label>
+      <label>매도 SEC Fee <input type="number" id="p_secFeePct" min="0" max="1" step="0.00001">%</label>
+      <label>슬리피지(전략 예상용) <input type="number" id="p_slipPct" min="0" max="2" step="0.01">%</label>
+    </div>
+    <p class="note">키움 거래내역 가져오기는 관심 탭 아래에 있어요. 거래내역 파일에 수수료·환율이 있으면 그 값을 그대로 써요.</p>
+  </div>
+  <div class="card">
+    <h2>비교 · 원화 · 세금</h2>
+    <div class="pf">
+      <label>비교 기준 <input type="text" id="p_benchmark" maxlength="12" style="width:90px" spellcheck="false"></label>
+      <label class="ck"><input type="checkbox" id="p_showKrw"> 원화 금액 함께 표시</label>
+      <label>세율 <input type="number" id="p_taxRate" min="0" max="60" step="0.1">% · 기본공제 <input type="number" id="p_taxDeduction" min="0" step="10000" style="width:130px">원</label>
+    </div>
+    <p class="note">해외주식 양도소득세: 1년 동안(결제일 기준) 실현한 이익에서 기본공제를 빼고 세율을 곱해요. 세법이 바뀌면 여기서 고쳐요. 추정치예요.</p>
+  </div>
+  <div class="card">
+    <h2>백업과 데이터 점검</h2>
+    <div class="pf">
+      <label class="ck"><input type="checkbox" id="p_backup"> 하루 1번 자동 백업 (매매 기록·관심 종목·설정)</label>
+      <label>보관 기간 <input type="number" id="p_backupDays" min="1" max="365" step="1">일</label>
+    </div>
+    <div class="row"><button type="button" id="bknow">지금 백업</button><select id="bklist" aria-label="백업 날짜"></select><button type="button" id="bkres">이 날짜로 되돌리기</button><button type="button" id="dcrun">데이터 점검</button></div>
+    <p class="note" id="bkst"></p>
+    <div id="dcout"></div>
+  </div>
+  <div class="row" style="justify-content:flex-end"><button type="button" id="pfdef">기본값으로</button><button type="button" class="pri" id="pfsave">위 설정 저장</button></div>
+  <p class="note" id="pfst" style="text-align:right"></p>
   <div class="card">
     <h2>시세 데이터 출처</h2>
     <label style="display:flex;gap:8px;align-items:center;color:var(--ink);font-size:15px;margin-bottom:8px"><input type="radio" name="src" value="yahoo" style="width:20px;min-height:20px"> Yahoo Finance 우선, 실패하면 EODHD (추천)</label>
@@ -194,6 +217,22 @@ else{
   $('gh').addEventListener('click',()=>window.api.openExternal('https://github.com/namogun80/stock-paper-trader/releases'));
   window.api.onUpdate(s=>{$('ust').textContent={checking:'확인 중…',latest:'최신 버전이에요',available:`새 버전 v${s.version}이 있어요`,downloading:`내려받는 중 ${s.percent||0}%`,downloaded:`v${s.version} 설치 준비됨 (재시작하면 설치)`,error:'확인 실패: '+(s.message||''),dev:'개발 모드라 확인하지 않아요'}[s.status]||s.status});
 }
+}
+
+// ---------- 공유 설정 (보관함 폴더의 prefs.json) ----------
+if(window.api&&window.api.pfGet){
+  const g=id=>document.getElementById(id),clean=e=>String(e&&e.message||e).replace(/^Error invoking remote method '[^']+': (Error: )?/,'');
+  let DEF={};
+  const fill=p=>{for(const k in p){const el=g('p_'+k);if(!el)continue;if(el.type==='checkbox')el.checked=!!p[k];else el.value=p[k]}};
+  const read=()=>{const o={};for(const k in DEF){const el=g('p_'+k);if(!el)continue;o[k]=el.type==='checkbox'?el.checked:el.type==='number'||el.tagName==='SELECT'&&/^\d+$/.test(el.value)?+el.value:el.value}return o};
+  window.api.pfGet().then(r=>{DEF=r.defaults;fill(r.prefs)});
+  g('pfsave').addEventListener('click',async()=>{try{fill(await window.api.pfSet(read()));g('pfst').textContent='저장했어요. 보관함 폴더에 저장돼서 다른 컴퓨터에도 적용돼요.'}catch(e){g('pfst').textContent=clean(e)}});
+  g('pfdef').addEventListener('click',()=>{fill(DEF);g('pfst').textContent='기본값을 채웠어요. ‘위 설정 저장’을 눌러야 적용돼요.'});
+  const bk=async()=>{const L=await window.api.bkList();g('bklist').innerHTML=L.length?L.map(d=>`<option>${d}</option>`).join(''):'<option value="">백업 없음</option>'};bk();
+  g('bknow').addEventListener('click',async()=>{try{const r=await window.api.bkNow();g('bkst').textContent=r?`${r.date} 백업했어요 (${r.files}개 파일).`:'백업할 파일이 없어요.';bk()}catch(e){g('bkst').textContent=clean(e)}});
+  g('bkres').addEventListener('click',async()=>{const d=g('bklist').value;if(!d)return;const b=g('bkres');if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent=d+' 상태로 되돌릴까요?';setTimeout(()=>{b.dataset.armed='';b.textContent='이 날짜로 되돌리기'},5000);return}
+    b.dataset.armed='';b.textContent='이 날짜로 되돌리기';try{const r=await window.api.bkRestore(d);g('bkst').textContent=`${d} 백업에서 ${r.restored}개 파일을 되돌렸어요. 되돌리기 전 상태도 오늘 날짜로 백업했어요.`;bk()}catch(e){g('bkst').textContent=clean(e)}});
+  g('dcrun').addEventListener('click',async()=>{g('dcout').innerHTML='<p class="note">점검 중…</p>';try{const r=await window.api.dcRun();g('dcout').innerHTML=`<p class="note">${r.checked}개 CSV 점검 · ${r.issues.length?`<b style="color:var(--acc)">확인 필요 ${r.issues.length}건</b>`:'문제 없음'}</p>`+r.issues.map(i=>`<p class="note">${i.sym}: ${i.type==='jump'?`${i.date} 하루 ${(i.change*100).toFixed(0)}% 변동 (분할 미반영 의심) — 오늘 탭이나 종목 상세에서 ‘다시 받기’`:`${i.from} ~ ${i.date} 사이 ${i.days}거래일 빠짐`}</p>`).join('')}catch(e){g('dcout').innerHTML='<p class="note">'+clean(e)+'</p>'}});
 }
 </script>
 </body>

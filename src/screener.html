@@ -66,14 +66,8 @@ details summary{cursor:pointer;color:var(--mut);font-size:14px}
 </style>
 </head>
 <body>
-<nav class="appnav" aria-label="화면 전환">
-  <span class="appname">모의투자 백테스터</span>
-  <a href="backtester.html" data-page="backtester">백테스터·추천</a>
-  <a href="screener.html" data-page="screener">S&amp;P 500 스크리너</a>
-  <a href="settings.html" data-page="settings">설정</a>
-  <span class="autost" id="autost" title="자동 데이터 갱신 상태"></span>
-  <span class="updbadge" id="updbadge" hidden></span>
-</nav>
+<nav class="appnav" id="appnav" aria-label="화면 전환"></nav>
+<script src="nav.js"></script>
 <style>
 .appnav{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:8px max(4vw,16px);background:var(--card);color:var(--ink);border-bottom:1px solid var(--line)}
 .appnav .appname{font:600 15px/1 "Space Grotesk","Noto Sans KR",sans-serif;margin-right:12px}
@@ -122,23 +116,7 @@ input[type=checkbox],input[type=radio]{border:0!important;accent-color:var(--buy
 .chip:not([aria-pressed=true]){background:var(--card)}
 .appnav a{border-radius:8px!important;font-size:14px}
 </style>
-<script>
-{
-  const page=location.pathname.split('/').pop().replace('.html','');
-  document.querySelectorAll('.appnav a').forEach(a=>{if(a.dataset.page===page)a.setAttribute('aria-current','page')});
-  if(window.api&&window.api.onUpdate){const b=document.getElementById('updbadge');
-    window.api.onUpdate(s=>{const t={available:'새 버전 v'+s.version,downloading:'업데이트 내려받는 중 '+(s.percent||0)+'%',downloaded:'재시작하면 v'+s.version+' 설치'}[s.status];
-      if(t){b.textContent=t;b.hidden=false}else if(s.status==='latest'||s.status==='error'){b.hidden=true}});
-    document.getElementById('updbadge').addEventListener('click',()=>window.api.checkUpdate());}
-  if(window.api&&window.api.autoGet){const el=document.getElementById('autost');let cfg=null,next=null;
-    const hm=iso=>{if(!iso)return'';const d=new Date(iso);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
-    const show=s=>{if(cfg&&!cfg.enabled){el.textContent='자동 갱신 꺼짐';return}const n=s.next||next;
-      el.textContent={fresh:`데이터 ${s.session||''} 기준 · 최신`,running:`데이터 받는 중 ${s.i}/${s.n}`,done:`데이터 ${s.session||''} 기준 · ${s.updated}종목 갱신${s.failed?` · 실패 ${s.failed}`:''}`,other:`다른 컴퓨터(${s.host})가 갱신 중`,error:'자동 갱신 실패 · 설정에서 확인'}[s.state]||'자동 갱신 대기';
-      if(n&&s.state!=='running')el.textContent+=` · 다음 확인 ${hm(n)}`};
-    window.api.autoGet().then(r=>{cfg=r.cfg;next=r.next;show(Object.assign({session:r.session},r.status))}).catch(()=>{});
-    window.api.onAuto(s=>{if(s.next)next=s.next;show(s)});}
-}
-</script>
+
 
 <div class="band">
   <h1 id="h1"></h1>
