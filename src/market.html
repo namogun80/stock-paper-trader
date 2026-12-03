@@ -62,12 +62,26 @@ const ST={on:['선호','b'],off:['회피','s'],mid:['중립','h'],info:['참고'
 const STG={lead:['선도','b'],in:['돈 들어오기 시작','b'],out:['빠지기 시작','s'],weak:['약세','s']};
 const CMP=[['SPY','S&P 500 (SPY)'],['QQQ','나스닥 100 (QQQ)'],['IWM','소형주 (IWM)'],['XLK','기술 (XLK)'],['XLC','통신 (XLC)'],['XLY','경기소비재 (XLY)'],['XLP','필수소비재 (XLP)'],['XLF','금융 (XLF)'],['XLV','헬스케어 (XLV)'],['XLI','산업재 (XLI)'],['XLE','에너지 (XLE)'],['XLB','소재 (XLB)'],['XLRE','부동산 (XLRE)'],['XLU','유틸리티 (XLU)'],['TLT','장기 국채 (TLT)'],['GLD','금 ETF (GLD)']];
 const PER={'1m':['1개월',31],'3m':['3개월',92],'1y':['1년',366],'5y':['5년',99999]};
-const fmt=(u,v)=>v==null||!isFinite(v)?'–':u==='pct'?v.toFixed(2)+'%':u==='pp'?(v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(2)+'%p':u==='num'?v.toFixed(1):u==='krw'?Math.round(v).toLocaleString('ko-KR')+'원':u==='usd'?'$'+v.toFixed(2):u==='usd0'?'$'+Math.round(v).toLocaleString('en-US'):u==='ratio'?v.toFixed(3):String(v);
+const fmt=(u,v)=>v==null||!isFinite(v)?'–':u==='won'?(v<0?'−₩':'₩')+Math.round(Math.abs(v)).toLocaleString('ko-KR'):u==='pct'?v.toFixed(2)+'%':u==='pp'?(v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(2)+'%p':u==='num'?v.toFixed(1):u==='krw'?Math.round(v).toLocaleString('ko-KR')+'원':u==='usd'?'$'+v.toFixed(2):u==='usd0'?'$'+Math.round(v).toLocaleString('en-US'):u==='ratio'?v.toFixed(3):String(v);
 const chgTxt=x=>x.diff?(x.d1m==null?'–':(x.d1m>0?'+':x.d1m<0?'−':'')+Math.abs(x.d1m).toFixed(2)+(x.unit==='num'?'':'%p')):U.pct(x.chg1m);
 const chgV=x=>x.diff?x.d1m:x.chg1m;
 const tag=s=>{const t=ST[s]||ST.info;return`<span class="c ${t[1]}" style="font-size:11px">${t[0]}</span>`};
 const spark=id=>{const s=D.series[id];if(!s||s.c.length<3)return'';const last=s.d[s.d.length-1],from=addD(last,-92);let i0=s.d.findIndex(d=>d>=from);if(i0<0)i0=0;const c=s.c.slice(i0);const lo=Math.min(...c),hi=Math.max(...c);const pts=c.map((v,i)=>`${(i/(c.length-1)*100).toFixed(1)},${(22-(v-lo)/((hi-lo)||1)*20).toFixed(1)}`).join(' ');return`<svg viewBox="0 0 100 24" width="100%" height="24" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="var(--mut)" stroke-width="1.2" vector-effect="non-scaling-stroke"/></svg>`};
 function addD(d,n){const t=new Date(d+'T00:00:00Z');t.setUTCDate(t.getUTCDate()+n);return t.toISOString().slice(0,10)}
+// ---------- 통화: 달러로 매겨지는 지표(유가·금·구리·비트코인)는 KRW일 때 그날 환율로 바꿔요 ----------
+const isUsd=x=>x.unit==='usd'||x.unit==='usd0';
+const krwOn=()=>U.isKrw()&&D&&D.series.KRW;
+function fxAt(d){const F=D.series.KRW;let lo=0,hi=F.d.length-1,a=-1;while(lo<=hi){const m=(lo+hi)>>1;if(F.d[m]<=d){a=m;lo=m+1}else hi=m-1}return a>=0?F.c[a]:F.c[0]}
+// 화면에 쓸 시리즈와 숫자 (KRW면 바꾼 값으로 다시 계산)
+function view(x){
+  const s=D.series[x.id];
+  if(!(isUsd(x)&&krwOn()))return{x,unit:x.unit,d:s.d,c:s.c};
+  const c=s.c.map((v,i)=>v*fxAt(s.d[i])),N=c.length,last=c[N-1],from=addD(s.d[N-1],-30);
+  let j=-1;for(let i=N-1;i>=0;i--)if(s.d[i]<=from){j=i;break}
+  const ma=n=>N>=n?c.slice(N-n).reduce((a,v)=>a+v,0)/n:null,y=c.slice(-252);
+  return{x:{...x,last,chg1m:j>=0?last/c[j]-1:null,ma50:ma(50),ma200:ma(200),lo52:Math.min(...y),hi52:Math.max(...y),krw:true},unit:'won',d:s.d,c};
+}
+const axisF=(u,v)=>{if(u!=='won')return fmt(u,v);const a=Math.abs(v);return a>=1e8?'₩'+(v/1e8).toFixed(2)+'억':a>=1e6?'₩'+Math.round(v/1e4).toLocaleString('ko-KR')+'만':a>=1e4?'₩'+(v/1e4).toFixed(1)+'만':fmt(u,v)};
 const nfor=x=>U.notesFor(NT,(x.keys||[]).concat(x.sym?[x.sym]:[]));
 
 function render(){
@@ -81,9 +95,9 @@ function render(){
     <div style="flex:1 1 280px;font-size:14px;line-height:1.6">${esc(D.text)}${macroN?` <a href="notes.html?id=${macroN.id}" style="color:var(--buy);text-decoration:none">관련 노트: ${esc(macroN.title)} ›</a>`:''}</div>
     <div class="mut" style="font-size:12px;flex-basis:100%">참고용 판단이에요. 매매 신호가 아니에요.${D.missing.length?` 받지 못한 지표: ${esc(D.missing.join(', '))}`:''}</div></div>`;
   $('ind').innerHTML=D.ind.map(x=>{if(x.missing)return`<div class="ic" style="cursor:default"><div class="hd"><span>${esc(x.name)}</span></div><div class="ds" style="margin-top:6px">데이터 없음</div></div>`;
-    const nn=nfor(x).length,cv=chgV(x);
+    const nn=nfor(x).length;x=view(x).x;const cv=chgV(x),u=x.krw?'won':x.unit;
     return`<button type="button" class="ic" data-id="${x.id}" aria-pressed="${sel===x.id}"><div class="hd"><span>${esc(x.name)}</span>${tag(x.state)}</div>
-      <div class="v">${x.unit==='ratio'?`<span class="${U.cls(cv)}">${chgTxt(x)}</span> <small class="mut">1개월</small>`:`${fmt(x.unit,x.last)} <small class="${U.cls(cv)}">${chgTxt(x)}</small>`}</div>${spark(x.id)}
+      <div class="v">${x.unit==='ratio'?`<span class="${U.cls(cv)}">${chgTxt(x)}</span> <small class="mut">1개월</small>`:`${fmt(u,x.last)} <small class="${U.cls(cv)}">${chgTxt(x)}</small>`}</div>${spark(x.id)}
       <div class="ds">${esc(x.why)}</div><div class="ft">${nn?`<b>노트 ${nn}</b>`:'<span>노트 없음</span>'}<span>${sel===x.id?'접기 ‹':'누르면 자세히 ›'}</span></div></button>`}).join('');
   drawDet();
   // 섹터
@@ -100,33 +114,34 @@ function render(){
 
 // ---------- 지표 상세 ----------
 function drawDet(){
-  const x=sel&&D.ind.find(i=>i.id===sel);
-  if(!x||x.missing){$('det').hidden=true;return}
+  const x0=sel&&D.ind.find(i=>i.id===sel);
+  if(!x0||x0.missing){$('det').hidden=true;return}
+  const V=view(x0),x=V.x,u=V.unit;
   if(cmp==null)cmp=x.cmp;
   const s=D.series[x.id],last=s.d[s.d.length-1],nts=nfor(x);
   const pos=x.hi52>x.lo52?(x.last-x.lo52)/(x.hi52-x.lo52):0.5;
   const above=(m)=>m==null?null:x.last>m;
   const cr=corr(x,cmp);
   $('det').hidden=false;
-  $('det').innerHTML=`<div class="row" style="align-items:baseline;gap:8px 14px"><h3 style="margin:0">${esc(x.name)} <span class="mut" style="font-size:13px;font-weight:400">${esc(x.sym||'')}</span></h3><span style="font-size:20px;font-weight:500">${x.unit==='ratio'?fmt('ratio',x.last):fmt(x.unit,x.last)} <span class="${U.cls(chgV(x))}" style="font-size:13px;font-weight:400">${chgTxt(x)} 1개월</span></span>${tag(x.state)}
+  $('det').innerHTML=`<div class="row" style="align-items:baseline;gap:8px 14px"><h3 style="margin:0">${esc(x.name)} <span class="mut" style="font-size:13px;font-weight:400">${esc(x.sym||'')}</span></h3><span style="font-size:20px;font-weight:500">${fmt(u,x.last)} <span class="${U.cls(chgV(x))}" style="font-size:13px;font-weight:400">${chgTxt(x)} 1개월</span></span>${tag(x.state)}
       <span class="seg" style="margin-left:auto">${Object.entries(PER).map(([k,[l]])=>`<button type="button" class="sm" data-per="${k}" aria-pressed="${per===k}">${l}</button>`).join('')}<button type="button" class="sm" data-close aria-label="닫기">✕</button></span></div>
     <div class="tools"><span><span class="lgd" style="border-top:2px solid var(--buy)"></span>${esc(x.name)}</span>
       <label><span class="lgd" style="border-top:1px dashed var(--mut)"></span>비교 <select id="cmp"><option value="">없음</option>${CMP.map(([t,l])=>`<option value="${t}"${t===cmp?' selected':''}>${esc(l)}</option>`).join('')}</select></label>
       <label><input type="checkbox" data-ma="m50"${showMa.m50?' checked':''}> 50일 평균 <span style="color:var(--gain)">—</span></label>
       <label><input type="checkbox" data-ma="m200"${showMa.m200?' checked':''}> 200일 평균 <span style="color:var(--warn)">—</span></label>
-      <span>비교선은 시작점을 맞춰 그려요</span></div>
+      <span>비교선은 시작점을 맞춰 그려요${x.krw?' · 원화 값은 그날 환율로 바꿨어요':''}</span></div>
     <div id="chart"><div id="tipc"></div></div>
     <div class="metrics" style="margin-top:10px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">
-      <div class="m"><span>1년 범위에서 지금 위치</span><b style="font-size:15px">${fmt(x.unit,x.lo52)} ~ ${fmt(x.unit,x.hi52)}</b><div class="pos"><span style="left:${Math.min(98,Math.max(0,pos*100)).toFixed(0)}%"></span></div><small>${pos>.8?'최고가 근처':pos<.2?'최저가 근처':pos>.55?'가운데보다 위':pos<.45?'가운데보다 아래':'가운데쯤'} (${Math.round(pos*100)}% 위치)</small></div>
-      <div class="m"><span>추세</span><b style="font-size:15px">${x.ma200==null?'200일 데이터 부족':above(x.ma50)&&above(x.ma200)?'50일·200일 평균 위':!above(x.ma50)&&!above(x.ma200)?'50일·200일 평균 아래':above(x.ma200)?'200일 평균 위 · 50일 아래':'50일 위 · 200일 평균 아래'}</b><small>50일 ${fmt(x.unit,x.ma50)} · 200일 ${fmt(x.unit,x.ma200)}${x.ma50&&x.ma200?(x.ma50>x.ma200?' · 상승 추세':' · 하락 추세'):''}</small></div>
-      <div class="m"><span>${x.state==='info'?'판단에 쓰지 않아요':`왜 ‘${ST[x.state][0]}’인가`}</span><b style="font-size:14px;font-weight:400;line-height:1.5">${esc(x.why)}</b><small>기준: ${esc(x.crit)}</small></div>
+      <div class="m"><span>1년 범위에서 지금 위치</span><b style="font-size:15px">${fmt(u,x.lo52)} ~ ${fmt(u,x.hi52)}</b><div class="pos"><span style="left:${Math.min(98,Math.max(0,pos*100)).toFixed(0)}%"></span></div><small>${pos>.8?'최고가 근처':pos<.2?'최저가 근처':pos>.55?'가운데보다 위':pos<.45?'가운데보다 아래':'가운데쯤'} (${Math.round(pos*100)}% 위치)</small></div>
+      <div class="m"><span>추세</span><b style="font-size:15px">${x.ma200==null?'200일 데이터 부족':above(x.ma50)&&above(x.ma200)?'50일·200일 평균 위':!above(x.ma50)&&!above(x.ma200)?'50일·200일 평균 아래':above(x.ma200)?'200일 평균 위 · 50일 아래':'50일 위 · 200일 평균 아래'}</b><small>50일 ${fmt(u,x.ma50)} · 200일 ${fmt(u,x.ma200)}${x.ma50&&x.ma200?(x.ma50>x.ma200?' · 상승 추세':' · 하락 추세'):''}</small></div>
+      <div class="m"><span>${x.state==='info'?'판단에 쓰지 않아요':`왜 ‘${ST[x.state][0]}’인가`}</span><b style="font-size:14px;font-weight:400;line-height:1.5">${esc(x.why)}</b><small>기준: ${esc(x.crit)}${x.krw&&x.state!=='info'?' (달러 가격 기준)':''}</small></div>
       <div class="m"><span>비교 종목과 같이 움직였나</span><b style="font-size:15px">${cmp&&cr!=null?`${esc(cmp)}와 상관 ${cr.toFixed(2)}`:'–'}</b><small>${cmp&&cr!=null?`최근 1년 일별 ${x.diff?'변화':'수익률'} 기준 · ${cr>=.5?'꽤 같이 움직여요':cr>=.2?'조금 같이 움직여요':cr>-.2?'거의 따로 움직여요':'반대로 움직이는 편이에요'}`:'비교 종목을 고르면 보여요'}</small></div></div>
     <div class="row nl" style="margin-top:10px;font-size:14px;align-items:center"><b style="font-weight:500;margin-right:6px">관련 노트</b>${nts.length?nts.map(n=>`<a href="notes.html?id=${encodeURIComponent(n.id)}">${esc(n.title)} ›</a>`).join(''):'<span class="mut">아직 없어요</span>'}<a href="notes.html?new=1&link=${encodeURIComponent((x.keys||[])[0]||x.sym||'')}&tag=${encodeURIComponent('거시')}" style="margin-left:auto;margin-right:0"><button type="button" class="sm">+ 이 지표로 노트 쓰기</button></a></div>`;
-  drawChart(x);
+  drawChart(x,V);
 }
 function maArr(c,n){const o=new Array(c.length).fill(null);let s=0;for(let i=0;i<c.length;i++){s+=c[i];if(i>=n)s-=c[i-n];if(i>=n-1)o[i]=s/n}return o}
-function drawChart(x){
-  const s=D.series[x.id],N=s.d.length,last=s.d[N-1],from=addD(last,-PER[per][1]);
+function drawChart(x,V){
+  V=V||view(x);const s=V,N=s.d.length,last=s.d[N-1],from=addD(last,-PER[per][1]);
   let i0=s.d.findIndex(d=>d>=from);if(i0<0)i0=0;
   const d=s.d.slice(i0),c=s.c.slice(i0),m50=maArr(s.c,50).slice(i0),m200=maArr(s.c,200).slice(i0);
   let cv=null;
@@ -139,7 +154,7 @@ function drawChart(x){
   const ticks=[0,1,2,3].map(k=>lo+(hi-lo)*(.08+.28*k));
   const nT=Math.min(6,d.length),xt=[...Array(nT)].map((_,k)=>Math.round(k*(d.length-1)/Math.max(1,nT-1)));
   const lab=i=>per==='5y'?d[i].slice(0,7):d[i].slice(5);
-  const svg=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(x.name)} ${PER[per][0]} 그래프">${ticks.map(v=>`<line x1="${L}" x2="${W-R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--line)" stroke-width=".5"/><text x="${L-6}" y="${(Y(v)+4).toFixed(1)}" text-anchor="end" font-size="11" fill="var(--mut)">${esc(fmt(x.unit==='ratio'?'ratio':x.unit,v))}</text>`).join('')}
+  const svg=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(x.name)} ${PER[per][0]} 그래프">${ticks.map(v=>`<line x1="${L}" x2="${W-R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--line)" stroke-width=".5"/><text x="${L-6}" y="${(Y(v)+4).toFixed(1)}" text-anchor="end" font-size="11" fill="var(--mut)">${esc(axisF(V.unit,v))}</text>`).join('')}
     ${xt.map(i=>`<text x="${X(i).toFixed(1)}" y="${H-6}" font-size="11" fill="var(--mut)" text-anchor="${i===0?'start':i===d.length-1?'end':'middle'}">${lab(i)}</text>`).join('')}
     ${cv?line(cv,'stroke="var(--mut)" stroke-width="1" stroke-dasharray="4 3"'):''}${showMa.m200?line(m200,'stroke="var(--warn)" stroke-width="1"'):''}${showMa.m50?line(m50,'stroke="var(--gain)" stroke-width="1"'):''}${line(c,'stroke="var(--buy)" stroke-width="1.8"')}
     <line id="hl" x1="0" x2="0" y1="${T}" y2="${H-B}" stroke="var(--line2)" stroke-width=".8" visibility="hidden"/><circle id="hd" r="3.5" fill="var(--buy)" visibility="hidden"/></svg>`;
@@ -148,7 +163,7 @@ function drawChart(x){
   sv.addEventListener('mousemove',e=>{const r=sv.getBoundingClientRect(),px=(e.clientX-r.left)*W/r.width;const i=Math.max(0,Math.min(d.length-1,Math.round((px-L)/(W-L-R)*(d.length-1))));
     const hl=sv.querySelector('#hl'),hd=sv.querySelector('#hd');hl.setAttribute('x1',X(i));hl.setAttribute('x2',X(i));hl.setAttribute('visibility','visible');hd.setAttribute('cx',X(i));hd.setAttribute('cy',Y(c[i]));hd.setAttribute('visibility','visible');
     const ci=cv&&cv[i]!=null&&cv.find(v=>v!=null)?cv[i]/cv.find(v=>v!=null)-1:null;
-    tp.innerHTML=`${esc(d[i])} · ${esc(fmt(x.unit,c[i]))}${ci!=null?`<br><span class="mut">${esc(cmp)} 기간 시작부터 ${U.pct(ci)}</span>`:''}`;tp.style.display='block';
+    tp.innerHTML=`${esc(d[i])} · ${esc(fmt(V.unit,c[i]))}${ci!=null?`<br><span class="mut">${esc(cmp)} 기간 시작부터 ${U.pct(ci)}</span>`:''}`;tp.style.display='block';
     const lx=(X(i)/W)*r.width;tp.style.left=(lx>r.width/2?lx-tp.offsetWidth-10:lx+10)+'px';tp.style.top='8px'});
   sv.addEventListener('mouseleave',()=>{tp.style.display='none';sv.querySelector('#hl').setAttribute('visibility','hidden');sv.querySelector('#hd').setAttribute('visibility','hidden')});
 }
@@ -163,7 +178,8 @@ $('ind').addEventListener('click',e=>{const b=e.target.closest('button[data-id]'
 $('det').addEventListener('click',e=>{const p=e.target.closest('button[data-per]');if(p){per=p.dataset.per;drawDet();return}if(e.target.closest('button[data-close]')){sel=null;render()}});
 $('det').addEventListener('change',e=>{if(e.target.id==='cmp'){cmp=e.target.value||'';drawDet()}const m=e.target.dataset&&e.target.dataset.ma;if(m){showMa[m]=e.target.checked;drawDet()}});
 $('sort').addEventListener('click',e=>{const b=e.target.closest('button[data-k]');if(!b)return;sortK=b.dataset.k;$('sort').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));render()});
-new ResizeObserver(()=>{if(sel&&D){const x=D.ind.find(i=>i.id===sel);if(x&&!x.missing)drawChart(x)}}).observe($('det'));
+new ResizeObserver(()=>{if(sel&&D){const x=D.ind.find(i=>i.id===sel);if(x&&!x.missing)drawChart(view(x).x,view(x))}}).observe($('det'));
+document.addEventListener('ccychange',()=>{if(D)render()});
 
 async function load(refresh){
   $('err').textContent='';
