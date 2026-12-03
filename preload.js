@@ -31,6 +31,7 @@ contextBridge.exposeInMainWorld('api', {
   pfGet: () => ipcRenderer.invoke('pf:get'),
   pfSet: (o) => ipcRenderer.invoke('pf:set', o),
   anWatch: () => ipcRenderer.invoke('an:watch'),
+  fxLatest: () => ipcRenderer.invoke('fx:latest'),
   anStock: (t) => ipcRenderer.invoke('an:stock', t),
   anEnsure: (t, force) => ipcRenderer.invoke('an:ensure', t, force),
   anSearch: () => ipcRenderer.invoke('an:search'),

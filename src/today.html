@@ -35,7 +35,7 @@ function actions(){
     const buys=Object.keys(s).filter(k=>s[k]==='buy'),sells=Object.keys(s).filter(k=>s[k]==='sell');
     if(held&&sells.length)A.push({k:'sell',t:r.ticker,tag:'<span class="c s">매도 신호</span>',txt:`${sells.map(k=>U.STN[k]).join('·')} 매도 · ${U.qty(r.holding.qty)} 보유, 평가손익 <span class="${U.cls(r.unreal)}">${U.usdS(r.unreal)}</span>`});
     if(buys.length&&r.watched){const nb=r.newBuy,sz=nb&&nb.size;
-      const info=nb&&sz&&sz.qty>0?`살 수량 ${sz.qty}주, 지정가 ${U.usd(nb.entry)}, 손절 ${U.usd(nb.stop.price)} · 손절 시 ${U.usdS(-sz.loss)}`:nb&&sz?'손실 한도 안에서 살 수 있는 수량이 0주예요 (한도·손절 방식을 설정에서 확인)':'';
+      const info=nb&&sz&&sz.qty>0?`살 수량 ${sz.qty}주, 지정가 ${U.usdRaw(nb.entry)}, 손절 ${U.usdRaw(nb.stop.price)} · 손절 시 ${U.usdS(-sz.loss)}`:nb&&sz?'손실 한도 안에서 살 수 있는 수량이 0주예요 (한도·손절 방식을 설정에서 확인)':'';
       A.push({k:'buy',t:r.ticker,tag:'<span class="c b">매수 신호</span>',txt:`${buys.map(k=>U.STN[k]).join('·')} 매수${held?' (이미 보유 중)':''} · ${info}`,btn:sz&&sz.qty>0?`<button type="button" class="sm" data-copy="${esc(r.ticker)}">키움 주문 정보 복사</button>`:''})}
     if(r.earn&&r.earn.soon)A.push({k:'earn',t:r.ticker,tag:'<span class="c h">실적</span>',txt:`${r.earn.date}${r.earn.estimate?' (예정)':''} 실적 발표 · ${r.earn.days===0?'오늘':r.earn.days+'거래일 뒤'} · 발표 전후로 신호가 흔들릴 수 있어요`});
     if(r.late>=2)A.push({k:'data',t:r.ticker,tag:'<span class="c w">데이터</span>',txt:`<span class="st">마지막 데이터 ${r.last.date} · ${r.late}거래일 지남</span>`,btn:`<button type="button" class="sm" data-get="${esc(r.ticker)}">다시 받기</button>`});
@@ -69,6 +69,7 @@ $('acts').addEventListener('click',async e=>{
     try{await navigator.clipboard.writeText(txt);c.textContent='복사했어요'}catch(x){c.textContent=txt}return}
   if(g){g.disabled=true;g.textContent='받는 중…';try{await window.api.anEnsure(g.dataset.get,g.dataset.force==='1');await load()}catch(x){$('err').textContent=g.dataset.get+': '+U.clean(x);g.disabled=false;g.textContent='다시 받기'}}});
 $('refresh').addEventListener('click',async()=>{const b=$('refresh');b.disabled=true;try{await window.api.autoRun();await load()}catch(e){$('err').textContent=U.clean(e)}b.disabled=false});
+document.addEventListener('ccychange',()=>{try{render()}catch(e){}});
 if(window.api){load();window.api.onLibChanged(load)}else $('acts').innerHTML='<div class="empty">데스크톱 앱에서 열어 주세요.</div>';
 }
 </script>

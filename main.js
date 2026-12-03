@@ -408,6 +408,14 @@ function whyOf(R) {
 }
 function strip(x) { if (!x) return null; const { eq, ...r } = x; return { ...r, tr: (x.tr || []).slice(-30) }; }
 ipcMain.handle('an:watch', () => watchData());
+// 상단 통화 선택용 최신 원/달러 환율 (없으면 한 번 받아요)
+ipcMain.handle('fx:latest', async () => {
+  let R = fxRows();
+  const stale = !R.length || an.bizDaysBetween(R[R.length - 1].date, store.lastSessionDate()) > 1;
+  if (stale) { try { await store.ensure(dataDir(), FX_SYM, fetchDaily, { historyDays: Math.round(settings().years * 365.25) }); R = fxRows(); } catch (e) { /* 저장된 값으로 */ } }
+  const L = R.length ? R[R.length - 1] : null;
+  return L ? { date: L.date, rate: L.close } : null;
+});
 ipcMain.handle('an:stock', (_e, t) => {
   const P = readPrefs(), tk = String(t || '').toUpperCase().replace(/\.US$/, ''), R = readRows(tk);
   const W = readWatchAll(), it = W.items[tk] || {}, amount = it.amount || P.amount;

@@ -6,10 +6,20 @@
   const U = (window.U = {});
   U.esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   U.clean = (e) => String((e && e.message) || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
-  U.usd = (v, d = 2) => (v == null || !isFinite(v) ? '–' : (v < 0 ? '−$' : '$') + Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }));
+  // ---------- 통화 (상단 USD | KRW) ----------
+  U.FX = null; // {date, rate}
+  U.ccy = () => { try { return localStorage.getItem('ccy') === 'KRW' ? 'KRW' : 'USD'; } catch (e) { return 'USD'; } };
+  U.isKrw = () => U.ccy() === 'KRW' && U.FX && U.FX.rate > 0;
+  // 달러 그대로 (주문가·체결가처럼 키움에 그대로 넣는 값)
+  U.usdRaw = (v, d = 2) => (v == null || !isFinite(v) ? '–' : (v < 0 ? '−$' : '$') + Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }));
+  // 선택한 통화로 (KRW면 최신 환율로 환산)
+  U.usd = (v, d = 2) => (U.isKrw() && v != null && isFinite(v) ? U.krw(v * U.FX.rate) : U.usdRaw(v, d));
   U.usd0 = (v) => U.usd(v, 0);
+  U.short = (v) => { if (v == null || !isFinite(v)) return '–'; if (!U.isKrw()) return U.usdRaw(v, 0); const k = v * U.FX.rate, a = Math.abs(k), sg = k < 0 ? '−' : ''; return a >= 1e8 ? sg + '₩' + (a / 1e8).toFixed(2) + '억' : a >= 1e4 ? sg + '₩' + (a / 1e4).toFixed(a >= 1e6 ? 0 : 1) + '만' : U.krw(k); };
+  U.cur = () => (U.isKrw() ? '₩' : '$');
   U.sgn = (v, f) => (v == null || !isFinite(v) ? '–' : (v > 0 ? '+' : v < 0 ? '−' : '') + f(Math.abs(v)));
-  U.usdS = (v, d = 0) => U.sgn(v, (x) => '$' + x.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }));
+  U.usdS = (v, d = 0) => (U.isKrw() && v != null && isFinite(v) ? U.sgn(v * U.FX.rate, (x) => '₩' + Math.round(x).toLocaleString('ko-KR')) : U.sgn(v, (x) => '$' + x.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d })));
+  U.shortS = (v) => (v == null || !isFinite(v) ? '–' : (v > 0 ? '+' : '') + U.short(v));
   U.krw = (v) => (v == null || !isFinite(v) ? '–' : (v < 0 ? '−₩' : '₩') + Math.round(Math.abs(v)).toLocaleString('ko-KR'));
   U.pct = (v, d = 1) => U.sgn(v, (x) => (x * 100).toFixed(d) + '%');
   U.cls = (v) => (v == null || !isFinite(v) ? '' : v > 0 ? 'up' : v < 0 ? 'dn' : '');
@@ -45,11 +55,12 @@
   U.today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
   if (!nav) return;
   nav.innerHTML = '<span class="appname">모의투자 백테스터</span>' + PAGES.map(([p, l]) => `<a href="${p}.html" data-page="${p}"${p === page || (page === 'stock' && false) ? ' aria-current="page"' : ''}>${l}</a>`).join('') +
-    '<button type="button" class="qk" id="qkbtn" title="티커 검색">티커 검색 Ctrl+K</button><span class="autost" id="autost"></span><span class="updbadge" id="updbadge" hidden></span>';
+    '<span class="ccy" role="group" aria-label="통화"><button type="button" data-ccy="USD">USD</button><button type="button" data-ccy="KRW">KRW</button></span><span class="fxr" id="fxr"></span><button type="button" class="qk" id="qkbtn" title="티커 검색">티커 검색 Ctrl+K</button><span class="autost" id="autost"></span><span class="updbadge" id="updbadge" hidden></span>';
   const css = document.createElement('style');
   css.textContent = '.qkbox{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.35);display:flex;align-items:flex-start;justify-content:center;padding-top:12vh}.qkbox>div{background:var(--card);color:var(--ink);border-radius:12px;width:min(520px,92vw);padding:12px;border:.5px solid var(--line)}.qkbox input{width:100%;min-height:42px;font-size:16px;padding:6px 10px;border:.5px solid var(--line2);border-radius:8px;background:var(--card);color:var(--ink)}.qkbox ul{list-style:none;margin:8px 0 0;padding:0;max-height:50vh;overflow:auto}.qkbox li{padding:8px 10px;border-radius:8px;cursor:pointer;display:flex;justify-content:space-between;gap:8px;font-size:14px}.qkbox li[aria-selected=true],.qkbox li:hover{background:var(--neutralbg)}.qkbox li small{color:var(--mut)}.qkbox p{font-size:12px;color:var(--mut);margin:8px 2px 0}' +
     '.shelp{margin-top:12px}.shelp summary{cursor:pointer;font-size:14px;color:var(--mut);min-height:30px}.shelp-b{font-size:14px;padding-top:6px}.shelp-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}.shelp-g>div>div{margin-top:4px}.shelp-g small{font-size:12px;color:var(--mut);font-weight:400}.shelp-g .mut{font-size:13px;color:var(--mut)}.shelp .c{font-size:12px;padding:2px 8px;border-radius:8px;white-space:nowrap;display:inline-block}.shelp .c.buy{background:var(--accbg);color:var(--buy)}.shelp .c.sell{background:var(--dangerbg);color:var(--acc)}' +
-    '.appnav .qk{margin-left:auto;font-size:13px;color:var(--mut);min-height:32px;padding:2px 10px;border:.5px solid var(--line2);border-radius:8px;background:transparent}.appnav .autost{margin-left:8px;font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:36vw}';
+    '.appnav .ccy{margin-left:auto;display:inline-flex;border:.5px solid var(--line2);border-radius:8px;overflow:hidden}.appnav .ccy button{border:none;border-radius:0;min-height:30px;padding:2px 10px;font-size:13px;background:transparent;color:var(--ink);cursor:pointer}.appnav .ccy button[aria-pressed=true]{background:var(--ink);color:var(--card)}.appnav .fxr{font-size:12px;color:var(--mut);margin:0 8px;white-space:nowrap}' +
+    '.appnav .qk{font-size:13px;color:var(--mut);min-height:32px;padding:2px 10px;border:.5px solid var(--line2);border-radius:8px;background:transparent}.appnav .autost{margin-left:8px;font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:36vw}';
   document.head.appendChild(css);
   // ---------- Ctrl+K ----------
   let box = null, cands = null, sel = 0;
@@ -83,6 +94,12 @@
   function closeQK() { if (box) { box.remove(); box = null; } }
   document.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); openQK(); } else if (e.key === 'Escape') closeQK(); });
   document.getElementById('qkbtn').addEventListener('click', openQK);
+  // ---------- 통화 선택 ----------
+  const drawCcy = () => { nav.querySelectorAll('[data-ccy]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.ccy === U.ccy())); const f = document.getElementById('fxr'); f.textContent = U.FX ? `${U.FX.rate.toLocaleString('ko-KR', { maximumFractionDigits: 1 })}원/$ · ${U.FX.date.slice(5)}` : (U.ccy() === 'KRW' ? '환율 불러오는 중…' : ''); f.title = '원/달러 일별 종가 (Yahoo, 보관함에 저장)'; };
+  const fire = () => document.dispatchEvent(new CustomEvent('ccychange', { detail: { ccy: U.ccy() } }));
+  nav.querySelector('.ccy').addEventListener('click', (e) => { const b = e.target.closest('[data-ccy]'); if (!b) return; try { localStorage.setItem('ccy', b.dataset.ccy); } catch (x) { /* none */ } drawCcy(); fire(); });
+  drawCcy();
+  if (window.api && window.api.fxLatest) window.api.fxLatest().then((r) => { if (r) { U.FX = r; drawCcy(); if (U.ccy() === 'KRW') fire(); } else drawCcy(); }).catch(() => {});
   // ---------- 업데이트·자동 갱신 상태 ----------
   if (window.api && window.api.onUpdate) {
     const b = document.getElementById('updbadge');
