@@ -31,7 +31,7 @@ function actions(){
   for(const r of D.rows){
     const s=r.signals||{},held=r.holding&&r.holding.qty>0;
     if(!r.hasData){A.push({k:'none',t:r.ticker,tag:'<span class="c w">데이터</span>',txt:'아직 시세 CSV가 없어요',btn:`<button type="button" class="sm" data-get="${esc(r.ticker)}">데이터 받기</button>`});continue}
-    if(r.below)A.push({k:'stop',t:r.ticker,tag:'<span class="c s">손절</span>',txt:`종가 ${U.usd(r.last.close)}가 손절선 ${U.usd(r.stop.price)} 아래로 마감 (평균 단가 ${U.pct(r.last.close/r.holding.avg-1)}) · ${U.qty(r.holding.qty)} 보유`});
+    if(r.below)A.push({k:'stop',t:r.ticker,tag:'<span class="c warn">⚠ 손절</span>',txt:`종가 ${U.usd(r.last.close)}가 손절선 ${U.usd(r.stop.price)} 아래로 마감 (평균 단가 ${U.pct(r.last.close/r.holding.avg-1)}) · ${U.qty(r.holding.qty)} 보유`});
     const buys=Object.keys(s).filter(k=>s[k]==='buy'),sells=Object.keys(s).filter(k=>s[k]==='sell');
     if(held&&sells.length)A.push({k:'sell',t:r.ticker,tag:'<span class="c s">매도 신호</span>',txt:`${sells.map(k=>U.STN[k]).join('·')} 매도 · ${U.qty(r.holding.qty)} 보유, 평가손익 <span class="${U.cls(r.unreal)}">${U.usdS(r.unreal)}</span>`});
     if(buys.length&&r.watched){const nb=r.newBuy,sz=nb&&nb.size;
@@ -42,7 +42,7 @@ function actions(){
     for(const i of (r.issues||[]).slice(-2))A.push({k:'data',t:r.ticker,tag:'<span class="c w">데이터</span>',txt:`<span class="st">${i.type==='jump'?`${i.date} 하루 ${U.pct(i.change,0)} 변동 · 분할 미반영 의심, 다시 받기 권장`:`${i.from} ~ ${i.date} 사이 ${i.days}거래일 빠짐`}</span>`,btn:`<button type="button" class="sm" data-get="${esc(r.ticker)}" data-force="1">다시 받기</button>`});
   }
   const l=D.kw&&D.kw.last;if(l&&l.mismatch)for(const m of l.mismatch)A.push({k:'data',t:m.ticker,tag:'<span class="c w">키움</span>',txt:`키움 잔고 ${U.qty(m.kiwoom)}가 앱 기록(${U.qty(m.app)})과 달라요`,btn:'<a href="watch.html#kwa"><button type="button" class="sm">관심 탭에서 맞추기</button></a>'});
-  if(l&&l.added&&Date.now()-Date.parse(l.time)<86400000)A.push({k:'data',t:'키움',tag:'<span class="c b">키움</span>',txt:`새 체결 ${l.added}건을 매매 기록에 자동으로 더했어요 (${l.time.slice(5,16).replace('T',' ')})`,btn:'<a href="watch.html#kwa"><button type="button" class="sm">보기</button></a>'});
+  if(l&&l.added&&Date.now()-Date.parse(l.time)<86400000)A.push({k:'data',t:'키움',tag:'<span class="c watch">키움</span>',txt:`새 체결 ${l.added}건을 매매 기록에 자동으로 더했어요 (${l.time.slice(5,16).replace('T',' ')})`,btn:'<a href="watch.html#kwa"><button type="button" class="sm">보기</button></a>'});
   return A.sort((a,b)=>ORD[a.k]-ORD[b.k]||(a.t<b.t?-1:1));
 }
 function render(){

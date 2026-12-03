@@ -13,7 +13,7 @@
 .ic .hd{display:flex;justify-content:space-between;gap:6px;font-size:12px;color:var(--mut)}
 .ic .v{font-size:19px;font-weight:500;margin-top:2px}.ic .v small{font-size:13px;font-weight:400}
 .ic .ds{font-size:12px;color:var(--mut);line-height:1.45;min-height:2.9em}
-.ic .ft{font-size:11px;margin-top:4px;display:flex;justify-content:space-between;color:var(--mut)}.ic .ft b{font-weight:400;color:var(--buy)}
+.ic .ft{font-size:11px;margin-top:4px;display:flex;justify-content:space-between;color:var(--mut)}.ic .ft b{font-weight:400;color:var(--link)}
 .c.i{color:var(--mut);border:.5px solid var(--line2)}
 .gauge{display:flex;height:12px;border-radius:6px;overflow:hidden;margin:8px 0 4px;max-width:420px;background:var(--neutralbg)}
 .gauge span{display:block}
@@ -24,10 +24,10 @@
 .seg{display:inline-flex;gap:4px;flex-wrap:wrap}.seg button[aria-pressed=true]{background:var(--ink);color:var(--card)}
 #chart{position:relative}#chart svg{display:block;width:100%;height:auto}
 #tipc{position:absolute;pointer-events:none;background:var(--card);border:.5px solid var(--line2);border-radius:6px;padding:4px 8px;font-size:12px;white-space:nowrap;display:none}
-.pos{position:relative;height:8px;background:var(--line);border-radius:4px;margin:6px 0 2px}.pos span{position:absolute;top:-3px;width:3px;height:14px;background:var(--buy);border-radius:2px}
-.nl a{color:var(--buy);text-decoration:none;margin-right:12px}
+.pos{position:relative;height:8px;background:var(--line);border-radius:4px;margin:6px 0 2px}.pos span{position:absolute;top:-3px;width:3px;height:14px;background:var(--ink);border-radius:2px}
+.nl a{color:var(--link);text-decoration:none;margin-right:12px}
 .styl{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
-tr.best{background:var(--accbg)}
+tr.best{background:var(--bestbg)}
 .lgd{display:inline-block;width:14px;vertical-align:middle;margin-right:2px}
 </style>
 </head>
@@ -63,7 +63,8 @@ const STG={lead:['선도','b'],in:['돈 들어오기 시작','b'],out:['빠지�
 const CMP=[['SPY','S&P 500 (SPY)'],['QQQ','나스닥 100 (QQQ)'],['IWM','소형주 (IWM)'],['XLK','기술 (XLK)'],['XLC','통신 (XLC)'],['XLY','경기소비재 (XLY)'],['XLP','필수소비재 (XLP)'],['XLF','금융 (XLF)'],['XLV','헬스케어 (XLV)'],['XLI','산업재 (XLI)'],['XLE','에너지 (XLE)'],['XLB','소재 (XLB)'],['XLRE','부동산 (XLRE)'],['XLU','유틸리티 (XLU)'],['TLT','장기 국채 (TLT)'],['GLD','금 ETF (GLD)']];
 const PER={'1m':['1개월',31],'3m':['3개월',92],'1y':['1년',366],'5y':['5년',99999]};
 const fmt=(u,v)=>v==null||!isFinite(v)?'–':u==='won'?(v<0?'−₩':'₩')+Math.round(Math.abs(v)).toLocaleString('ko-KR'):u==='pct'?v.toFixed(2)+'%':u==='pp'?(v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(2)+'%p':u==='num'?v.toFixed(1):u==='krw'?Math.round(v).toLocaleString('ko-KR')+'원':u==='usd'?'$'+v.toFixed(2):u==='usd0'?'$'+Math.round(v).toLocaleString('en-US'):u==='ratio'?v.toFixed(3):String(v);
-const chgTxt=x=>x.diff?(x.d1m==null?'–':(x.d1m>0?'+':x.d1m<0?'−':'')+Math.abs(x.d1m).toFixed(2)+(x.unit==='num'?'':'%p')):U.pct(x.chg1m);
+const chgTxt=x=>(chgV(x)>0?'▲ ':chgV(x)<0?'▼ ':'')+chgTxt0(x).replace(/^[+−-]/,'');
+const chgTxt0=x=>x.diff?(x.d1m==null?'–':(x.d1m>0?'+':x.d1m<0?'−':'')+Math.abs(x.d1m).toFixed(2)+(x.unit==='num'?'':'%p')):U.pct(x.chg1m);
 const chgV=x=>x.diff?x.d1m:x.chg1m;
 const tag=s=>{const t=ST[s]||ST.info;return`<span class="c ${t[1]}" style="font-size:11px">${t[0]}</span>`};
 const spark=id=>{const s=D.series[id];if(!s||s.c.length<3)return'';const last=s.d[s.d.length-1],from=addD(last,-92);let i0=s.d.findIndex(d=>d>=from);if(i0<0)i0=0;const c=s.c.slice(i0);const lo=Math.min(...c),hi=Math.max(...c);const pts=c.map((v,i)=>`${(i/(c.length-1)*100).toFixed(1)},${(22-(v-lo)/((hi-lo)||1)*20).toFixed(1)}`).join(' ');return`<svg viewBox="0 0 100 24" width="100%" height="24" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="var(--mut)" stroke-width="1.2" vector-effect="non-scaling-stroke"/></svg>`};
@@ -92,7 +93,7 @@ function render(){
     <div style="flex:1 1 260px"><div class="mut" style="font-size:12px">지금 시장 분위기 · ${esc(D.asof||'')} 종가 기준</div><div style="font-size:22px;font-weight:500">${{on:'위험 선호 쪽',off:'위험 회피 쪽',mid:'중립'}[mood]} <span class="mut" style="font-size:14px;font-weight:400">· 지표 ${tot}개 중 선호 ${n.on} · 중립 ${n.mid} · 회피 ${n.off}</span></div>
       <div class="gauge" role="img" aria-label="선호 ${n.on}, 중립 ${n.mid}, 회피 ${n.off}"><span style="flex:${n.on};background:var(--buy)"></span><span style="flex:${n.mid};background:var(--line2)"></span><span style="flex:${n.off};background:var(--acc)"></span></div>
       <div class="mut" style="font-size:12px;display:flex;justify-content:space-between;max-width:420px"><span>위험 선호</span><span>위험 회피</span></div></div>
-    <div style="flex:1 1 280px;font-size:14px;line-height:1.6">${esc(D.text)}${macroN?` <a href="notes.html?id=${macroN.id}" style="color:var(--buy);text-decoration:none">관련 노트: ${esc(macroN.title)} ›</a>`:''}</div>
+    <div style="flex:1 1 280px;font-size:14px;line-height:1.6">${esc(D.text)}${macroN?` <a href="notes.html?id=${macroN.id}" style="color:var(--link);text-decoration:none">관련 노트: ${esc(macroN.title)} ›</a>`:''}</div>
     <div class="mut" style="font-size:12px;flex-basis:100%">참고용 판단이에요. 매매 신호가 아니에요.${D.missing.length?` 받지 못한 지표: ${esc(D.missing.join(', '))}`:''}</div></div>`;
   $('ind').innerHTML=D.ind.map(x=>{if(x.missing)return`<div class="ic" style="cursor:default"><div class="hd"><span>${esc(x.name)}</span></div><div class="ds" style="margin-top:6px">데이터 없음</div></div>`;
     const nn=nfor(x).length;x=view(x).x;const cv=chgV(x),u=x.krw?'won':x.unit;
@@ -109,7 +110,7 @@ function render(){
   const IN=D.mine.filter(m=>m.stage==='lead'||m.stage==='in'),OUT=D.mine.filter(m=>m.stage==='out'||m.stage==='weak'),NO=D.mine.filter(m=>!m.stage);
   const li=a=>a.map(m=>`${U.tk(m.t)} <span class="mut">(${esc(m.sector)})</span>`).join(', ');
   $('mine').innerHTML=D.mine.length?`<div style="font-size:14px;line-height:1.9">${IN.length?`<div><span class="c b">돈 들어오는 섹터</span> ${li(IN)}</div>`:''}${OUT.length?`<div><span class="c s">돈 빠지는 섹터</span> ${li(OUT)}</div>`:''}${NO.length?`<div><span class="c h">섹터 ETF 없음</span> ${li(NO)}</div>`:''}</div><p class="note" style="margin-top:4px">관심 탭 ‘분야’ 칸 옆에도 같은 색 점(●)으로 표시해요.</p>`:'<div class="mut" style="font-size:14px">관심·보유 종목의 분야 정보가 아직 없어요. 종목 정보를 받으면 여기에 보여요.</div>';
-  $('phase').innerHTML=`<table class="t" style="min-width:560px"><thead><tr><th>국면</th><th>특징</th><th>강한 섹터</th><th>지금과 겹침</th></tr></thead><tbody>${D.phases.map(p=>`<tr${p.best?' class="best"':''}><td>${p.best?`<b style="font-weight:500">${esc(p.k)}</b> <span style="font-size:11px;color:var(--buy)">지금과 가장 비슷</span>`:esc(p.k)}</td><td>${esc(p.d)}</td><td>${p.s.map(t=>esc((D.sectors.find(s=>s.t===t)||{}).name||t)).join(', ')}</td><td>${p.best?`<b style="font-weight:500">${p.hit} / ${p.s.length}</b>`:`${p.hit} / ${p.s.length}`}</td></tr>`).join('')}</tbody></table>`;
+  $('phase').innerHTML=`<table class="t" style="min-width:560px"><thead><tr><th>국면</th><th>특징</th><th>강한 섹터</th><th>지금과 겹침</th></tr></thead><tbody>${D.phases.map(p=>`<tr${p.best?' class="best"':''}><td>${p.best?`<b style="font-weight:500">${esc(p.k)}</b> <span style="font-size:11px;color:var(--best)">지금과 가장 비슷</span>`:esc(p.k)}</td><td>${esc(p.d)}</td><td>${p.s.map(t=>esc((D.sectors.find(s=>s.t===t)||{}).name||t)).join(', ')}</td><td>${p.best?`<b style="font-weight:500">${p.hit} / ${p.s.length}</b>`:`${p.hit} / ${p.s.length}`}</td></tr>`).join('')}</tbody></table>`;
 }
 
 // ---------- 지표 상세 ----------
@@ -125,9 +126,9 @@ function drawDet(){
   $('det').hidden=false;
   $('det').innerHTML=`<div class="row" style="align-items:baseline;gap:8px 14px"><h3 style="margin:0">${esc(x.name)} <span class="mut" style="font-size:13px;font-weight:400">${esc(x.sym||'')}</span></h3><span style="font-size:20px;font-weight:500">${fmt(u,x.last)} <span class="${U.cls(chgV(x))}" style="font-size:13px;font-weight:400">${chgTxt(x)} 1개월</span></span>${tag(x.state)}
       <span class="seg" style="margin-left:auto">${Object.entries(PER).map(([k,[l]])=>`<button type="button" class="sm" data-per="${k}" aria-pressed="${per===k}">${l}</button>`).join('')}<button type="button" class="sm" data-close aria-label="닫기">✕</button></span></div>
-    <div class="tools"><span><span class="lgd" style="border-top:2px solid var(--buy)"></span>${esc(x.name)}</span>
+    <div class="tools"><span><span class="lgd" style="border-top:2px solid var(--ink)"></span>${esc(x.name)}</span>
       <label><span class="lgd" style="border-top:1px dashed var(--mut)"></span>비교 <select id="cmp"><option value="">없음</option>${CMP.map(([t,l])=>`<option value="${t}"${t===cmp?' selected':''}>${esc(l)}</option>`).join('')}</select></label>
-      <label><input type="checkbox" data-ma="m50"${showMa.m50?' checked':''}> 50일 평균 <span style="color:var(--gain)">—</span></label>
+      <label><input type="checkbox" data-ma="m50"${showMa.m50?' checked':''}> 50일 평균 <span style="color:var(--link)">—</span></label>
       <label><input type="checkbox" data-ma="m200"${showMa.m200?' checked':''}> 200일 평균 <span style="color:var(--warn)">—</span></label>
       <span>비교선은 시작점을 맞춰 그려요${x.krw?' · 원화 값은 그날 환율로 바꿨어요':''}</span></div>
     <div id="chart"><div id="tipc"></div></div>
@@ -156,8 +157,8 @@ function drawChart(x,V){
   const lab=i=>per==='5y'?d[i].slice(0,7):d[i].slice(5);
   const svg=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(x.name)} ${PER[per][0]} 그래프">${ticks.map(v=>`<line x1="${L}" x2="${W-R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--line)" stroke-width=".5"/><text x="${L-6}" y="${(Y(v)+4).toFixed(1)}" text-anchor="end" font-size="11" fill="var(--mut)">${esc(axisF(V.unit,v))}</text>`).join('')}
     ${xt.map(i=>`<text x="${X(i).toFixed(1)}" y="${H-6}" font-size="11" fill="var(--mut)" text-anchor="${i===0?'start':i===d.length-1?'end':'middle'}">${lab(i)}</text>`).join('')}
-    ${cv?line(cv,'stroke="var(--mut)" stroke-width="1" stroke-dasharray="4 3"'):''}${showMa.m200?line(m200,'stroke="var(--warn)" stroke-width="1"'):''}${showMa.m50?line(m50,'stroke="var(--gain)" stroke-width="1"'):''}${line(c,'stroke="var(--buy)" stroke-width="1.8"')}
-    <line id="hl" x1="0" x2="0" y1="${T}" y2="${H-B}" stroke="var(--line2)" stroke-width=".8" visibility="hidden"/><circle id="hd" r="3.5" fill="var(--buy)" visibility="hidden"/></svg>`;
+    ${cv?line(cv,'stroke="var(--mut)" stroke-width="1" stroke-dasharray="4 3"'):''}${showMa.m200?line(m200,'stroke="var(--warn)" stroke-width="1"'):''}${showMa.m50?line(m50,'stroke="var(--link)" stroke-width="1"'):''}${line(c,'stroke="var(--ink)" stroke-width="1.8"')}
+    <line id="hl" x1="0" x2="0" y1="${T}" y2="${H-B}" stroke="var(--line2)" stroke-width=".8" visibility="hidden"/><circle id="hd" r="3.5" fill="var(--ink)" visibility="hidden"/></svg>`;
   const ch=$('chart');ch.innerHTML='<div id="tipc"></div>'+svg;
   const sv=ch.querySelector('svg'),tp=$('tipc');
   sv.addEventListener('mousemove',e=>{const r=sv.getBoundingClientRect(),px=(e.clientX-r.left)*W/r.width;const i=Math.max(0,Math.min(d.length-1,Math.round((px-L)/(W-L-R)*(d.length-1))));

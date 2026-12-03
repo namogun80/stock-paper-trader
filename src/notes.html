@@ -11,10 +11,10 @@
 @media(max-width:760px){.nwrap{grid-template-columns:1fr}}
 .tagf{display:flex;flex-wrap:wrap;gap:4px;margin:10px 0}.tagf button{min-height:26px;padding:0 8px;font-size:12px;border-radius:8px}.tagf button[aria-pressed=true]{background:var(--ink);color:var(--card)}
 .nlist{display:flex;flex-direction:column;gap:2px;font-size:14px}
-.nlist button{all:unset;cursor:pointer;padding:8px 10px;border-radius:8px;display:block}.nlist button:hover{background:var(--neutralbg)}.nlist button[aria-current=true]{background:var(--accbg)}
+.nlist button{all:unset;cursor:pointer;padding:8px 10px;border-radius:8px;display:block}.nlist button:hover{background:var(--neutralbg)}.nlist button[aria-current=true]{background:var(--linkbg)}
 .nlist b{font-weight:500;display:block}.nlist small{font-size:12px;color:var(--mut)}
 .chips{display:flex;flex-wrap:wrap;gap:4px;font-size:12px;align-items:center}.chips a{text-decoration:none}
-.body{font-size:15px;line-height:1.75;max-width:80ch}.body h3,.body h4,.body h5{margin:14px 0 6px;font-weight:500}.body ul,.body ol{padding-left:22px;margin:6px 0}.body p{margin:0 0 8px}.body table.t{margin:6px 0}.body code{font-size:13px;background:var(--neutralbg);padding:1px 5px;border-radius:4px}.body a{color:var(--buy)}
+.body{font-size:15px;line-height:1.75;max-width:80ch}.body h3,.body h4,.body h5{margin:14px 0 6px;font-weight:500}.body ul,.body ol{padding-left:22px;margin:6px 0}.body p{margin:0 0 8px}.body table.t{margin:6px 0}.body code{font-size:13px;background:var(--neutralbg);padding:1px 5px;border-radius:4px}.body a{color:var(--link)}
 .ed{display:grid;gap:8px}.ed .three{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px}
 .ed label{font-size:12px;color:var(--mut);display:flex;flex-direction:column;gap:2px}
 .ed textarea{min-height:300px;font:inherit;font-size:14px;line-height:1.6;padding:8px;border:.5px solid var(--line2);border-radius:8px;background:var(--card);color:var(--ink);resize:vertical}
@@ -45,7 +45,7 @@ const U=window.U,$=id=>document.getElementById(id),esc=U.esc;
 let L=[],cur=null,edit=null,tagF='',dirty=false;
 const qs=new URLSearchParams(location.search);
 const isInd=s=>/[\^=]/.test(s)||/^DX-Y/.test(s);
-const linkChip=s=>isInd(s)?`<a href="market.html" class="c b">${esc(s)}</a>`:/^[A-Z][A-Z0-9.\-]{0,9}$/.test(s)?`<a href="stock.html?t=${encodeURIComponent(s)}" class="c b">${esc(s)}</a>`:`<span class="c b">${esc(s)}</span>`;
+const linkChip=s=>isInd(s)?`<a href="market.html" class="c watch">${esc(s)}</a>`:/^[A-Z][A-Z0-9.\-]{0,9}$/.test(s)?`<a href="stock.html?t=${encodeURIComponent(s)}" class="c watch">${esc(s)}</a>`:`<span class="c watch">${esc(s)}</span>`;
 const d10=s=>String(s||'').slice(0,10);
 
 function drawList(){

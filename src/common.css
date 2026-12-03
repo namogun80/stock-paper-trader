@@ -1,11 +1,10 @@
 /* 오늘·관심·종목 상세 화면 공통 스타일 (시안과 같은 색·글꼴·테두리) */
-:root{color-scheme:light dark;
+:root{color-scheme:light dark;--up:light-dark(#d1342b,#ff7b72);--down:light-dark(#1d5fbf,#7cb0f2);--best:light-dark(#7246c4,#b89cf5);--link:light-dark(#0b7a69,#4fd1b8);--warn:light-dark(#9a6400,#e8b04a);--upbg:light-dark(rgba(209,52,43,.11),rgba(255,123,114,.18));--downbg:light-dark(rgba(29,95,191,.11),rgba(124,176,242,.18));--bestbg:light-dark(rgba(114,70,196,.12),rgba(184,156,245,.2));--linkbg:light-dark(rgba(11,122,105,.10),rgba(79,209,184,.16));--buy:var(--up);--acc:var(--down);--gain:var(--up);--accbg:var(--upbg);--dangerbg:var(--downbg);--zone:light-dark(rgba(29,95,191,.07),rgba(124,176,242,.12));
   --bg:light-dark(#f5f4f0,#1c1c1b);--ink:light-dark(#1f1f1e,#ececea);--mut:light-dark(#6b6a66,#a3a29c);--card:light-dark(#ffffff,#262625);
   --line:light-dark(#e4e2dc,#3b3b39);--line2:light-dark(#cfcdc6,#4a4a47);
-  --acc:light-dark(#c5352c,#f2837b);--buy:light-dark(#185fa5,#78b4ee);--gain:light-dark(#2e7d32,#81c784);--warn:light-dark(#9a6400,#e8b04a);
-  --accbg:light-dark(rgba(55,138,221,.12),rgba(55,138,221,.22));--dangerbg:light-dark(rgba(226,75,74,.12),rgba(226,75,74,.22));--neutralbg:light-dark(#efeee9,#2f2f2d);
+  --neutralbg:light-dark(#efeee9,#2f2f2d);
   --bh:light-dark(#a09e98,#77766f);
-  --sans:system-ui,-apple-system,"Segoe UI","Malgun Gothic","맑은 고딕","Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+  --sans:system-ui,-apple-system,"Segoe UI","Malgun Gothic","맑은 고딕","Apple SD Gothic Neo","Noto Sans KR",sans-serif}:root[data-color=us]{--up:light-dark(#18794e,#4cc38a);--down:light-dark(#c4322b,#ff7b72);--upbg:light-dark(rgba(24,121,78,.11),rgba(76,195,138,.18));--downbg:light-dark(rgba(196,50,43,.11),rgba(255,123,114,.18));--zone:light-dark(rgba(196,50,43,.07),rgba(255,123,114,.12))}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 var(--sans);overflow-x:clip;word-break:keep-all;-webkit-font-smoothing:antialiased}
 .band{padding:clamp(18px,3vw,32px) max(4vw,16px);max-width:1320px;margin:0 auto}
@@ -16,7 +15,7 @@ h3{font-size:16px;line-height:1.4;font-weight:500;margin:0}
 b,strong{font-weight:500}
 .sub{color:var(--mut);margin:0;font-size:15px;max-width:80ch}
 .note{font-size:13px;color:var(--mut);margin:8px 0 0}
-.err{color:var(--acc);font-size:14px;margin:6px 0 0}
+.err{color:var(--warn);font-size:14px;margin:6px 0 0}
 .card{background:var(--card);border:.5px solid var(--line);border-radius:12px;padding:1rem 1.25rem}
 .grid{display:grid;gap:14px}
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;align-items:start}
@@ -24,12 +23,12 @@ b,strong{font-weight:500}
 .head .r{font-size:12px;color:var(--mut)}
 input,select,button,textarea{font:inherit;font-size:14px;color:var(--ink)}
 input,select,textarea{min-height:36px;padding:4px 8px;border:.5px solid var(--line2);border-radius:8px;background:var(--card)}
-input[type=checkbox],input[type=radio]{min-height:auto;accent-color:var(--buy);width:16px;height:16px;vertical-align:-3px}
+input[type=checkbox],input[type=radio]{min-height:auto;accent-color:var(--link);width:16px;height:16px;vertical-align:-3px}
 button{min-height:36px;padding:4px 12px;border:.5px solid var(--line2);border-radius:8px;background:transparent;cursor:pointer}
 button:hover{background:var(--neutralbg)}
 button.pri,button[aria-pressed=true]{background:var(--ink);color:var(--card);border-color:var(--ink)}
 button.sm{min-height:28px;padding:0 8px;font-size:12px}
-:focus-visible{outline:2px solid var(--buy);outline-offset:2px}
+:focus-visible{outline:2px solid var(--link);outline-offset:2px}
 .metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
 .m{background:var(--neutralbg);border-radius:8px;padding:10px 12px}
 .m span{display:block;font-size:12px;color:var(--mut)}
@@ -47,9 +46,9 @@ table.t tr.rw{cursor:pointer}table.t tr.rw:hover{background:var(--bg)}
 table.t tr.det>td{background:var(--neutralbg);white-space:normal;padding:12px}
 .c{font-size:12px;padding:2px 8px;border-radius:8px;white-space:nowrap;display:inline-block;line-height:1.5}
 .c.buy,.c.b{background:var(--accbg);color:var(--buy)}.c.sell,.c.s{background:var(--dangerbg);color:var(--acc)}.c.hold,.c.h{background:var(--neutralbg);color:var(--ink)}.c.wait,.c.w{color:var(--mut)}
-.c.rec{background:var(--dangerbg);color:var(--acc)}.c.watch{background:var(--accbg);color:var(--buy)}
+.c.rec{background:var(--upbg);color:var(--up)}.c.watch{background:var(--linkbg);color:var(--link)}.c.best{background:var(--bestbg);color:var(--best)}.c.warn{background:light-dark(rgba(154,100,0,.12),rgba(232,176,74,.18));color:var(--warn)}
 .up,.g{color:var(--gain)}.dn,.r{color:var(--acc)}.st{color:var(--warn)}.mut{color:var(--mut)}
-a.tk{color:var(--ink);text-decoration:none;font-weight:500;border-bottom:.5px dashed var(--line2)}a.tk:hover{color:var(--buy)}
+a.tk{color:var(--ink);text-decoration:none;font-weight:500;border-bottom:.5px dashed var(--line2)}a.tk:hover{color:var(--link)}
 .fig{position:relative}.fig svg{display:block;width:100%;height:auto;overflow:visible}
 .tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--card);font-size:12px;padding:5px 8px;border-radius:8px;white-space:nowrap;display:none;z-index:3}
 .toggles{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px}
@@ -76,6 +75,6 @@ a.tk{color:var(--ink);text-decoration:none;font-weight:500;border-bottom:.5px da
 .appnav a:hover{background:var(--neutralbg)}.appnav a[aria-current=page]:hover{background:var(--ink)}
 .appnav .qk{margin-left:auto;font-size:13px;color:var(--mut);min-height:32px}
 .autost{font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:40vw;margin-left:8px}
-.updbadge{margin-left:8px;font-size:13px;background:var(--buy);color:#fff;padding:4px 10px;border-radius:8px;cursor:pointer}
+.updbadge{margin-left:8px;font-size:13px;background:var(--link);color:#fff;padding:4px 10px;border-radius:8px;cursor:pointer}
 /* 넓은 화면: 창 폭에 맞춰 넓어지고, 표가 다 들어가면 가로 스크롤이 생기지 않아요 */
 @media(min-width:1440px){.band{max-width:min(96vw,2200px)}}

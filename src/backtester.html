@@ -11,7 +11,7 @@
    PICTURE: the equity curve (strategy vs buy-and-hold) with drawdown beneath, live as you change settings.
    COLOUR and TYPE: ice ground, deep ink, one hot pink for the strategy; Space Grotesk figures, Inter/Noto Sans KR text.
    LAYOUT: ticket controls at left, result + curve at right; signals, price chart and trade log below. */
-:root{color-scheme:light dark;--bg:light-dark(#f5f4f0,#1c1c1b);--ink:light-dark(#1f1f1e,#ececea);--mut:light-dark(#6b6a66,#a3a29c);--card:light-dark(#ffffff,#262625);--line:light-dark(#e4e2dc,#3b3b39);--acc:light-dark(#c5352c,#f2837b);--buy:light-dark(#185fa5,#78b4ee);--up:light-dark(#185fa5,#78b4ee);--gain:light-dark(#2e7d32,#81c784);--bh:light-dark(#a09e98,#77766f);--fl:light-dark(#a09e98,#77766f);--accbg:light-dark(rgba(55,138,221,.12),rgba(55,138,221,.22));--dangerbg:light-dark(rgba(226,75,74,.12),rgba(226,75,74,.22));--neutralbg:light-dark(#efeee9,#2f2f2d);--zone:light-dark(rgba(226,75,74,.07),rgba(226,75,74,.13))}
+:root{color-scheme:light dark;--up:light-dark(#d1342b,#ff7b72);--down:light-dark(#1d5fbf,#7cb0f2);--best:light-dark(#7246c4,#b89cf5);--link:light-dark(#0b7a69,#4fd1b8);--warn:light-dark(#9a6400,#e8b04a);--upbg:light-dark(rgba(209,52,43,.11),rgba(255,123,114,.18));--downbg:light-dark(rgba(29,95,191,.11),rgba(124,176,242,.18));--bestbg:light-dark(rgba(114,70,196,.12),rgba(184,156,245,.2));--linkbg:light-dark(rgba(11,122,105,.10),rgba(79,209,184,.16));--buy:var(--up);--acc:var(--down);--gain:var(--up);--accbg:var(--upbg);--dangerbg:var(--downbg);--zone:light-dark(rgba(29,95,191,.07),rgba(124,176,242,.12));--bg:light-dark(#f5f4f0,#1c1c1b);--ink:light-dark(#1f1f1e,#ececea);--mut:light-dark(#6b6a66,#a3a29c);--card:light-dark(#ffffff,#262625);--line:light-dark(#e4e2dc,#3b3b39);--bh:light-dark(#a09e98,#77766f);--fl:light-dark(#a09e98,#77766f);--neutralbg:light-dark(#efeee9,#2f2f2d);}:root[data-color=us]{--up:light-dark(#18794e,#4cc38a);--down:light-dark(#c4322b,#ff7b72);--upbg:light-dark(rgba(24,121,78,.11),rgba(76,195,138,.18));--downbg:light-dark(rgba(196,50,43,.11),rgba(255,123,114,.18));--zone:light-dark(rgba(196,50,43,.07),rgba(255,123,114,.12))}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,"Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
@@ -30,7 +30,7 @@ input[type=number],select,textarea{width:100%;min-height:44px;padding:8px 10px;b
 .row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
 button{min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg);cursor:pointer}
 button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
-:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+:focus-visible{outline:3px solid var(--link);outline-offset:2px}
 .file{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .file input{font-size:14px;max-width:100%}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
@@ -66,7 +66,7 @@ details summary{cursor:pointer;font-size:14px;color:var(--mut);min-height:32px}
 .sb td{padding:8px;border-bottom:1px solid var(--line);white-space:nowrap}.sb tr.det td{white-space:normal}.sb .detg div{overflow-wrap:anywhere}.sb tr.rw{cursor:pointer}.sb tr.rw:hover{background:var(--bg)}
 .sg{font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;border:1px solid var(--line)}.sg.buy{background:var(--accbg);color:var(--buy);border-color:transparent}.sg.sell{background:var(--dangerbg);color:var(--acc);border-color:transparent}.sg.hold{background:var(--neutralbg);color:var(--ink);border-color:transparent}.sg.wait{color:var(--mut);border-color:transparent}
 .stale{color:#b7791f;font-size:12px}.up{color:var(--gain)}.dn{color:var(--acc)}
-.pxopt{display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:13px}.pxopt label{display:flex;gap:4px;align-items:center;margin:0;color:var(--ink)}.pxopt input{width:18px;height:18px;accent-color:var(--acc)}.pxopt select{width:auto}
+.pxopt{display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:13px}.pxopt label{display:flex;gap:4px;align-items:center;margin:0;color:var(--ink)}.pxopt input{width:18px;height:18px;accent-color:var(--link)}.pxopt select{width:auto}
 .mylg i.o{width:10px;height:10px;border-radius:50%;margin-right:4px}.mylg i.o.b{background:var(--buy)}.mylg i.o.s{background:var(--acc)}
 .trf{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;align-items:end}.trf label{margin:0 0 3px;font-size:13px}.trf input,.trf select{width:100%;min-height:42px;padding:6px 8px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px}
 .trf .wide{grid-column:span 2}.trf .btns{display:flex;gap:6px}.trf .btns button{flex:1;min-height:42px}
@@ -76,7 +76,7 @@ details summary{cursor:pointer;font-size:14px;color:var(--mut);min-height:32px}
 .trbtn{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px}.trbtn button{min-height:40px;font-size:14px}
 .lib{max-height:220px;overflow:auto;border:1px solid var(--line);border-radius:10px;margin-top:8px;background:var(--bg)}
 .lib label{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:6px;align-items:center;margin:0;padding:6px 8px;border-bottom:1px solid var(--line);font-size:13px;color:var(--ink);cursor:pointer}
-.lib label:last-child{border-bottom:0}.lib small{color:var(--mut);white-space:nowrap}.lib input{width:18px;height:18px;accent-color:var(--acc)}
+.lib label:last-child{border-bottom:0}.lib small{color:var(--mut);white-space:nowrap}.lib input{width:18px;height:18px;accent-color:var(--link)}
 .libbtn{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}.libbtn button{font-size:14px;min-height:40px;padding:6px 8px}
 .rsum{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:0 0 12px}
 .rsum div{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px}.rsum b{display:block;font:600 24px/1.1 "Space Grotesk",sans-serif}.rsum span{font-size:13px;color:var(--mut)}
@@ -89,7 +89,7 @@ details summary{cursor:pointer;font-size:14px;color:var(--mut);min-height:32px}
 .rtab{width:100%;min-width:560px;border-collapse:collapse;font-size:14px}
 .rtab th{color:var(--mut);font-weight:500;font-size:13px;text-align:left;padding:8px;border-bottom:1px solid var(--line);white-space:nowrap}
 .rtab td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
-.rtab tr.rw{cursor:pointer}.rtab tr.rw:hover{background:var(--bg)}.rtab tr.rw:focus-visible{outline:3px solid var(--acc);outline-offset:-3px}
+.rtab tr.rw{cursor:pointer}.rtab tr.rw:hover{background:var(--bg)}.rtab tr.rw:focus-visible{outline:3px solid var(--link);outline-offset:-3px}
 .rtab .dots{white-space:nowrap;letter-spacing:-1px}
 .rtab .pc{white-space:nowrap;font-variant-numeric:tabular-nums}.rtab .pc small{color:var(--mut);font-size:12px;margin-left:4px}
 .rtab .chev{color:var(--mut);text-align:center;width:28px}
@@ -101,8 +101,8 @@ details summary{cursor:pointer;font-size:14px;color:var(--mut);min-height:32px}
 .rch{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .rch b{font:600 20px/1.2 "Space Grotesk",sans-serif}
 .badge{font-size:13px;font-weight:600;padding:2px 9px;border-radius:99px;white-space:nowrap;border:1px solid var(--line)}
-.badge.rec{background:var(--dangerbg);color:var(--acc);border-color:transparent}.badge.watch{background:var(--accbg);color:var(--buy);border-color:transparent}
-.bar{height:6px;border-radius:3px;background:var(--line);margin:8px 0 10px;overflow:hidden}.bar i{display:block;height:100%;background:var(--acc)}
+.badge.rec{background:var(--upbg);color:var(--up);border-color:transparent}.badge.watch{background:var(--linkbg);color:var(--link);border-color:transparent}
+.bar{height:6px;border-radius:3px;background:var(--line);margin:8px 0 10px;overflow:hidden}.bar i{display:block;height:100%;background:var(--link)}
 .rl{list-style:none;padding:0;margin:0;font-size:13px}.rl li{display:grid;grid-template-columns:18px minmax(0,1fr);gap:4px;padding:2px 0}
 .rl .y{color:var(--buy);font-weight:700}.rl .x{color:var(--acc);font-weight:700}.rl .u{color:var(--mut)}
 .rl .bk{color:var(--mut);font-size:12px;margin-top:6px;display:flex;justify-content:space-between;gap:6px;grid-column:1/-1}
@@ -125,13 +125,13 @@ details summary{cursor:pointer;font-size:14px;color:var(--mut);min-height:32px}
 .appnav a{color:var(--mut);text-decoration:none;padding:8px 12px;border-radius:8px;font-size:14px;min-height:36px;display:inline-flex;align-items:center}
 .appnav a[aria-current=page]{background:var(--ink);color:var(--card);font-weight:600}
 .appnav a:hover{background:var(--neutralbg)}.appnav a[aria-current=page]:hover{background:var(--ink)}
-.appnav a:focus-visible{outline:3px solid var(--acc)}
+.appnav a:focus-visible{outline:3px solid var(--link)}
 .autost{margin-left:auto;font-size:13px;opacity:.92;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw}
-.updbadge{margin-left:8px;font-size:13px;background:var(--buy);color:#fff;padding:4px 10px;border-radius:99px;cursor:pointer}
+.updbadge{margin-left:8px;font-size:13px;background:var(--link);color:#fff;padding:4px 10px;border-radius:99px;cursor:pointer}
 </style>
 <style>@media(min-width:1440px){.band{max-width:min(96vw,2200px)!important}}</style>
 <style>.rxbar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:2px 0 8px}.rxbar button,.rxmore{min-height:26px;font-size:12px;padding:0 8px}.rxmore{display:block;border:none;background:none;color:var(--mut);padding:0;margin-top:2px;cursor:pointer}.rxh{display:block;margin-bottom:2px;border:none;background:none;padding:0;min-height:0;font:inherit;font-weight:500;color:var(--ink);cursor:pointer;text-align:left}.detg .ok{color:var(--buy)}.rv{color:var(--mut)}
-.ticket .sect{border-top:.5px solid var(--line);margin-top:14px;padding-top:12px}.ticket .sect h3{font-size:15px!important;color:var(--ink)!important;margin:0 0 8px!important}.dstat{background:var(--neutralbg);border-radius:8px;padding:8px 10px;font-size:13px;line-height:1.5}.dstat a{color:var(--buy);text-decoration:none;white-space:nowrap}.dstat .warn{color:var(--acc)}
+.ticket .sect{border-top:.5px solid var(--line);margin-top:14px;padding-top:12px}.ticket .sect h3{font-size:15px!important;color:var(--ink)!important;margin:0 0 8px!important}.dstat{background:var(--neutralbg);border-radius:8px;padding:8px 10px;font-size:13px;line-height:1.5}.dstat a{color:var(--link);text-decoration:none;white-space:nowrap}.dstat .warn{color:var(--warn)}
 .grp .gl{font-size:12px;color:var(--mut);margin:10px 0 4px}.grp .gl:first-child{margin-top:0}.grp .gb{display:flex;flex-wrap:wrap;gap:6px}.grp button{min-height:32px;padding:2px 10px;font-size:13px}.grp button small{opacity:.7;margin-left:3px}.grp button:disabled{opacity:.45;cursor:default}.rtab tr.notin td a{font-weight:400!important;color:var(--mut)!important}</style>
 <style id="mockup-match">
 /* 시안과 같은 글꼴·굵기·테두리 (나중 규칙이 앞의 규칙을 덮어요) */
@@ -163,7 +163,7 @@ button[aria-pressed=true]{background:var(--ink)!important;color:var(--card)!impo
 .star,.wlchips .w button{border:0!important;background:none!important}
 .sel button{border:0!important;background:var(--buy)!important;color:#fff!important}.sel button.ghost{background:transparent!important;border:.5px solid var(--card)!important;color:var(--card)!important}
 input,select,textarea{background:var(--card)!important;border-color:var(--line2)!important}
-input[type=checkbox],input[type=radio]{border:0!important;accent-color:var(--buy)!important}
+input[type=checkbox],input[type=radio]{border:0!important;accent-color:var(--link)!important}
 /* 요약 숫자 칸: 테두리 없는 회색 칸 */
 .rsum div{background:var(--neutralbg)!important;border:0!important;border-radius:8px!important}
 .badge,.sg{border-color:transparent!important}
@@ -253,7 +253,7 @@ ALPHA,14.2,1.3,18,22,30,45,210,2.1</pre><button type="button" id="fcopy">형식 
   <section>
     <div class="kpis" id="kpis"></div>
     <div class="card">
-      <div class="legend"><span><i style="background:var(--buy)"></i>전략</span><span><i style="background:var(--bh)"></i>매수 후 보유</span></div>
+      <div class="legend"><span><i style="background:var(--ink)"></i>전략</span><span><i style="background:var(--bh)"></i>매수 후 보유</span></div>
       <div class="fig" id="eqf"><svg id="eq" role="img" aria-label="자산 추이"></svg><div class="tip" id="tip"></div></div>
       <div class="legend" style="margin-top:10px"><span>낙폭(최고점 대비)</span></div>
       <div class="fig sm"><svg id="dd" role="img" aria-label="낙폭"></svg></div>
@@ -351,9 +351,9 @@ function bands(a,n,k){const m=sma(a,n),u=[],lo=[];a.forEach((v,i)=>{if(m[i]==nul
 
 function targets(rows,st,P){
   const c=rows.map(r=>r.c),T=[],ov=[];
-  if(st==='ma'){const a=sma(c,P.short),b=sma(c,P.long);c.forEach((v,i)=>T.push(a[i]!=null&&b[i]!=null&&a[i]>b[i]?1:0));ov.push(['단기 MA',a,'var(--buy)'],['장기 MA',b,'var(--acc)'])}
+  if(st==='ma'){const a=sma(c,P.short),b=sma(c,P.long);c.forEach((v,i)=>T.push(a[i]!=null&&b[i]!=null&&a[i]>b[i]?1:0));ov.push(['단기 MA',a,'var(--link)'],['장기 MA',b,'var(--warn)'])}
   else if(st==='rsi'){const r=rsi(c,P.n);let s=0;r.forEach(v=>{if(v!=null){if(v<P.lo)s=1;else if(v>P.hi)s=0}T.push(s)})}
-  else if(st==='bb'){const b=bands(c,P.n,P.k);let s=0;c.forEach((v,i)=>{if(b.m[i]!=null){if(v<b.lo[i])s=1;else if(v>b.m[i])s=0}T.push(s)});ov.push(['상단·하단 밴드',b.u,'var(--bh)'],['',b.lo,'var(--bh)'],['중심선',b.m,'var(--acc)'])}
+  else if(st==='bb'){const b=bands(c,P.n,P.k);let s=0;c.forEach((v,i)=>{if(b.m[i]!=null){if(v<b.lo[i])s=1;else if(v>b.m[i])s=0}T.push(s)});ov.push(['상단·하단 밴드',b.u,'var(--bh)'],['',b.lo,'var(--bh)'],['중심선',b.m,'var(--link)'])}
   else{const f=ema(c,P.f),s=ema(c,P.s),m=f.map((v,i)=>v-s[i]),g=ema(m,P.g);c.forEach((v,i)=>T.push(i>=P.s&&m[i]>g[i]?1:0))}
   return{T,ov};
 }
@@ -427,7 +427,7 @@ function axes(W,H,L,sc,dates){const narrow=W<520;let g='';for(let k=0;k<=3;k++){
   const n=dates.length,pts=narrow?[0,n-1]:[0,Math.floor(n/2),n-1];pts.forEach((i,k)=>{const x=L+(W-L)*i/Math.max(1,n-1);g+=`<text x="${x}" y="${H-4}" font-size="12" fill="var(--mut)" text-anchor="${k===0?'start':k===pts.length-1?'end':'middle'}">${esc(dates[i])}</text>`});return g}
 function drawEq(){const s=$('eq');if(!combo)return;const W=s.clientWidth,H=s.clientHeight,L=W<520?4:48,{dates,S,B}=combo;
   const sc=scale(S.concat(B),H-18,10),X=i=>L+(W-L)*i/Math.max(1,S.length-1);
-  s.innerHTML=axes(W,H,L,sc,dates)+`<path d="${path(B,X,sc.y)}" fill="none" stroke="var(--bh)" stroke-width="1.6"/><path d="${path(S,X,sc.y)}" fill="none" stroke="var(--buy)" stroke-width="2.4"/><line id="hl" y1="0" y2="${H-18}" stroke="var(--mut)" stroke-dasharray="3 3" visibility="hidden"/><rect x="${L}" width="${W-L}" height="${H}" fill="transparent" id="hov"/>`;
+  s.innerHTML=axes(W,H,L,sc,dates)+`<path d="${path(B,X,sc.y)}" fill="none" stroke="var(--bh)" stroke-width="1.6"/><path d="${path(S,X,sc.y)}" fill="none" stroke="var(--ink)" stroke-width="2.4"/><line id="hl" y1="0" y2="${H-18}" stroke="var(--mut)" stroke-dasharray="3 3" visibility="hidden"/><rect x="${L}" width="${W-L}" height="${H}" fill="transparent" id="hov"/>`;
   const hv=$('hov'),hl=$('hl'),tp=$('tip');
   const mv=e=>{const r=s.getBoundingClientRect(),x=(e.touches?e.touches[0].clientX:e.clientX)-r.left,i=Math.max(0,Math.min(S.length-1,Math.round((x-L)/(W-L)*(S.length-1))));
     hl.setAttribute('x1',X(i));hl.setAttribute('x2',X(i));hl.setAttribute('visibility','visible');
@@ -639,7 +639,7 @@ function emptyState(msg){
   if(!ALL.length){$('recs').innerHTML='';$('rsum').innerHTML='';$('recnote').textContent='';$('bookinfo').textContent=''}}
 async function syncNote(){if(!window.api)return;try{const i=await window.api.libInfo(),L=await window.api.libList();const stale=L.filter(x=>x.last&&x.last<i.lastSession).length;
   $('libsync').hidden=!stale;$('libsync').textContent=`최신 거래일(${i.lastSession})이 빠진 ${stale}개 최신화 (종목당 1회)`;
-  $('libdir').innerHTML=`저장 위치: ${esc(i.dir)} `+(i.isDrive?'<b style="color:var(--buy)">· 구글 드라이브 공유 중</b>':'<b style="color:var(--acc)">· 이 PC에만 저장 중 (설정에서 구글 드라이브로 바꿀 수 있어요)</b>')}catch(e){}}
+  $('libdir').innerHTML=`저장 위치: ${esc(i.dir)} `+(i.isDrive?'<b style="color:var(--link)">· 구글 드라이브 공유 중</b>':'<b style="color:var(--warn)">· 이 PC에만 저장 중 (설정에서 구글 드라이브로 바꿀 수 있어요)</b>')}catch(e){}}
 async function loadTickers(ts,opts){
   if(!window.api){$('err').textContent='보관함은 데스크톱 앱에서만 쓸 수 있어요.';return}
   if(!ts.length){$('err').textContent='종목을 입력하거나 보관함에서 골라 주세요.';return}

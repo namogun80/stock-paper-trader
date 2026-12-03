@@ -1,6 +1,8 @@
 // 모든 화면 공통: 상단 메뉴, 자동 갱신 상태, 업데이트 알림, Ctrl+K 종목 검색, 작은 도우미 함수
 (function () {
-  const PAGES = [['today', '오늘'], ['market', '시장'], ['watch', '관심'], ['backtester', '추천'], ['screener', '스크리너'], ['data', '데이터'], ['notes', '노트'], ['settings', '설정']];
+  // 색 방식: kr(빨강 상승·파랑 하락, 기본) | us(초록 상승·빨강 하락)
+try { document.documentElement.dataset.color = localStorage.getItem('colorMode') === 'us' ? 'us' : 'kr'; } catch (e) { /* 기본 */ }
+const PAGES = [['today', '오늘'], ['market', '시장'], ['watch', '관심'], ['backtester', '추천'], ['screener', '스크리너'], ['data', '데이터'], ['notes', '노트'], ['settings', '설정']];
   const page = location.pathname.split('/').pop().replace('.html', '');
   const nav = document.getElementById('appnav');
   const U = (window.U = {});
@@ -60,6 +62,8 @@
   U.shortS = (v) => (v == null || !isFinite(v) ? '–' : (v > 0 ? '+' : '') + U.short(v));
   U.krw = (v) => (v == null || !isFinite(v) ? '–' : (v < 0 ? '−₩' : '₩') + Math.round(Math.abs(v)).toLocaleString('ko-KR'));
   U.pct = (v, d = 1) => U.sgn(v, (x) => (x * 100).toFixed(d) + '%');
+  // 등락 표시: ▲ 빨강(상승) · ▼ 파랑(하락), 색을 못 봐도 알 수 있게 기호를 같이 써요
+  U.chg = (v, d = 1) => (v == null || !isFinite(v) ? '–' : (v > 0 ? '▲ ' : v < 0 ? '▼ ' : '') + (Math.abs(v) * 100).toFixed(d) + '%');
   U.cls = (v) => (v == null || !isFinite(v) ? '' : v > 0 ? 'up' : v < 0 ? 'dn' : '');
   U.SIG = { buy: '매수', sell: '매도', hold: '보유', wait: '관망' };
   U.STN = { ma: '이동평균', rsi: 'RSI', bb: '볼린저', macd: 'MACD' };

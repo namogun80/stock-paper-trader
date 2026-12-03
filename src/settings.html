@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>설정</title>
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#f5f4f0,#1c1c1b);--ink:light-dark(#1f1f1e,#ececea);--mut:light-dark(#6b6a66,#a3a29c);--card:light-dark(#ffffff,#262625);--line:light-dark(#e4e2dc,#3b3b39);--acc:light-dark(#c5352c,#f2837b);--buy:light-dark(#185fa5,#78b4ee);--up:light-dark(#185fa5,#78b4ee);--gain:light-dark(#2e7d32,#81c784);--bh:light-dark(#a09e98,#77766f);--fl:light-dark(#a09e98,#77766f);--accbg:light-dark(rgba(55,138,221,.12),rgba(55,138,221,.22));--dangerbg:light-dark(rgba(226,75,74,.12),rgba(226,75,74,.22));--neutralbg:light-dark(#efeee9,#2f2f2d);--zone:light-dark(rgba(226,75,74,.07),rgba(226,75,74,.13))}
+:root{color-scheme:light dark;--up:light-dark(#d1342b,#ff7b72);--down:light-dark(#1d5fbf,#7cb0f2);--best:light-dark(#7246c4,#b89cf5);--link:light-dark(#0b7a69,#4fd1b8);--warn:light-dark(#9a6400,#e8b04a);--upbg:light-dark(rgba(209,52,43,.11),rgba(255,123,114,.18));--downbg:light-dark(rgba(29,95,191,.11),rgba(124,176,242,.18));--bestbg:light-dark(rgba(114,70,196,.12),rgba(184,156,245,.2));--linkbg:light-dark(rgba(11,122,105,.10),rgba(79,209,184,.16));--buy:var(--up);--acc:var(--down);--gain:var(--up);--accbg:var(--upbg);--dangerbg:var(--downbg);--zone:light-dark(rgba(29,95,191,.07),rgba(124,176,242,.12));--bg:light-dark(#f5f4f0,#1c1c1b);--ink:light-dark(#1f1f1e,#ececea);--mut:light-dark(#6b6a66,#a3a29c);--card:light-dark(#ffffff,#262625);--line:light-dark(#e4e2dc,#3b3b39);--bh:light-dark(#a09e98,#77766f);--fl:light-dark(#a09e98,#77766f);--neutralbg:light-dark(#efeee9,#2f2f2d);}:root[data-color=us]{--up:light-dark(#18794e,#4cc38a);--down:light-dark(#c4322b,#ff7b72);--upbg:light-dark(rgba(24,121,78,.11),rgba(76,195,138,.18));--downbg:light-dark(rgba(196,50,43,.11),rgba(255,123,114,.18));--zone:light-dark(rgba(196,50,43,.07),rgba(255,123,114,.12))}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,"Noto Sans KR",system-ui,sans-serif;word-break:keep-all}
 .band{padding:clamp(20px,3vw,40px) max(4vw,16px);max-width:820px;margin:0 auto}
@@ -22,7 +22,7 @@ button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink);font-we
 .note{font-size:14px;color:var(--mut);margin:10px 0 0}
 dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:12px 0 0;font-size:15px}dt{color:var(--mut)}dd{margin:0;font-variant-numeric:tabular-nums}
 .err{color:var(--acc)}
-.chk label{display:flex;gap:8px;align-items:center;color:var(--ink);font-size:15px;margin:0 0 8px}.chk input{width:20px;min-height:20px;height:20px;accent-color:var(--acc)}
+.chk label{display:flex;gap:8px;align-items:center;color:var(--ink);font-size:15px;margin:0 0 8px}.chk input{width:20px;min-height:20px;height:20px;accent-color:var(--link)}
 </style>
 </head>
 <body>
@@ -36,7 +36,7 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:12px 0 0;font
 .appnav a:hover{background:var(--neutralbg)}.appnav a[aria-current=page]:hover{background:var(--ink)}
 .appnav a:focus-visible{outline:3px solid var(--acc)}
 .autost{margin-left:auto;font-size:13px;opacity:.92;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw}
-.updbadge{margin-left:8px;font-size:13px;background:var(--buy);color:#fff;padding:4px 10px;border-radius:99px;cursor:pointer}
+.updbadge{margin-left:8px;font-size:13px;background:var(--link);color:#fff;padding:4px 10px;border-radius:99px;cursor:pointer}
 </style>
 <style id="mockup-match">
 /* 시안과 같은 글꼴·굵기·테두리 (나중 규칙이 앞의 규칙을 덮어요) */
@@ -68,7 +68,7 @@ button[aria-pressed=true]{background:var(--ink)!important;color:var(--card)!impo
 .star,.wlchips .w button{border:0!important;background:none!important}
 .sel button{border:0!important;background:var(--buy)!important;color:#fff!important}.sel button.ghost{background:transparent!important;border:.5px solid var(--card)!important;color:var(--card)!important}
 input,select,textarea{background:var(--card)!important;border-color:var(--line2)!important}
-input[type=checkbox],input[type=radio]{border:0!important;accent-color:var(--buy)!important}
+input[type=checkbox],input[type=radio]{border:0!important;accent-color:var(--link)!important}
 /* 요약 숫자 칸: 테두리 없는 회색 칸 */
 .rsum div{background:var(--neutralbg)!important;border:0!important;border-radius:8px!important}
 .badge,.sg{border-color:transparent!important}
@@ -81,6 +81,14 @@ input[type=checkbox],input[type=radio]{border:0!important;accent-color:var(--buy
 <style>.pf{display:grid;gap:8px;font-size:15px}.pf label{display:flex;flex-wrap:wrap;gap:6px;align-items:center;color:var(--ink);margin:0}.pf input[type=number],.pf select,.pf input[type=text]{min-height:38px;padding:4px 8px;border:.5px solid var(--line2);border-radius:8px;background:var(--card);color:var(--ink);font:inherit;font-size:15px;width:auto}.pf input[type=number]{width:100px}.pf .ck input{width:18px;height:18px}#bklist{min-height:38px}</style>
 <div class="band">
   <h1>설정</h1>
+  <div class="card" id="clrc">
+    <h2>색 방식</h2>
+    <div class="pf" role="radiogroup" aria-label="색 방식">
+      <label><input type="radio" name="clr" style="width:18px;height:18px;min-height:0;margin:0;padding:0;flex:none;accent-color:var(--link)" value="kr"> 한국식 <span style="color:light-dark(#d1342b,#ff7b72)">▲ 빨강 = 상승·매수·강세</span> · <span style="color:light-dark(#1d5fbf,#7cb0f2)">▼ 파랑 = 하락·매도·약세</span> <span class="mut">(키움 영웅문과 같아요)</span></label>
+      <label><input type="radio" name="clr" style="width:18px;height:18px;min-height:0;margin:0;padding:0;flex:none;accent-color:var(--link)" value="us"> 미국식 <span style="color:light-dark(#18794e,#4cc38a)">▲ 초록 = 상승·매수·강세</span> · <span style="color:light-dark(#c4322b,#ff7b72)">▼ 빨강 = 하락·매도·약세</span></label>
+    </div>
+    <p class="note">어느 방식이든 보라 = 최고, 청록 = 링크·선택, 호박색 = 오류·경고·손절선이에요. 이 PC에만 저장되고 바로 바뀌어요.</p>
+  </div>
   <div class="card">
     <h2>EODHD API 키</h2>
     <label for="key">API 키</label>
@@ -252,17 +260,17 @@ if(window.api&&window.api.pfGet){
   g('bknow').addEventListener('click',async()=>{try{const r=await window.api.bkNow();g('bkst').textContent=r?`${r.date} 백업했어요 (${r.files}개 파일).`:'백업할 파일이 없어요.';bk()}catch(e){g('bkst').textContent=clean(e)}});
   g('bkres').addEventListener('click',async()=>{const d=g('bklist').value;if(!d)return;const b=g('bkres');if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent=d+' 상태로 되돌릴까요?';setTimeout(()=>{b.dataset.armed='';b.textContent='이 날짜로 되돌리기'},5000);return}
     b.dataset.armed='';b.textContent='이 날짜로 되돌리기';try{const r=await window.api.bkRestore(d);g('bkst').textContent=`${d} 백업에서 ${r.restored}개 파일을 되돌렸어요. 되돌리기 전 상태도 오늘 날짜로 백업했어요.`;bk()}catch(e){g('bkst').textContent=clean(e)}});
-  g('dcrun').addEventListener('click',async()=>{g('dcout').innerHTML='<p class="note">점검 중…</p>';try{const r=await window.api.dcRun();g('dcout').innerHTML=`<p class="note">${r.checked}개 CSV 점검 · ${r.issues.length?`<b style="color:var(--acc)">확인 필요 ${r.issues.length}건</b>`:'문제 없음'}</p>`+r.issues.map(i=>`<p class="note">${i.sym}: ${i.type==='jump'?`${i.date} 하루 ${(i.change*100).toFixed(0)}% 변동 (분할 미반영 의심) — 오늘 탭이나 종목 상세에서 ‘다시 받기’`:`${i.from} ~ ${i.date} 사이 ${i.days}거래일 빠짐`}</p>`).join('')}catch(e){g('dcout').innerHTML='<p class="note">'+clean(e)+'</p>'}});
+  g('dcrun').addEventListener('click',async()=>{g('dcout').innerHTML='<p class="note">점검 중…</p>';try{const r=await window.api.dcRun();g('dcout').innerHTML=`<p class="note">${r.checked}개 CSV 점검 · ${r.issues.length?`<b style="color:var(--warn)">확인 필요 ${r.issues.length}건</b>`:'문제 없음'}</p>`+r.issues.map(i=>`<p class="note">${i.sym}: ${i.type==='jump'?`${i.date} 하루 ${(i.change*100).toFixed(0)}% 변동 (분할 미반영 의심) — 오늘 탭이나 종목 상세에서 ‘다시 받기’`:`${i.from} ~ ${i.date} 사이 ${i.days}거래일 빠짐`}</p>`).join('')}catch(e){g('dcout').innerHTML='<p class="note">'+clean(e)+'</p>'}});
 }
 
 // ---------- 키움 REST API ----------
 if(window.api&&window.api.kwaStatus){
   const g=id=>document.getElementById(id),clean=e=>String(e&&e.message||e).replace(/^Error invoking remote method '[^']+': (Error: )?/,'');
   const show=async(msg)=>{const r=await window.api.kwaStatus();g('kwaauto').checked=r.auto;document.querySelectorAll('input[name=kwam]').forEach(x=>x.checked=x.value===r.mode);
-    const l=r.last;g('kwast').innerHTML=(msg?msg+' · ':'')+(r.hasKeys?`<span style="color:var(--gain)">키 저장됨</span> (${r.mode==='demo'?'모의투자':'실전'})`:'키가 없어요')+(l?` · 마지막 가져오기 ${l.time.slice(5,16).replace('T',' ')} · 새 체결 ${l.added}건${l.mismatch&&l.mismatch.length?` · <span style="color:var(--warn)">잔고 다름 ${l.mismatch.length}종목 (관심 탭)</span>`:''}`:'')+(r.encrypted?'':' · <span style="color:var(--acc)">이 PC는 암호화 저장을 지원하지 않아요</span>')};
+    const l=r.last;g('kwast').innerHTML=(msg?msg+' · ':'')+(r.hasKeys?`<span style="color:var(--link)">키 저장됨</span> (${r.mode==='demo'?'모의투자':'실전'})`:'키가 없어요')+(l?` · 마지막 가져오기 ${l.time.slice(5,16).replace('T',' ')} · 새 체결 ${l.added}건${l.mismatch&&l.mismatch.length?` · <span style="color:var(--warn)">잔고 다름 ${l.mismatch.length}종목 (관심 탭)</span>`:''}`:'')+(r.encrypted?'':' · <span style="color:var(--warn)">이 PC는 암호화 저장을 지원하지 않아요</span>')};
   show();
   g('kwasave').addEventListener('click',async()=>{try{await window.api.kwaSet({appkey:g('kwak').value,secretkey:g('kwas').value,mode:document.querySelector('input[name=kwam]:checked').value});g('kwak').value='';g('kwas').value='';show('저장했어요')}catch(e){show(clean(e))}});
-  g('kwatest').addEventListener('click',async()=>{g('kwast').textContent='연결 확인 중…';try{const r=await window.api.kwaTest();show(`<span style="color:var(--gain)">연결됨</span> · 보유 ${r.holdings}종목 · 토큰 만료 ${r.expires.slice(5,16).replace('T',' ')}`)}catch(e){show(clean(e))}});
+  g('kwatest').addEventListener('click',async()=>{g('kwast').textContent='연결 확인 중…';try{const r=await window.api.kwaTest();show(`<span style="color:var(--link)">연결됨</span> · 보유 ${r.holdings}종목 · 토큰 만료 ${r.expires.slice(5,16).replace('T',' ')}`)}catch(e){show(clean(e))}});
   g('kwasync').addEventListener('click',async()=>{g('kwast').textContent='거래내역을 가져오는 중… (같은 API는 1초에 1번이라 조금 걸려요)';try{const r=await window.api.kwaSync(false);show(`새 체결 ${r.added}건을 더했어요`)}catch(e){show(clean(e))}});
   g('kwaclear').addEventListener('click',async()=>{const b=g('kwaclear');if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent='정말 삭제할까요?';setTimeout(()=>{b.dataset.armed='';b.textContent='키 삭제'},4000);return}await window.api.kwaClear();b.dataset.armed='';b.textContent='키 삭제';show('키를 삭제했어요')});
   g('kwaauto').addEventListener('change',e=>window.api.kwaAuto(e.target.checked));
@@ -273,8 +281,12 @@ if(window.api&&window.api.secGet){
   const g=id=>document.getElementById(id),clean=e=>String(e&&e.message||e).replace(/^Error invoking remote method '[^']+': (Error: )?/,'');
   window.api.secGet().then(r=>{g('secmail').value=r.email;g('secst').textContent=r.email?'저장됨':'아직 이메일이 없어요. SEC가 요청을 거절할 수 있어요.'});
   g('secsave').addEventListener('click',async()=>{try{const r=await window.api.secSet(g('secmail').value);g('secst').textContent=r.email?'저장했어요. ‘접속 확인’을 눌러 보세요.':'이메일을 지웠어요.'}catch(e){g('secst').textContent=clean(e)}});
-  g('sectest').addEventListener('click',async()=>{g('secst').textContent='SEC에 접속하는 중…';try{const r=await window.api.secTest();g('secst').innerHTML=`<span style="color:var(--gain)">접속됨</span> · SEC 종목 목록 ${r.count.toLocaleString()}개와 공시 데이터(data.sec.gov)까지 받았어요${r.modeLabel?' ('+r.modeLabel+')':''}. 데이터 탭에서 ‘지금 다시 확인’을 눌러 재무를 받아 주세요.`}catch(e){g('secst').textContent=clean(e)}});
+  g('sectest').addEventListener('click',async()=>{g('secst').textContent='SEC에 접속하는 중…';try{const r=await window.api.secTest();g('secst').innerHTML=`<span style="color:var(--link)">접속됨</span> · SEC 종목 목록 ${r.count.toLocaleString()}개와 공시 데이터(data.sec.gov)까지 받았어요${r.modeLabel?' ('+r.modeLabel+')':''}. 데이터 탭에서 ‘지금 다시 확인’을 눌러 재무를 받아 주세요.`}catch(e){g('secst').textContent=clean(e)}});
 }
+</script>
+<script>
+{const cur=(()=>{try{return localStorage.getItem('colorMode')==='us'?'us':'kr'}catch(e){return'kr'}})();
+document.querySelectorAll('input[name=clr]').forEach(r=>{r.checked=r.value===cur;r.addEventListener('change',()=>{if(!r.checked)return;try{localStorage.setItem('colorMode',r.value)}catch(e){}document.documentElement.dataset.color=r.value})});}
 </script>
 </body>
 </html>

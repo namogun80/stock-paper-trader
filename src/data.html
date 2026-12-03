@@ -38,7 +38,7 @@ input[type=file]{border:none;padding:0;min-height:auto;font-size:13px;max-width:
     </div>
     </div>
     <div class="card">
-      <div class="head"><h2>재무 데이터 <span class="c b">SEC 공시 자동</span></h2><span class="row"><button type="button" class="sm" id="fre">지금 다시 확인</button></span></div>
+      <div class="head"><h2>재무 데이터 <span class="c watch">SEC 공시 자동</span></h2><span class="row"><button type="button" class="sm" id="fre">지금 다시 확인</button></span></div>
       <p class="note" id="fst" style="margin-top:0">보관함 종목의 재무를 SEC 공시에서 계산해 추천 탭의 그레이엄·린치·그린블라트·오닐 규칙에 써요.</p>
       <div class="row" style="margin-top:6px"><button type="button" class="sm" id="ffail" aria-pressed="false">실패만 보기</button><input id="fq" placeholder="표에서 찾기" spellcheck="false" style="width:130px" aria-label="재무 종목 찾기"></div>
       <div class="tbox"><div id="fint"></div></div>
@@ -56,7 +56,7 @@ const short=s=>s.replace(/\.US$/,'');
 let LIB=[],INFO=null,FUN=null,failOnly=false;
 // ---------- 시세 보관함 ----------
 async function loadLib(){try{[LIB,INFO]=await Promise.all([window.api.libList(),window.api.libInfo()]);drawLib();
-  $('dir').innerHTML=`저장 위치: ${esc(INFO.dir)} `+(INFO.isDrive?'<b style="color:var(--buy)">· 구글 드라이브 공유 중</b>':'<b style="color:var(--acc)">· 이 PC에만 저장 중 (설정에서 구글 드라이브로 바꿀 수 있어요)</b>');
+  $('dir').innerHTML=`저장 위치: ${esc(INFO.dir)} `+(INFO.isDrive?'<b style="color:var(--link)">· 구글 드라이브 공유 중</b>':'<b style="color:var(--warn)">· 이 PC에만 저장 중 (설정에서 구글 드라이브로 바꿀 수 있어요)</b>');
   const st=LIB.filter(x=>x.last&&x.last<INFO.lastSession).length;$('lsync').hidden=!st;$('lsync').textContent=`최신 거래일(${INFO.lastSession}) 빠진 ${st}개 최신화`}catch(e){$('lerr').textContent=clean(e)}}
 function drawLib(){const q=$('lq').value.trim().toUpperCase(),L=LIB.filter(x=>!q||short(x.sym).includes(q));$('libn').textContent=`${LIB.length}종목`;
   $('libt').innerHTML=L.length?`<table class="t"><thead><tr><th></th><th>종목</th><th class="n">일수</th><th>기간</th><th>상태</th></tr></thead><tbody>${L.map(x=>{const late=INFO&&x.last&&x.last<INFO.lastSession;return`<tr><td><input type="checkbox" value="${esc(x.sym)}" aria-label="${esc(short(x.sym))} 선택"></td><td>${U.tk(short(x.sym))}</td><td class="n">${x.rows}</td><td>${esc((x.first||'').slice(2))} ~ ${esc((x.last||'').slice(2))}</td><td class="${x.error?'dn':late?'st':'mut'}">${x.error?'읽기 실패':late?'최신화 필요':'최신'}</td></tr>`}).join('')}</tbody></table>`:'<div class="empty">'+(LIB.length?'찾는 종목이 없어요':'아직 저장된 CSV가 없어요. 위에 티커를 넣고 불러오기를 눌러 주세요.')+'</div>'}

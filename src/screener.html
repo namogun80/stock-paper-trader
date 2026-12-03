@@ -11,7 +11,7 @@
    PICTURE: 1-year return vs drop-from-peak scatter; the "rising but fallen hard" corner tinted and labelled.
    COLOUR and TYPE: ice ground, deep ink, hot pink for the flagged names; Space Grotesk numbers, Inter/Noto Sans KR text.
    LAYOUT: title + KPIs, scatter, cause cards for flagged names, then a filterable table with selection. */
-:root{color-scheme:light dark;--bg:light-dark(#f5f4f0,#1c1c1b);--ink:light-dark(#1f1f1e,#ececea);--mut:light-dark(#6b6a66,#a3a29c);--card:light-dark(#ffffff,#262625);--line:light-dark(#e4e2dc,#3b3b39);--acc:light-dark(#c5352c,#f2837b);--buy:light-dark(#185fa5,#78b4ee);--up:light-dark(#185fa5,#78b4ee);--gain:light-dark(#2e7d32,#81c784);--bh:light-dark(#a09e98,#77766f);--fl:light-dark(#a09e98,#77766f);--accbg:light-dark(rgba(55,138,221,.12),rgba(55,138,221,.22));--dangerbg:light-dark(rgba(226,75,74,.12),rgba(226,75,74,.22));--neutralbg:light-dark(#efeee9,#2f2f2d);--zone:light-dark(rgba(226,75,74,.07),rgba(226,75,74,.13))}
+:root{color-scheme:light dark;--up:light-dark(#d1342b,#ff7b72);--down:light-dark(#1d5fbf,#7cb0f2);--best:light-dark(#7246c4,#b89cf5);--link:light-dark(#0b7a69,#4fd1b8);--warn:light-dark(#9a6400,#e8b04a);--upbg:light-dark(rgba(209,52,43,.11),rgba(255,123,114,.18));--downbg:light-dark(rgba(29,95,191,.11),rgba(124,176,242,.18));--bestbg:light-dark(rgba(114,70,196,.12),rgba(184,156,245,.2));--linkbg:light-dark(rgba(11,122,105,.10),rgba(79,209,184,.16));--buy:var(--up);--acc:var(--down);--gain:var(--up);--accbg:var(--upbg);--dangerbg:var(--downbg);--zone:light-dark(rgba(29,95,191,.07),rgba(124,176,242,.12));--bg:light-dark(#f5f4f0,#1c1c1b);--ink:light-dark(#1f1f1e,#ececea);--mut:light-dark(#6b6a66,#a3a29c);--card:light-dark(#ffffff,#262625);--line:light-dark(#e4e2dc,#3b3b39);--bh:light-dark(#a09e98,#77766f);--fl:light-dark(#a09e98,#77766f);--neutralbg:light-dark(#efeee9,#2f2f2d);}:root[data-color=us]{--up:light-dark(#18794e,#4cc38a);--down:light-dark(#c4322b,#ff7b72);--upbg:light-dark(rgba(24,121,78,.11),rgba(76,195,138,.18));--downbg:light-dark(rgba(196,50,43,.11),rgba(255,123,114,.18));--zone:light-dark(rgba(196,50,43,.07),rgba(255,123,114,.12))}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,"Noto Sans KR",system-ui,sans-serif;overflow-x:clip;word-break:keep-all}
@@ -33,7 +33,7 @@ h2{font:600 22px/1.2 "Space Grotesk","Noto Sans KR",sans-serif;margin:0 0 10px}
 .cz{border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--bg)}
 .cz h3{font:600 17px/1.3 "Space Grotesk","Noto Sans KR",sans-serif;margin:0 0 4px}
 .cz .tk{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 8px}
-.pill{font-size:13px;padding:2px 8px;border-radius:99px;border:1px solid var(--acc);white-space:nowrap}
+.pill{font-size:13px;padding:2px 8px;border-radius:99px;border:1px solid var(--link);white-space:nowrap}
 .cz p{margin:0 0 8px;font-size:15px}
 .cz .src{font-size:12.5px;color:var(--mut)}
 .cz .src a{color:var(--mut)}
@@ -48,15 +48,15 @@ select,input[type=search]{min-height:40px;padding:6px 10px;border:1px solid var(
 table{width:100%;border-collapse:collapse;font-size:14px}
 th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left}
 th{color:var(--mut);font-weight:500;white-space:nowrap}
-th button{all:unset;cursor:pointer}th button:focus-visible{outline:3px solid var(--acc)}
+th button{all:unset;cursor:pointer}th button:focus-visible{outline:3px solid var(--link)}
 td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 td.nm{color:var(--mut);font-size:13px}
 .neg{color:var(--acc)}
 .vd{font-size:13px;font-weight:600;white-space:nowrap}
 .vd.flag{color:var(--acc)}.vd.up{color:var(--up)}.vd.flat,.vd.down{color:var(--mut)}
-input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc)}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--link)}
 .sel{position:sticky;bottom:0;background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
-.sel button{min-height:40px;padding:6px 14px;border-radius:10px;border:0;background:var(--buy);color:#fff;font:inherit;font-weight:600;cursor:pointer}
+.sel button{min-height:40px;padding:6px 14px;border-radius:10px;border:0;background:var(--link);color:#fff;font:inherit;font-weight:600;cursor:pointer}
 .sel button.ghost{background:transparent;border:1px solid var(--bg);color:var(--bg)}
 .sel code{overflow-wrap:anywhere;font-size:13px}
 .note{font-size:13px;color:var(--mut);margin:8px 0 0}
@@ -76,7 +76,7 @@ details summary{cursor:pointer;color:var(--mut);font-size:14px}
 .appnav a:hover{background:var(--neutralbg)}.appnav a[aria-current=page]:hover{background:var(--ink)}
 .appnav a:focus-visible{outline:3px solid var(--acc)}
 .autost{margin-left:auto;font-size:13px;opacity:.92;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw}
-.updbadge{margin-left:8px;font-size:13px;background:var(--buy);color:#fff;padding:4px 10px;border-radius:99px;cursor:pointer}
+.updbadge{margin-left:8px;font-size:13px;background:var(--link);color:#fff;padding:4px 10px;border-radius:99px;cursor:pointer}
 </style>
 <style>@media(min-width:1440px){.band{max-width:min(96vw,2200px)!important}}</style>
 <style id="mockup-match">
@@ -109,7 +109,7 @@ button[aria-pressed=true]{background:var(--ink)!important;color:var(--card)!impo
 .star,.wlchips .w button{border:0!important;background:none!important}
 .sel button{border:0!important;background:var(--buy)!important;color:#fff!important}.sel button.ghost{background:transparent!important;border:.5px solid var(--card)!important;color:var(--card)!important}
 input,select,textarea{background:var(--card)!important;border-color:var(--line2)!important}
-input[type=checkbox],input[type=radio]{border:0!important;accent-color:var(--buy)!important}
+input[type=checkbox],input[type=radio]{border:0!important;accent-color:var(--link)!important}
 /* 요약 숫자 칸: 테두리 없는 회색 칸 */
 .rsum div{background:var(--neutralbg)!important;border:0!important;border-radius:8px!important}
 .badge,.sg{border-color:transparent!important}
