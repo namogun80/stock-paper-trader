@@ -310,12 +310,30 @@ ipcMain.handle('tr:import', async (_e, mode) => {
 
 // ---------- 분석 (관심·오늘·종목 상세) ----------
 // SEC는 크롬과 같은 네트워크(Electron net)로 보내요. 연락 이메일은 이 PC 설정에만 저장해요.
+// SEC 요청 방식: ① 크롬 방식 + 이메일 식별값 ② 크롬 방식 그대로(브라우저와 같음) ③ Node 방식 + 이메일 식별값
+// 처음 성공한 방식을 기억해 다음부터 먼저 써요.
+const SEC_MODES = ['net-ua', 'net-plain', 'node-ua'];
+const SEC_MODE_LABEL = { 'net-ua': '크롬 방식 + 이메일', 'net-plain': '브라우저와 같은 방식', 'node-ua': 'Node 방식 + 이메일' };
+const secModeBy = {}; let secMode = null; // 주소(www.sec.gov, data.sec.gov)마다 성공한 방식
 async function secFetch(u, o) {
-  // 크롬 방식으로 먼저 보내고, 거절되면 Node 방식으로 한 번 더 시도해요
-  if (net && typeof net.fetch === 'function') {
-    try { const r = await net.fetch(u, { ...o, cache: 'no-store' }); if (r.status !== 403) return r; } catch (e) { /* Node 방식으로 */ }
+  const netOk = net && typeof net.fetch === 'function';
+  let host = ''; try { host = new URL(u).host; } catch (e) { /* ignore */ }
+  const pref = secModeBy[host];
+  const order = pref ? [pref, ...SEC_MODES.filter((m) => m !== pref)] : SEC_MODES;
+  let last = null, lastErr = null;
+  for (const m of order) {
+    if (m.startsWith('net') && !netOk) continue;
+    try {
+      let r;
+      if (m === 'net-ua') r = await net.fetch(u, { ...o, cache: 'no-store' });
+      else if (m === 'net-plain') { const h = { ...(o && o.headers) }; delete h['User-Agent']; r = await net.fetch(u, { ...o, headers: h, cache: 'no-store' }); }
+      else r = await fetch(u, o);
+      if (r.status !== 403) { if (r.ok) { secModeBy[host] = m; secMode = m; } return r; }
+      last = r;
+    } catch (e) { lastErr = e; }
   }
-  return fetch(u, o);
+  if (last) return last;
+  throw lastErr || new Error('SEC 요청 실패');
 }
 const company = companyLib.create({ dir: () => dataDir(), fetch: (u, o) => fetch(u, o), secFetch, secEmail: () => readCfg().secEmail || '', yahooFetch: async (u, o) => { const w = 400 - (Date.now() - lastYahoo); if (w > 0) await sleep(w); lastYahoo = Date.now(); return fetch(u, o); } });
 const symOf = (t) => { try { return normTicker(t); } catch (e) { return null; } };
@@ -423,7 +441,11 @@ ipcMain.handle('an:ensure', async (_e, t, force) => {
 });
 ipcMain.handle('sec:get', () => ({ email: readCfg().secEmail || '' }));
 ipcMain.handle('sec:set', (_e, email) => { const v = String(email || '').trim(); if (v && !/^[^\s@]{1,64}@[^\s@]{1,190}\.[A-Za-z]{2,}$/.test(v)) throw new Error('이메일 형식이 올바르지 않아요'); const c = readCfg(); if (v) c.secEmail = v; else delete c.secEmail; writeCfg(c); return { email: v }; });
-ipcMain.handle('sec:test', () => company.test());
+ipcMain.handle('sec:test', async () => {
+  const r = await company.test(); const m1 = secModeBy['www.sec.gov'];
+  await company.testData(); const m2 = secModeBy['data.sec.gov'];
+  return { ...r, mode: m2, modeLabel: 'www ' + (SEC_MODE_LABEL[m1] || '?') + ' · data ' + (SEC_MODE_LABEL[m2] || '?') };
+});
 ipcMain.handle('co:get', (_e, t, force) => company.get(String(t), { force: !!force }));
 ipcMain.handle('co:peek', (_e, list) => (Array.isArray(list) ? list : []).slice(0, 300).map((t) => company.peek(String(t))));
 ipcMain.handle('an:search', () => {
@@ -443,9 +465,12 @@ ipcMain.handle('co:funds', async (e, list, force) => {
   if (fundRunning) await fundRunning.catch(() => {});
   const need = T.filter((t) => force || !company.fresh(t));
   const run = (async () => {
+    let fails = 0;
     for (let i = 0; i < need.length; i++) {
       try { e.sender.send('co:progress', { i: i + 1, n: need.length, t: need[i] }); } catch (x) { /* 창이 닫힘 */ }
-      try { await company.get(need[i], { secOnly: true, force: !!force }); } catch (x) { /* 종목별 실패는 건너뜀 */ }
+      let r = null; try { r = await company.get(need[i], { secOnly: true, force: !!force }); } catch (x) { /* 종목별 실패는 건너뜀 */ }
+      // 접속 자체가 거절되면 세 번 연속 실패에서 멈춰요 (SEC 요청 한도에 더 걸리지 않게)
+      if (r && r.errors && r.errors.some((m) => /SEC가|SEC에 접속|SEC 응답|SEC 요청/.test(m))) { if (++fails >= 3) break; } else fails = 0;
       await sleep(150); // SEC 요청 한도(초당 10번)보다 천천히
     }
   })();

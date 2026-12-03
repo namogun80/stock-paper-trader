@@ -52,6 +52,10 @@ src/           backtester.html · screener.html · settings.html
 .github/workflows/release.yml   태그 푸시 시 Windows 빌드·릴리스
 ```
 
+## v0.2.9 · SEC 403 수정
+
+- SEC 요청을 ① 크롬 방식+이메일 ② 브라우저와 같은 방식 ③ Node 방식+이메일 순서로 시도하고, 주소(www.sec.gov·data.sec.gov)마다 성공한 방식을 기억해요. 거절되면 SEC 문구를 함께 보여 주고, 접속 거절이 세 번 이어지면 재무 받기를 멈춰요. 설정의 ‘접속 확인’은 data.sec.gov까지 확인해요.
+
 ## v0.2.8 · 데이터 탭
 
 - 메뉴에 ‘데이터’ 탭을 추가했어요: 시세 보관함(불러오기·표·최신화·삭제·폴더 열기), 재무 데이터(종목별 받음·실패, 실패만 보기, 다시 확인, 재무 CSV 덮어쓰기), CSV 직접 올리기(보관함에 저장).

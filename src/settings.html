@@ -273,7 +273,7 @@ if(window.api&&window.api.secGet){
   const g=id=>document.getElementById(id),clean=e=>String(e&&e.message||e).replace(/^Error invoking remote method '[^']+': (Error: )?/,'');
   window.api.secGet().then(r=>{g('secmail').value=r.email;g('secst').textContent=r.email?'저장됨':'아직 이메일이 없어요. SEC가 요청을 거절할 수 있어요.'});
   g('secsave').addEventListener('click',async()=>{try{const r=await window.api.secSet(g('secmail').value);g('secst').textContent=r.email?'저장했어요. ‘접속 확인’을 눌러 보세요.':'이메일을 지웠어요.'}catch(e){g('secst').textContent=clean(e)}});
-  g('sectest').addEventListener('click',async()=>{g('secst').textContent='SEC에 접속하는 중…';try{const r=await window.api.secTest();g('secst').innerHTML=`<span style="color:var(--gain)">접속됨</span> · SEC 종목 목록 ${r.count.toLocaleString()}개를 받았어요. 데이터 탭에서 ‘지금 다시 확인’을 눌러 재무를 받아 주세요.`}catch(e){g('secst').textContent=clean(e)}});
+  g('sectest').addEventListener('click',async()=>{g('secst').textContent='SEC에 접속하는 중…';try{const r=await window.api.secTest();g('secst').innerHTML=`<span style="color:var(--gain)">접속됨</span> · SEC 종목 목록 ${r.count.toLocaleString()}개와 공시 데이터(data.sec.gov)까지 받았어요${r.modeLabel?' ('+r.modeLabel+')':''}. 데이터 탭에서 ‘지금 다시 확인’을 눌러 재무를 받아 주세요.`}catch(e){g('secst').textContent=clean(e)}});
 }
 </script>
 </body>
