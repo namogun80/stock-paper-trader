@@ -1,6 +1,6 @@
 // 모든 화면 공통: 상단 메뉴, 자동 갱신 상태, 업데이트 알림, Ctrl+K 종목 검색, 작은 도우미 함수
 (function () {
-  const PAGES = [['today', '오늘'], ['watch', '관심'], ['backtester', '추천'], ['screener', '스크리너'], ['settings', '설정']];
+  const PAGES = [['today', '오늘'], ['watch', '관심'], ['backtester', '추천'], ['screener', '스크리너'], ['data', '데이터'], ['settings', '설정']];
   const page = location.pathname.split('/').pop().replace('.html', '');
   const nav = document.getElementById('appnav');
   const U = (window.U = {});

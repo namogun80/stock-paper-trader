@@ -130,7 +130,8 @@ details summary{cursor:pointer;font-size:14px;color:var(--mut);min-height:32px}
 .updbadge{margin-left:8px;font-size:13px;background:var(--buy);color:#fff;padding:4px 10px;border-radius:99px;cursor:pointer}
 </style>
 <style>@media(min-width:1440px){.band{max-width:min(96vw,2200px)!important}}</style>
-<style>.grp .gl{font-size:12px;color:var(--mut);margin:10px 0 4px}.grp .gl:first-child{margin-top:0}.grp .gb{display:flex;flex-wrap:wrap;gap:6px}.grp button{min-height:32px;padding:2px 10px;font-size:13px}.grp button small{opacity:.7;margin-left:3px}.grp button:disabled{opacity:.45;cursor:default}.rtab tr.notin td a{font-weight:400!important;color:var(--mut)!important}</style>
+<style>.ticket .sect{border-top:.5px solid var(--line);margin-top:14px;padding-top:12px}.ticket .sect h3{font-size:15px!important;color:var(--ink)!important;margin:0 0 8px!important}.dstat{background:var(--neutralbg);border-radius:8px;padding:8px 10px;font-size:13px;line-height:1.5}.dstat a{color:var(--buy);text-decoration:none;white-space:nowrap}.dstat .warn{color:var(--acc)}
+.grp .gl{font-size:12px;color:var(--mut);margin:10px 0 4px}.grp .gl:first-child{margin-top:0}.grp .gb{display:flex;flex-wrap:wrap;gap:6px}.grp button{min-height:32px;padding:2px 10px;font-size:13px}.grp button small{opacity:.7;margin-left:3px}.grp button:disabled{opacity:.45;cursor:default}.rtab tr.notin td a{font-weight:400!important;color:var(--mut)!important}</style>
 <style id="mockup-match">
 /* 시안과 같은 글꼴·굵기·테두리 (나중 규칙이 앞의 규칙을 덮어요) */
 :root{--sans:system-ui,-apple-system,"Segoe UI","Malgun Gothic","맑은 고딕","Apple SD Gothic Neo","Noto Sans KR",sans-serif;--line2:light-dark(#cfcdc6,#4a4a47)}
@@ -191,16 +192,21 @@ input[type=checkbox],input[type=radio]{border:0!important;accent-color:var(--buy
 </div>
 <div class="band grid" style="padding-top:0">
   <form class="card ticket" id="tk" onsubmit="return false">
-    <h3>관심 종목</h3>
-    <div class="wlchips" id="wlchips"></div>
-    <div class="wladd"><input type="text" id="wlin" placeholder="티커 추가 (예: AAPL)" aria-label="관심 종목 추가" spellcheck="false"><button type="button" id="wlbtn">추가</button></div>
+    <div class="dstat" id="dstat">데이터 상태를 확인하는 중… <a href="data.html">데이터 탭 ↗</a></div>
+    <div class="sect">
     <h3>분석 대상</h3>
     <div id="grp" class="grp" role="group" aria-label="분석 대상"></div>
     <p class="note" id="grpsum" style="background:var(--neutralbg);border-radius:8px;padding:8px 10px;color:var(--ink)"></p>
+    <details id="dbox"><summary id="dsum" style="font-size:13px;color:var(--ink)">분석 중인 종목 없음</summary><div class="chips" id="chips"></div></details>
+    </div>
+    <p class="err" id="err"></p>
+    <div hidden id="moved">
+    <h3>관심 종목</h3>
+    <div class="wlchips" id="wlchips"></div>
+    <div class="wladd"><input type="text" id="wlin" placeholder="티커 추가 (예: AAPL)" aria-label="관심 종목 추가" spellcheck="false"><button type="button" id="wlbtn">추가</button></div>
     <p class="note" style="margin-top:6px">추천표·보관함·스크리너의 ☆로도 추가돼요. 목록은 보관함 폴더(구글 드라이브)에 저장돼요.</p>
     <h3>데이터</h3>
     <div class="file"><input type="file" id="files" accept=".csv,text/csv" multiple aria-label="CSV 파일 선택"></div>
-    <details id="dbox"><summary id="dsum" style="font-size:13px;color:var(--ink)">분석 중인 종목 없음</summary><div class="chips" id="chips"></div></details>
     <p class="note">종목마다 CSV 파일 하나를 올려 주세요(Yahoo Finance 일봉 형식: Date, Open, High, Low, Close). 파일 이름이 종목명이 돼요.</p>
     <h3>재무 데이터 <span class="badge watch" style="font-size:12px;font-weight:400">SEC 공시 자동</span></h3>
     <p class="note" id="fst" style="margin:2px 0 6px">보관함 종목의 재무를 SEC 공시에서 계산해 그레이엄·린치·그린블라트·오닐 규칙에 써요.</p>
@@ -210,7 +216,6 @@ input[type=checkbox],input[type=radio]{border:0!important;accent-color:var(--buy
     <details><summary>지표 계산 방법</summary><table class="mtab" style="font-size:12px;border-collapse:collapse;margin:6px 0"><tr><td>PER</td><td>종가 ÷ 최근 4분기 희석 주당순이익</td></tr><tr><td>PBR</td><td>종가 ÷ (자본총계 ÷ 주식 수)</td></tr><tr><td>ROE</td><td>최근 4분기 순이익 ÷ 자본총계</td></tr><tr><td>EPS 증가율</td><td>최근 회계연도 EPS ÷ 그 전 해 − 1</td></tr><tr><td>분기 EPS 증가율</td><td>최근 분기 EPS ÷ 1년 전 같은 분기 − 1</td></tr><tr><td>부채비율</td><td>부채총계 ÷ 자본총계</td></tr><tr><td>유동비율</td><td>유동자산 ÷ 유동부채</td></tr><tr><td>배당수익률</td><td>최근 4분기 주당 배당 ÷ 종가</td></tr></table><p class="note">SEC에 공시하지 않는 외국 회사, 유동비율이 없는 은행·보험 등은 해당 지표만 ‘판단 불가’로 남아요. 주가가 들어가는 지표는 최신 종가로 다시 계산해요.</p></details>
     <details><summary>재무 CSV 형식 보기</summary><pre id="ftpl" style="font-size:12px;margin:6px 0">Ticker,PER,PBR,ROE,EPS성장률,분기EPS성장률,부채비율,유동비율,배당수익률
 ALPHA,14.2,1.3,18,22,30,45,210,2.1</pre><button type="button" id="fcopy">형식 복사</button><p class="note">비율은 모두 % 숫자로 적어요(ROE 18% → 18). CSV에 있는 종목·칸은 SEC 값 대신 CSV 값을 써요.</p></details>
-    <p class="err" id="err"></p>
     <h3>데이터 보관함 (CSV)</h3>
     <label for="eodt">티커 (쉼표로 구분 · 예: AAPL, MSFT, BRK.B, 005930.KO)</label>
     <textarea id="eodt" rows="2" spellcheck="false"></textarea>
@@ -222,6 +227,8 @@ ALPHA,14.2,1.3,18,22,30,45,210,2.1</pre><button type="button" id="fcopy">형식 
       <button type="button" class="pri" id="libsync" hidden style="width:100%;margin-top:6px;font-size:14px"></button>
       <p class="note" id="libdir"></p>
     </details>
+    </div>
+    <div class="sect">
     <h3>전략</h3>
     <select id="strat" aria-label="전략">
       <option value="ma">이동평균 교차</option>
@@ -230,6 +237,8 @@ ALPHA,14.2,1.3,18,22,30,45,210,2.1</pre><button type="button" id="fcopy">형식 
       <option value="macd">MACD 교차</option>
     </select>
     <div id="params"></div>
+    </div>
+    <div class="sect">
     <h3>모의 계좌</h3>
     <div class="row2">
       <div><label for="cap">초기 자금</label><input type="number" id="cap" value="10000" min="1" step="100"></div>
@@ -238,6 +247,7 @@ ALPHA,14.2,1.3,18,22,30,45,210,2.1</pre><button type="button" id="fcopy">형식 
       <div><label for="slip">슬리피지 %</label><input type="number" id="slip" value="0.05" min="0" step="0.01"></div>
     </div>
     <p class="note">초기 자금은 종목 수만큼 똑같이 나눠서 각 종목에 배분해요. 매수만 하고(공매도 없음), 정수 주식 단위로 체결해요.</p>
+    </div>
   </form>
   <section>
     <div class="kpis" id="kpis"></div>
@@ -445,11 +455,15 @@ let funds={},isSampleF=true,SECFD={},CSVF={},FUNDAT=null,fundBusy=false;
 const FLAB={per:['PER','배'],pbr:['PBR','배'],roe:['ROE','%'],eg:['EPS 증가율','%'],qeg:['분기 EPS 증가율','%'],debt:['부채비율','%'],cr:['유동비율','%'],dy:['배당수익률','%']};
 function mergeFunds(){funds={};for(const t in SECFD){const v=SECFD[t];if(v&&!v.none){funds[t]={};for(const k in FLAB)if(v[k]!=null)funds[t][k]=v[k]}}
   for(const t in CSVF){funds[t]={...(funds[t]||{}),...CSVF[t],_csv:true}}isSampleF=false}
+function dstat(have,n,err){const last=ALL.reduce((m,d)=>{const x=d.rows[d.rows.length-1];return x&&x.d>m?x.d:m},'');
+  $('dstat').innerHTML=`시세 ${ALL.length}종목${last?' · '+esc(last.slice(5))+' 기준':''} · 재무 ${have==null?'확인 중':have+'/'+n}${err?` <span class="warn" title="${esc(err)}">· SEC 재무 받기 실패</span>`:''} <a href="data.html">데이터 탭 ↗</a>`}
 async function loadFunds(force){if(!window.api||!window.api.coFunds||fundBusy)return;const T=RECSRC().map(d=>d.t);if(!T.length)return;fundBusy=true;$('frefresh').disabled=true;
-  const off=window.api.onCoProgress(p=>{$('fst').textContent=`SEC 공시 확인 중 ${p.i}/${p.n} · ${p.t} (처음 한 번은 1~2분 걸려요)`});
-  try{const r=await window.api.coFunds(T,!!force);SECFD=r.funds;FUNDAT=r.at;mergeFunds();
-    const have=Object.values(SECFD).filter(v=>v&&!v.none).length;$('fst').textContent=`${T.length}종목 중 ${have}종목 받음 · 마지막 확인 ${r.at.slice(5,16).replace('T',' ')}${r.fetched?` · ${r.fetched}종목 새로 확인`:''}${Object.keys(CSVF).length?` · CSV로 덮어쓴 종목 ${Object.keys(CSVF).length}개`:''}`;renderRec()}
-  catch(e){$('fst').textContent='재무를 받지 못했어요: '+clean(e)}finally{off&&off();fundBusy=false;$('frefresh').disabled=false}}
+  const off=window.api.onCoProgress(p=>{$('fst').textContent=`SEC 공시 확인 중 ${p.i}/${p.n} · ${p.t} (처음 한 번은 1~2분 걸려요)`;$('dstat').innerHTML=`재무 공시 확인 중 ${p.i}/${p.n} · ${esc(p.t)} <a href="data.html">데이터 탭 ↗</a>`});
+  try{CSVF=JSON.parse(localStorage.getItem('fund_csv')||'{}')}catch(e){CSVF={}}
+    try{const r=await window.api.coFunds(T,!!force);SECFD=r.funds;FUNDAT=r.at;mergeFunds();
+    const have=Object.values(SECFD).filter(v=>v&&!v.none).length;
+    const failed=r.failed||0;dstat(have,T.length,failed?r.error:null);$('fst').textContent=`${T.length}종목 중 ${have}종목 받음 · 마지막 확인 ${r.at.slice(5,16).replace('T',' ')}${r.fetched?` · ${r.fetched}종목 새로 확인`:''}${Object.keys(CSVF).length?` · CSV로 덮어쓴 종목 ${Object.keys(CSVF).length}개`:''}`;renderRec()}
+  catch(e){$('fst').textContent='재무를 받지 못했어요: '+clean(e);dstat(null,0,clean(e))}finally{off&&off();fundBusy=false;$('frefresh').disabled=false}}
 function sampleFunds(){const r=rng(99),u=(a,b)=>+(a+(b-a)*r()).toFixed(1),o={};
   data.forEach(d=>{o[d.t.toUpperCase()]={per:u(6,38),pbr:u(.6,5),roe:u(3,32),eg:u(-8,55),qeg:u(-15,70),debt:u(15,180),cr:u(90,300),dy:r()<.3?0:u(.4,4)}});return o}
 function parseFunds(txt){const L=txt.replace(/^﻿/,'').split(/\r?\n/).filter(l=>l.trim());
@@ -669,7 +683,7 @@ async function applyGroup(){if(!window.api)return;
   fullData=null;$('soloback').hidden=true;data=list;
   if(list.length)run();else{emptyState(`‘${srcScope}’에 해당하는 종목이 없어요. 다른 분석 대상을 골라 보세요.`);drawRec()}
   drawGroups()}
-async function loadAll(){const L=await window.api.libList();if(!L.length)return;$('eodst').textContent=`보관함 CSV ${L.length}개를 읽는 중…`;
+async function loadAll(){const L=await window.api.libList();if(!L.length){$('dstat').innerHTML='보관함이 비어 있어요. <a href="data.html">데이터 탭</a>에서 티커를 불러와 주세요.';return}$('eodst').textContent=`보관함 CSV ${L.length}개를 읽는 중…`;
   const res=await window.api.libLoad(L.map(x=>x.sym),{cacheOnly:true});
   ALL=res.filter(r=>r.rows&&r.rows.length>=30).map(r=>({t:shortSym(r.sym),rows:r.rows}));SIGC=null;
   $('eodst').textContent=`보관함 ${ALL.length}종목을 읽었어요. 추천 순위는 이 전체로 계산해요.`;

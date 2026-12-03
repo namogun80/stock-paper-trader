@@ -126,6 +126,13 @@ input[type=checkbox],input[type=radio]{border:0!important;accent-color:var(--buy
     </div>
     <p class="note">키움 거래내역 가져오기는 관심 탭 아래에 있어요. 거래내역 파일에 수수료·환율이 있으면 그 값을 그대로 써요.</p>
   </div>
+  <div class="card" id="secc">
+    <h2>SEC 공시 (재무 데이터)</h2>
+    <p class="note" style="margin-top:0">미국 SEC는 공시를 자동으로 받는 프로그램에 연락 이메일을 요구해요. 이 주소는 SEC 요청에만 쓰고 이 PC의 앱 설정에만 저장해요(구글 드라이브에 올리지 않아요). PC와 노트북에 각각 넣어 주세요.</p>
+    <div class="pf"><label>연락 이메일 <input type="email" id="secmail" autocomplete="email" spellcheck="false" style="width:min(320px,100%)"></label></div>
+    <div class="row"><button type="button" class="pri" id="secsave">저장</button><button type="button" id="sectest">접속 확인</button></div>
+    <p class="note" id="secst"></p>
+  </div>
   <div class="card" id="kwac">
     <h2>키움 REST API 연결 <span style="font-size:13px;font-weight:400;color:var(--mut)">조회 전용</span></h2>
     <p class="note" style="margin-top:0">키움증권 홈페이지에서 REST API 사용을 신청해 앱키를 발급받아 넣어 주세요. 포털에서 접속 허용 IP를 등록해야 할 수 있어요(PC·노트북 둘 다). 이 앱은 거래내역·잔고만 조회하고 주문을 내지 않아요.</p>
@@ -259,6 +266,14 @@ if(window.api&&window.api.kwaStatus){
   g('kwasync').addEventListener('click',async()=>{g('kwast').textContent='거래내역을 가져오는 중… (같은 API는 1초에 1번이라 조금 걸려요)';try{const r=await window.api.kwaSync(false);show(`새 체결 ${r.added}건을 더했어요`)}catch(e){show(clean(e))}});
   g('kwaclear').addEventListener('click',async()=>{const b=g('kwaclear');if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent='정말 삭제할까요?';setTimeout(()=>{b.dataset.armed='';b.textContent='키 삭제'},4000);return}await window.api.kwaClear();b.dataset.armed='';b.textContent='키 삭제';show('키를 삭제했어요')});
   g('kwaauto').addEventListener('change',e=>window.api.kwaAuto(e.target.checked));
+}
+
+// ---------- SEC 연락 이메일 ----------
+if(window.api&&window.api.secGet){
+  const g=id=>document.getElementById(id),clean=e=>String(e&&e.message||e).replace(/^Error invoking remote method '[^']+': (Error: )?/,'');
+  window.api.secGet().then(r=>{g('secmail').value=r.email;g('secst').textContent=r.email?'저장됨':'아직 이메일이 없어요. SEC가 요청을 거절할 수 있어요.'});
+  g('secsave').addEventListener('click',async()=>{try{const r=await window.api.secSet(g('secmail').value);g('secst').textContent=r.email?'저장했어요. ‘접속 확인’을 눌러 보세요.':'이메일을 지웠어요.'}catch(e){g('secst').textContent=clean(e)}});
+  g('sectest').addEventListener('click',async()=>{g('secst').textContent='SEC에 접속하는 중…';try{const r=await window.api.secTest();g('secst').innerHTML=`<span style="color:var(--gain)">접속됨</span> · SEC 종목 목록 ${r.count.toLocaleString()}개를 받았어요. 데이터 탭에서 ‘지금 다시 확인’을 눌러 재무를 받아 주세요.`}catch(e){g('secst').textContent=clean(e)}});
 }
 </script>
 </body>

@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>데이터 · 모의투자 백테스터</title>
+<link rel="stylesheet" href="common.css">
+<style>
+.dcols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:14px;align-items:start}.dcols>.grid{gap:14px}@media(max-width:980px){.dcols{grid-template-columns:minmax(0,1fr)}}
+.tbox{max-height:520px;overflow:auto;border-top:.5px solid var(--line);margin-top:8px}
+.tbox table.t th{position:sticky;top:0;background:var(--card);z-index:1}
+.mtab td{padding:3px 8px 3px 0;font-size:13px;vertical-align:top}
+pre{font-size:12px;white-space:pre-wrap;background:var(--neutralbg);border-radius:8px;padding:8px}
+input[type=file]{border:none;padding:0;min-height:auto;font-size:13px;max-width:100%}
+</style>
+</head>
+<body>
+<nav class="appnav" id="appnav" aria-label="화면 전환"></nav>
+<script src="nav.js"></script>
+<div class="band"><h1>데이터</h1><p class="sub" id="dir">시세 보관함과 재무 데이터를 관리해요. 모두 보관함 폴더(구글 드라이브)에 저장돼서 PC와 노트북이 같이 써요.</p></div>
+<div class="band">
+  <div class="dcols">
+    <div class="grid">
+    <div class="card">
+      <div class="head"><h2>시세 보관함</h2><span class="r" id="libn"></span></div>
+      <div class="row"><input id="tin" placeholder="티커 (예: AAPL, MSFT, BRK.B, 005930.KO)" spellcheck="false" style="flex:1;min-width:200px" aria-label="불러올 티커"><button type="button" class="pri" id="tgo">불러오기</button></div>
+      <p class="note" id="tst">보관함에 있는 종목은 다시 받지 않고, 처음 받는 종목은 설정한 기간(기본 5년)을 받아요.</p>
+      <div class="row" style="margin-top:8px"><input id="lq" placeholder="표에서 찾기" spellcheck="false" style="width:150px" aria-label="종목 찾기"><button type="button" class="sm" id="lall">전체 선택</button><button type="button" class="sm" id="lupd">선택 최신화</button><button type="button" class="sm" id="ldel">선택 삭제</button><button type="button" class="sm" id="lopen">폴더 열기</button><button type="button" class="sm" id="lsync" hidden></button></div>
+      <div class="tbox"><div id="libt"></div></div>
+      <p class="err" id="lerr"></p>
+    </div>
+    <div class="card">
+      <h2>CSV 직접 올리기</h2>
+      <p class="note" style="margin-top:4px">보관함에 없는 시세 파일을 올리면 보관함에 저장하고, 추천 탭 분석 대상 ‘보관함 전체’에 들어가요. Yahoo Finance 일봉 형식(Date, Open, High, Low, Close)이고 파일 이름이 종목명이 돼요.</p>
+      <input type="file" id="pcsv" accept=".csv,text/csv" multiple aria-label="시세 CSV 파일 선택">
+      <p class="note" id="pst"></p>
+    </div>
+    </div>
+    <div class="card">
+      <div class="head"><h2>재무 데이터 <span class="c b">SEC 공시 자동</span></h2><span class="row"><button type="button" class="sm" id="fre">지금 다시 확인</button></span></div>
+      <p class="note" id="fst" style="margin-top:0">보관함 종목의 재무를 SEC 공시에서 계산해 추천 탭의 그레이엄·린치·그린블라트·오닐 규칙에 써요.</p>
+      <div class="row" style="margin-top:6px"><button type="button" class="sm" id="ffail" aria-pressed="false">실패만 보기</button><input id="fq" placeholder="표에서 찾기" spellcheck="false" style="width:130px" aria-label="재무 종목 찾기"></div>
+      <div class="tbox"><div id="fint"></div></div>
+      <div style="margin-top:12px"><label for="fcsv" style="font-size:13px">재무 CSV로 덮어쓰기 (선택)</label><br><input type="file" id="fcsv" accept=".csv,text/csv"> <button type="button" class="sm" id="fclr" hidden>덮어쓰기 지우기</button><p class="note" id="fcst"></p></div>
+      <details><summary class="note">지표 계산 방법</summary><table class="mtab"><tr><td>PER</td><td>종가 ÷ 최근 4분기 희석 주당순이익</td></tr><tr><td>PBR</td><td>종가 ÷ (자본총계 ÷ 주식 수)</td></tr><tr><td>ROE</td><td>최근 4분기 순이익 ÷ 자본총계</td></tr><tr><td>EPS 증가율</td><td>최근 회계연도 EPS ÷ 그 전 해 − 1</td></tr><tr><td>분기 EPS 증가율</td><td>최근 분기 EPS ÷ 1년 전 같은 분기 − 1</td></tr><tr><td>부채비율</td><td>부채총계 ÷ 자본총계</td></tr><tr><td>유동비율</td><td>유동자산 ÷ 유동부채</td></tr><tr><td>배당수익률</td><td>최근 4분기 주당 배당 ÷ 종가</td></tr></table><p class="note">SEC에 공시하지 않는 외국 회사, 유동비율이 없는 은행·보험 등은 해당 지표만 ‘판단 불가’로 남아요.</p></details>
+      <details><summary class="note">재무 CSV 형식</summary><pre>Ticker,PER,PBR,ROE,EPS성장률,분기EPS성장률,부채비율,유동비율,배당수익률
+ALPHA,14.2,1.3,18,22,30,45,210,2.1</pre><p class="note">비율은 % 숫자로 적어요(ROE 18% → 18). CSV에 있는 종목·칸은 SEC 값 대신 CSV 값을 써요.</p></details>
+    </div>
+  </div>
+</div>
+<script>
+{
+const U=window.U,$=id=>document.getElementById(id),esc=U.esc,clean=U.clean;
+const short=s=>s.replace(/\.US$/,'');
+let LIB=[],INFO=null,FUN=null,failOnly=false;
+// ---------- 시세 보관함 ----------
+async function loadLib(){try{[LIB,INFO]=await Promise.all([window.api.libList(),window.api.libInfo()]);drawLib();
+  $('dir').innerHTML=`저장 위치: ${esc(INFO.dir)} `+(INFO.isDrive?'<b style="color:var(--buy)">· 구글 드라이브 공유 중</b>':'<b style="color:var(--acc)">· 이 PC에만 저장 중 (설정에서 구글 드라이브로 바꿀 수 있어요)</b>');
+  const st=LIB.filter(x=>x.last&&x.last<INFO.lastSession).length;$('lsync').hidden=!st;$('lsync').textContent=`최신 거래일(${INFO.lastSession}) 빠진 ${st}개 최신화`}catch(e){$('lerr').textContent=clean(e)}}
+function drawLib(){const q=$('lq').value.trim().toUpperCase(),L=LIB.filter(x=>!q||short(x.sym).includes(q));$('libn').textContent=`${LIB.length}종목`;
+  $('libt').innerHTML=L.length?`<table class="t"><thead><tr><th></th><th>종목</th><th class="n">일수</th><th>기간</th><th>상태</th></tr></thead><tbody>${L.map(x=>{const late=INFO&&x.last&&x.last<INFO.lastSession;return`<tr><td><input type="checkbox" value="${esc(x.sym)}" aria-label="${esc(short(x.sym))} 선택"></td><td>${U.tk(short(x.sym))}</td><td class="n">${x.rows}</td><td>${esc((x.first||'').slice(2))} ~ ${esc((x.last||'').slice(2))}</td><td class="${x.error?'dn':late?'st':'mut'}">${x.error?'읽기 실패':late?'최신화 필요':'최신'}</td></tr>`}).join('')}</tbody></table>`:'<div class="empty">'+(LIB.length?'찾는 종목이 없어요':'아직 저장된 CSV가 없어요. 위에 티커를 넣고 불러오기를 눌러 주세요.')+'</div>'}
+const picked=()=>[...document.querySelectorAll('#libt input:checked')].map(i=>i.value);
+async function load(ts,opts){if(!ts.length){$('lerr').textContent='종목을 입력하거나 표에서 골라 주세요.';return}$('lerr').textContent='';
+  const off=window.api.onLibProgress(p=>$('tst').textContent=`${p.i}/${p.n}: ${short(p.sym)} 확인 중…`);
+  try{const r=await window.api.libLoad(ts,{...(opts||{}),withRows:false});const ok=r.filter(x=>!x.error||x.status==='stale');
+    $('tst').textContent=`${ok.length}/${r.length}개 준비됨`+(r.some(x=>x.calls)?` · 새로 받음 ${r.filter(x=>x.calls).length}개`:' · 새로 받은 데이터 없음');
+    const errs=r.filter(x=>x.error).map(x=>`${short(x.sym)}: ${x.error}`);$('lerr').textContent=errs.join(' / ')}catch(e){$('lerr').textContent=clean(e)}finally{off()}
+  await loadLib();loadFunds(false)}
+$('tgo').addEventListener('click',()=>{const t=[...new Set($('tin').value.split(/[\s,;]+/).map(x=>x.trim().toUpperCase()).filter(Boolean))];load(t).then(()=>{$('tin').value=''})});
+$('tin').addEventListener('keydown',e=>{if(e.key==='Enter')$('tgo').click()});
+$('lq').addEventListener('input',drawLib);
+$('lall').addEventListener('click',()=>{const b=[...document.querySelectorAll('#libt input')];const on=b.some(x=>!x.checked);b.forEach(x=>x.checked=on)});
+$('lupd').addEventListener('click',()=>load(picked(),{force:true}));
+$('lsync').addEventListener('click',()=>load(LIB.filter(x=>x.last&&x.last<INFO.lastSession).map(x=>x.sym)));
+$('lopen').addEventListener('click',()=>window.api.libOpen().catch(e=>$('lerr').textContent=clean(e)));
+$('ldel').addEventListener('click',async()=>{const p=picked(),b=$('ldel');if(!p.length)return;
+  if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent=`${p.length}개 휴지통으로?`;setTimeout(()=>{b.dataset.armed='';b.textContent='선택 삭제'},5000);return}
+  b.dataset.armed='';b.textContent='선택 삭제';try{const d=await window.api.libRemove(p);$('tst').textContent=`${d.length}개 CSV를 휴지통으로 옮겼어요.`}catch(e){$('lerr').textContent=clean(e)}loadLib()});
+// ---------- 재무 ----------
+const pv=(v,u)=>v==null?'–':v+u;
+async function loadFunds(force){const T=LIB.map(x=>short(x.sym));if(!T.length){$('fint').innerHTML='<div class="empty">보관함에 종목이 생기면 재무를 받아요.</div>';return}
+  $('fre').disabled=true;const off=window.api.onCoProgress(p=>{$('fst').textContent=`SEC 공시 확인 중 ${p.i}/${p.n} · ${p.t} (처음 한 번은 1~2분 걸려요)`});
+  try{FUN=await window.api.coFunds(T,!!force);drawFunds()}catch(e){$('fst').textContent='재무를 받지 못했어요: '+clean(e)}finally{off();$('fre').disabled=false}}
+function drawFunds(){if(!FUN)return;const E=Object.entries(FUN.funds),have=E.filter(([,v])=>!v.none).length,na=E.filter(([,v])=>v.none&&!v.failed).length,fail=E.filter(([,v])=>v.failed).length;
+  $('fst').innerHTML=`${E.length}종목 중 <b>${have}종목 받음</b>${na?` · 해당 없음 ${na}`:''}${fail?` · <span class="dn">실패 ${fail}</span>`:''} · 마지막 확인 ${esc(FUN.at.slice(5,16).replace('T',' '))}`+
+    (fail&&FUN.error?`<br><span class="dn">${esc(FUN.error)}</span>${!FUN.hasEmail?' — <a href="settings.html#secc">설정에서 SEC 연락 이메일 넣기</a>':''}`:'');
+  const q=$('fq').value.trim().toUpperCase();const L=E.filter(([t,v])=>(!failOnly||v.none)&&(!q||t.includes(q))).sort((a,b)=>(a[1].none?1:0)-(b[1].none?1:0)||(a[0]<b[0]?-1:1));
+  let CS={};try{CS=JSON.parse(localStorage.getItem('fund_csv')||'{}')}catch(e){}
+  $('fint').innerHTML=L.length?`<table class="t"><thead><tr><th>종목</th><th>상태</th><th>공시</th><th class="n">PER</th><th class="n">PBR</th><th class="n">ROE</th><th class="n">EPS 증가</th><th class="n">부채비율</th><th class="n">유동비율</th><th class="n">배당</th></tr></thead><tbody>${L.map(([t,v])=>`<tr><td>${U.tk(t)}</td><td class="w ${v.none?(v.failed?'dn':'st'):'up'}"${v.none?` title="${esc(v.reason)}"`:''}>${v.none?(v.failed?'실패':esc(v.reason)):CS[t]?'받음 · CSV 덮어씀':'받음'}${v.stale?' <small class="st">(최근 확인 실패)</small>':''}</td><td>${esc(v.src||'–')}</td><td class="n">${pv(v.per,'')}</td><td class="n">${pv(v.pbr,'')}</td><td class="n">${pv(v.roe,'%')}</td><td class="n">${pv(v.eg,'%')}</td><td class="n">${pv(v.debt,'%')}</td><td class="n">${pv(v.cr,'%')}</td><td class="n">${pv(v.dy,'%')}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">조건에 맞는 종목이 없어요.</div>';
+  const n=Object.keys(CS).length;$('fcst').textContent=n?`CSV로 덮어쓴 종목 ${n}개 (추천 탭에 적용돼요)`:'';$('fclr').hidden=!n}
+$('fre').addEventListener('click',()=>loadFunds(true));
+$('ffail').addEventListener('click',()=>{failOnly=!failOnly;$('ffail').setAttribute('aria-pressed',failOnly);drawFunds()});
+$('fq').addEventListener('input',drawFunds);
+function parseFunds(txt){const L=txt.replace(/^\ufeff/,'').split(/\r?\n/).filter(l=>l.trim());
+  const H=L[0].split(',').map(h=>h.toLowerCase().replace(/[\s%()"_/]/g,''));
+  const M={t:['ticker','종목','종목코드','symbol','code'],per:['per','pe'],pbr:['pbr','pb'],roe:['roe'],eg:['eps성장률','epsgrowth'],qeg:['분기eps성장률','qepsgrowth'],debt:['부채비율','debtratio','de'],cr:['유동비율','currentratio'],dy:['배당수익률','dividendyield','divyield','dy']};
+  const ix={};for(const k in M)ix[k]=H.findIndex(h=>M[k].includes(h));
+  if(ix.t<0)throw new Error('재무 CSV에서 Ticker(종목) 열을 찾지 못했어요');
+  const o={};L.slice(1).forEach(l=>{const c=l.split(',');const t=String(c[ix.t]||'').replace(/"/g,'').trim().toUpperCase().replace(/\./g,'-');if(!t)return;o[t]={};
+    for(const k in M)if(k!=='t'&&ix[k]>=0){const v=parseFloat(String(c[ix[k]]).replace(/[",%]/g,''));if(isFinite(v))o[t][k]=v}});return o}
+$('fcsv').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{const o=parseFunds(await f.text());localStorage.setItem('fund_csv',JSON.stringify(o));drawFunds()}catch(x){$('fcst').textContent=x.message}e.target.value=''});
+$('fclr').addEventListener('click',()=>{localStorage.removeItem('fund_csv');drawFunds()});
+// ---------- CSV 직접 올리기 ----------
+function parsePrice(txt){const L=txt.replace(/^\ufeff/,'').split(/\r?\n/).filter(l=>l.trim());const H=L[0].split(/[,;\t]/).map(h=>h.trim().toLowerCase().replace(/"/g,''));
+  const f=n=>H.findIndex(h=>n.includes(h)),d=f(['date','날짜','일자']),o=f(['open','시가']),h=f(['high','고가']),l=f(['low','저가']),c=f(['adj close','adj_close','adjclose','close','종가']);
+  if(d<0||c<0)throw new Error('Date·Close 열을 찾지 못했어요');
+  return L.slice(1).map(r=>{const x=r.split(/[,;\t]/).map(v=>v.replace(/"/g,'').trim());const dd=x[d].replace(/[./]/g,'-');return{d:/^\d{8}$/.test(dd)?dd.slice(0,4)+'-'+dd.slice(4,6)+'-'+dd.slice(6):dd,o:+x[o],h:+x[h],l:+x[l],c:+x[c]}}).filter(r=>/^\d{4}-\d{2}-\d{2}$/.test(r.d)&&r.c>0).sort((a,b)=>a.d<b.d?-1:1)}
+$('pcsv').addEventListener('change',async e=>{const out=[];for(const f of e.target.files){try{const rows=parsePrice(await f.text());const r=await window.api.libSave(f.name,rows);out.push(`${short(r.sym)} ${r.rows}일 저장`)}catch(x){out.push(`${f.name}: ${clean(x)}`)}}$('pst').textContent=out.join(' · ');e.target.value='';loadLib()});
+if(window.api){loadLib().then(()=>loadFunds(false));window.api.onLibChanged(()=>loadLib())}else $('libt').innerHTML='<div class="empty">데스크톱 앱에서 열어 주세요.</div>';
+}
+</script>
+</body>
+</html>

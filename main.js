@@ -3,7 +3,7 @@
 // - EODHD API 호출 (API 키는 Windows 자격 증명으로 암호화해 사용자 폴더에 저장)
 // - GitHub Releases 기반 자동 업데이트 (electron-updater)
 
-const { app, BrowserWindow, ipcMain, dialog, shell, safeStorage, Menu, Tray, Notification, nativeImage } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, safeStorage, Menu, Tray, Notification, nativeImage, net } = require('electron');
 const os = require('os');
 const path = require('path');
 const fs = require('fs');
@@ -309,7 +309,15 @@ ipcMain.handle('tr:import', async (_e, mode) => {
 });
 
 // ---------- 분석 (관심·오늘·종목 상세) ----------
-const company = companyLib.create({ dir: () => dataDir(), fetch: (u, o) => fetch(u, o), yahooFetch: async (u, o) => { const w = 400 - (Date.now() - lastYahoo); if (w > 0) await sleep(w); lastYahoo = Date.now(); return fetch(u, o); } });
+// SEC는 크롬과 같은 네트워크(Electron net)로 보내요. 연락 이메일은 이 PC 설정에만 저장해요.
+async function secFetch(u, o) {
+  // 크롬 방식으로 먼저 보내고, 거절되면 Node 방식으로 한 번 더 시도해요
+  if (net && typeof net.fetch === 'function') {
+    try { const r = await net.fetch(u, { ...o, cache: 'no-store' }); if (r.status !== 403) return r; } catch (e) { /* Node 방식으로 */ }
+  }
+  return fetch(u, o);
+}
+const company = companyLib.create({ dir: () => dataDir(), fetch: (u, o) => fetch(u, o), secFetch, secEmail: () => readCfg().secEmail || '', yahooFetch: async (u, o) => { const w = 400 - (Date.now() - lastYahoo); if (w > 0) await sleep(w); lastYahoo = Date.now(); return fetch(u, o); } });
 const symOf = (t) => { try { return normTicker(t); } catch (e) { return null; } };
 function readRows(t) { const s = symOf(t); if (!s) return null; try { return store.read(dataDir(), s); } catch (e) { return null; } }
 function fxRows() { try { return store.read(dataDir(), FX_SYM) || []; } catch (e) { return []; } }
@@ -413,6 +421,9 @@ ipcMain.handle('an:ensure', async (_e, t, force) => {
   if (readTrades().length) { try { await store.ensure(dataDir(), FX_SYM, fetchDaily, { historyDays: Math.round(settings().years * 365.25) }); } catch (e) { /* 환율 실패는 무시 */ } }
   return { status: r.status, error: r.error || null };
 });
+ipcMain.handle('sec:get', () => ({ email: readCfg().secEmail || '' }));
+ipcMain.handle('sec:set', (_e, email) => { const v = String(email || '').trim(); if (v && !/^[^\s@]{1,64}@[^\s@]{1,190}\.[A-Za-z]{2,}$/.test(v)) throw new Error('이메일 형식이 올바르지 않아요'); const c = readCfg(); if (v) c.secEmail = v; else delete c.secEmail; writeCfg(c); return { email: v }; });
+ipcMain.handle('sec:test', () => company.test());
 ipcMain.handle('co:get', (_e, t, force) => company.get(String(t), { force: !!force }));
 ipcMain.handle('co:peek', (_e, list) => (Array.isArray(list) ? list : []).slice(0, 300).map((t) => company.peek(String(t))));
 ipcMain.handle('an:search', () => {
@@ -439,9 +450,9 @@ ipcMain.handle('co:funds', async (e, list, force) => {
     }
   })();
   fundRunning = run; await run; fundRunning = null;
-  const out = {};
-  for (const t of T) { const R = readRows(t); const last = R && R.length ? R[R.length - 1] : null; out[t] = { ...company.fundOf(t, last ? last.close : null), price: last ? last.close : null, priceDate: last ? last.date : null }; }
-  return { at: new Date().toISOString(), fetched: need.length, funds: out };
+  const out = {}; let failed = 0, firstErr = null;
+  for (const t of T) { const R = readRows(t); const last = R && R.length ? R[R.length - 1] : null; out[t] = { ...company.fundOf(t, last ? last.close : null), price: last ? last.close : null, priceDate: last ? last.date : null }; if (out[t].failed) { failed++; if (!firstErr) firstErr = out[t].reason; } }
+  return { at: new Date().toISOString(), fetched: need.length, funds: out, failed, error: firstErr, hasEmail: !!readCfg().secEmail };
 });
 
 // ---------- 키움 REST API (조회 전용) ----------
