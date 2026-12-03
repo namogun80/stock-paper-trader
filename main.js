@@ -16,6 +16,7 @@ const kw = require('./lib/kiwoom');
 const companyLib = require('./lib/company');
 const mk = require('./lib/market');
 const notesLib = require('./lib/notes');
+const rulesLib = require('./src/rules.js');
 const kwApiLib = require('./lib/kiwoomApi');
 
 let win = null;
@@ -411,6 +412,39 @@ function whyOf(R) {
 }
 function strip(x) { if (!x) return null; const { eq, ...r } = x; return { ...r, tr: (x.tr || []).slice(-30) }; }
 ipcMain.handle('an:watch', () => watchData());
+// ---------- 종목 선정 기준 (추천 순위) — 앱이 뒤에서 계산해 두고 모든 화면이 같이 써요 ----------
+const recFile = () => path.join(dataDir(), 'rec.json');
+function readRec() { try { return JSON.parse(fs.readFileSync(recFile(), 'utf8')); } catch (e) { return null; } }
+function saveRec(c) { atomicWrite(recFile(), JSON.stringify(c)); sendAll('rec:changed', { at: c.at }); return { at: c.at }; }
+const FKEYS = ['per', 'pbr', 'roe', 'eg', 'qeg', 'debt', 'cr', 'dy'];
+function computeRec(by) {
+  const dir = dataDir(), prev = readRec() || {};
+  const list = [];
+  for (const x of store.list(dir)) {
+    if (x.sym === FX_SYM || mk.YAHOO[x.sym]) continue;
+    let rows = null; try { rows = store.read(dir, x.sym); } catch (e) { /* skip */ }
+    if (rows && rows.length >= 30) list.push({ t: x.sym.replace(/\.US$/, ''), rows: store.toBacktest(rows) });
+  }
+  if (!list.length) return null;
+  const funds = {};
+  for (const d of list) {
+    const T = d.t.toUpperCase(), last = d.rows[d.rows.length - 1];
+    let f = null; try { f = company.fundOf(T, last ? last.c : null); } catch (e) { /* none */ }
+    if (f && !f.none) { const o = {}; for (const k of FKEYS) if (f[k] != null) o[k] = f[k]; funds[T] = o; }
+  }
+  const csv = prev.fundCsv || {}; for (const t in csv) funds[t] = { ...(funds[t] || {}), ...csv[t], _csv: true };
+  const ids = Array.isArray(prev.bookIds) && prev.bookIds.length ? prev.bookIds : rulesLib.BOOKS.map((b) => b.id);
+  const out = rulesLib.evaluate(rulesLib.contexts(list, funds), ids);
+  const cache = rulesLib.toCache(out);
+  if (prev.out && JSON.stringify(prev.out) === JSON.stringify(cache.out)) return prev; // 바뀐 게 없으면 그대로
+  const c = { at: new Date().toISOString(), by: by || '앱', bookIds: ids, books: rulesLib.BOOKS.filter((b) => ids.includes(b.id)).map((b) => b.a), fundCsv: csv, ...cache };
+  saveRec(c);
+  return c;
+}
+ipcMain.handle('rec:get', () => readRec());
+ipcMain.handle('rec:save', (_e, c) => { if (!c || typeof c !== 'object' || !c.out) throw new Error('저장할 결과가 없어요'); return saveRec(c); });
+ipcMain.handle('rec:compute', () => { const c = computeRec('직접 요청'); return c ? { at: c.at } : null; });
+
 // ---------- 시장 흐름 (거시 지표 · 섹터) ----------
 const mkFetchedAt = {};
 function mkRead(s) { try { return store.read(dataDir(), s); } catch (e) { return null; } }
@@ -690,7 +724,7 @@ async function autoRefresh(manual) {
     const stale = targets.filter((s) => { try { const r = store.read(dir, s); return !r || !r.length || r[r.length - 1].date < last; } catch (e) { return false; } });
     try { runBackup(false); } catch (e) { /* 백업 실패는 다음에 다시 */ }
     if (cfg.kwAuto !== false && readKw()) { try { await kwSync(false); } catch (e) { /* 다음에 다시 */ } }
-    if (!stale.length) { checkData(targets); setStatus({ state: 'fresh', session: last, count: targets.length }); return autoStatus; }
+    if (!stale.length) { checkData(targets); if (!readRec()) { try { computeRec('자동 새로고침'); } catch (x) { /* 다음에 */ } } setStatus({ state: 'fresh', session: last, count: targets.length }); return autoStatus; }
     // 다른 컴퓨터가 갱신 중이면 기다려요 (15분 넘은 표시는 무시)
     try { const l = JSON.parse(fs.readFileSync(lockFile(), 'utf8')); if (l.host !== os.hostname() && Date.now() - Date.parse(l.time) < 15 * 60 * 1000) { setStatus({ state: 'other', session: last, host: l.host }); return autoStatus; } } catch (e) { /* no lock */ }
     atomicWrite(lockFile(), JSON.stringify({ host: os.hostname(), time: new Date().toISOString() }));
@@ -708,7 +742,7 @@ async function autoRefresh(manual) {
     const c = readCfg(); c.autoLast = { time: new Date().toISOString(), checked: targets.length, updated: ok, failed: fails.length, yahoo: y, eodhd: e }; writeCfg(c);
     checkData(targets);
     setStatus({ state: fails.length && !ok ? 'error' : 'done', session: last, updated: ok, failed: fails.length });
-    if (changed.length) { sendAll('lib:changed', { syms: changed }); notifySignals(cfg); }
+    if (changed.length) { try { computeRec('자동 새로고침'); } catch (x) { /* 다음에 */ } sendAll('lib:changed', { syms: changed }); notifySignals(cfg); }
     return autoStatus;
   } finally { autoRunning = false; }
 }

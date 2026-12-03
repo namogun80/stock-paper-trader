@@ -31,8 +31,8 @@ details.en summary{font-size:12px;color:var(--mut);cursor:pointer;margin-top:6px
   </div>
 </div>
 <div class="band">
+  <div class="card rules" style="margin-bottom:12px"><div id="rules"></div></div>
   <div class="cols">
-    <div class="card rules"><h3>종목 선정 기준</h3><div id="rules" style="margin-top:6px"></div></div>
     <div class="card"><h3 id="bth">전략 백테스트</h3><div id="bt" style="margin-top:6px"></div></div>
     <div class="card" id="causec" hidden><h3>고점 대비 하락 원인</h3><div id="causes" style="margin-top:6px;font-size:13px"></div></div>
   </div>
@@ -134,8 +134,8 @@ $('tg').addEventListener('change',e=>{const k=e.target.dataset.k;if(!k)return;TG
 $('rng').addEventListener('click',e=>{const b=e.target.closest('button[data-d]');if(!b)return;days=+b.dataset.d;try{localStorage.setItem('st_days',days)}catch(x){}document.querySelectorAll('#rng button').forEach(x=>x.setAttribute('aria-pressed',x===b));draw()});
 // ---------- 종목 선정 기준 · 백테스트 ----------
 function rules(){const c=U.rec(T);
-  if(!c||!c.r){$('rules').innerHTML=`<p class="note">추천 탭에서 이 종목이 분석 대상에 있을 때 계산돼요. <a href="backtester.html">추천 탭 열기</a></p>`;return}
-  $('rules').innerHTML=`<div><b>${esc(c.r.v[0])}</b> · 통과율 ${c.r.sc==null?'–':Math.round(c.r.sc*100)+'%'} (${c.r.pass}/${c.r.known})</div>`+c.r.res.map(z=>`<div style="margin-top:6px"><b>${esc(z.a)} ${z.p}/${z.kn}${z.un?` (판단 불가 ${z.un})`:''}</b>${z.all?' <span class="up">모두 통과</span>':''}${z.bad.map(x=>`<div class="x">✕ ${esc(x)}</div>`).join('')}</div>`).join('')+`<p class="note">${esc(String(c.at||'').slice(0,16).replace('T',' '))} 추천 탭 계산 기준</p>`}
+  if(!c||!c.r){$('rules').innerHTML=`<h3>종목 선정 기준</h3><p class="note">추천 탭에서 이 종목이 분석 대상에 있을 때 계산돼요. <a href="backtester.html">추천 탭 열기</a></p>`;return}
+  $('rules').innerHTML=U.critView(c.r,{key:T,at:c.at})}
 function bt(){const e=D.expect;$('bth').textContent=`전략 백테스트 · ${e?e.from+' ~ '+e.to:'최근 1년'} · ${U.usd0(D.amount)}`;
   if(!e){$('bt').innerHTML='<p class="note">80거래일 이상 데이터가 있어야 계산해요.</p>';return}
   $('bt').innerHTML=`<table class="t"><thead><tr><th>전략</th><th class="n">예상</th><th class="n">최대 낙폭</th><th class="n">승률</th><th>오늘</th></tr></thead><tbody>${['ma','rsi','bb','macd'].map(k=>{const s=e.all[k];return`<tr${k===D.strategy?' style="background:var(--bg)"':''}><td>${U.STN[k]}${k===D.strategy?' <small class="mut"></small>':''}</td><td class="n ${U.cls(s.ret)}">${U.pct(s.ret,0)}</td><td class="n dn">${U.pct(s.mdd,0)}</td><td class="n">${s.win==null?'–':Math.round(s.win*100)+'%'}</td><td>${U.sg(D.signals?D.signals[k]:s.state)}</td></tr>`}).join('')}<tr><td class="mut">보유만</td><td class="n ${U.cls(e.hold.ret)}">${U.pct(e.hold.ret,0)}</td><td class="n dn">${U.pct(e.hold.mdd,0)}</td><td></td><td></td></tr></tbody></table><p class="note">키움 수수료 ${D.prefs.feePct}%·SEC Fee·슬리피지를 넣고 다음 날 시가에 체결해요.</p>`}
@@ -209,6 +209,7 @@ $('fcopy').addEventListener('click',async()=>{const b=$('fside').value==='buy',s
 $('star').addEventListener('click',async()=>{const W=await window.api.wlGet();await window.api.wlSet(D.watched?W.filter(x=>x!==T):W.concat(T));load()});
 if(window.api){load().then(()=>{if(location.hash==='#trade')$('trade').scrollIntoView({block:'start'})});window.api.onLibChanged(load)}
 document.addEventListener('ccychange',()=>{if(D){try{render()}catch(e){}}});
+document.addEventListener('recready',()=>{if(D){try{render();rules()}catch(e){}}});
 }
 </script>
 </body>

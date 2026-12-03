@@ -56,10 +56,11 @@ const SC=['#185fa5','#85B7EB','#B4B2A9','#D3D1C7','#378ADD','#5F5E5A','#0C447C',
 const STG={lead:['선도','var(--buy)'],in:['돈 들어오기 시작','var(--buy)'],out:['빠지기 시작','var(--acc)'],weak:['약세','var(--acc)']};
 const secDot=sec=>{const s=MK&&sec&&MK.sectors.find(x=>x.ko===sec);if(!s||!s.stage)return'';const g=STG[s.stage];return`<span title="${esc(s.t+' '+g[0]+' (SPY 대비 1개월 '+U.pct(s.rel1)+') · 시장 탭 참고')}" style="color:${g[1]};margin-right:3px">●</span>`};
 // ---------- 종목 선정 기준 (추천 탭이 분석해 둔 결과) ----------
-let RC=null;try{RC=JSON.parse(localStorage.getItem('rec_cache')||'null')}catch(e){RC=null}
+let RC=U.recAll();
+document.addEventListener('recready',()=>{RC=U.recAll();if(D)render()});
 const critOf=t=>RC&&RC.out&&RC.out[t]||null;
 const critCell=t=>{const c=critOf(t);if(!c||c.sc==null)return`<span class="mut" title="추천 탭에서 분석 대상에 ‘관심 종목’을 넣고 분석하면 보여요">–</span>`;const pc=Math.round(c.sc*100);return`<span title="${esc(c.res.map(z=>`${z.a} ${z.p}/${z.kn}`).join(' · '))}">${c.v?`<span class="c ${esc(c.v[1])}">${esc(c.v[0])}</span> `:''}<b style="font-weight:500">${pc}%</b> <small class="mut">${c.pass}/${c.known}</small></span><div class="cbar"><span style="width:${pc}%"></span></div>`};
-const critDet=t=>{const c=critOf(t);if(!c||!c.res)return'';return`<div style="font-size:13px;margin:0 0 10px"><b style="font-weight:500">종목 선정 기준</b> <span class="mut">(${esc((RC.at||'').slice(0,10))} 추천 탭 분석 · 통과/판단 가능)</span><div class="row" style="gap:4px 14px;margin-top:4px">${c.res.map(z=>`<span>${esc(z.a)} <b style="font-weight:500" class="${z.kn&&z.p===z.kn?'up':''}">${z.p}/${z.kn}</b>${z.bad&&z.bad.length?` <span class="mut">· 못 넘은 것: ${esc(z.bad.slice(0,3).join(', '))}</span>`:''}</span>`).join('')}</div><a href="backtester.html" style="font-size:12px;color:var(--link);text-decoration:none">추천 탭에서 자세히 ›</a></div>`};
+const critDet=t=>{const c=critOf(t);if(!c||!c.res)return'';return`<div style="margin:0 0 12px">${U.critView(c,{key:t,at:RC.at})}</div>`};
 // ---------- 정렬 ----------
 let SORT=(()=>{try{return JSON.parse(localStorage.getItem('wl_sort')||'null')}catch(e){return null}})();
 const SV={tk:r=>r.ticker,sec:r=>r.industry||r.sector||null,px:r=>r.chg,amt:r=>r.amount,ma:r=>r.expect?r.expect.all.ma.ret:null,rsi:r=>r.expect?r.expect.all.rsi.ret:null,bb:r=>r.expect?r.expect.all.bb.ret:null,macd:r=>r.expect?r.expect.all.macd.ret:null,

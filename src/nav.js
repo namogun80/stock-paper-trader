@@ -8,6 +8,39 @@ const PAGES = [['today', '오늘'], ['market', '시장'], ['watch', '관심'], [
   const U = (window.U = {});
   U.esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   U.clean = (e) => String((e && e.message) || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
+  // ---------- 종목 선정 기준 (추천·종목 상세·관심 탭 공통) ----------
+  // r: 추천 결과 {v, sc, pass, known, res:[{id, a, rl:[[조건, true|false|null, 값]]}]}
+  let RXA = false; try { RXA = localStorage.getItem('bt_rxall') === '1'; } catch (e) { /* 기본: 접기 */ }
+  const RXO = new Set();
+  U.critView = (r, o = {}) => {
+    const key = o.key || '';
+    if (!r || !r.res) return '';
+    const head = `<div class="rxbar"><span>${o.title === false ? '' : '<b>종목 선정 기준</b> '}${r.v ? `<span class="vb ${U.esc(r.v[1] || '')}">${U.esc(r.v[0])}</span> ` : ''}<span class="mut">통과율 ${r.sc == null ? '–' : Math.round(r.sc * 100) + '%'} (${r.pass}/${r.known})${o.at ? ` · ${U.esc(String(o.at).slice(0, 16).replace('T', ' '))} 추천 탭 분석` : ''}</span></span><button type="button" class="sm rxall" data-rxall="1">${RXA ? '모든 조건 접기' : '모든 조건 펼치기'}</button></div>`;
+    const old = r.res.some((z) => !z.rl);
+    const body = r.res.map((z) => {
+      const k = key + '|' + z.id, ex = RXA ? !RXO.has(k) : RXO.has(k);
+      if (!z.rl) return `<div class="cb ex"><div class="rxh nt">${U.esc(z.a)} ${z.p}/${z.kn}${z.un ? ` (판단 불가 ${z.un})` : ''}</div>${(z.bad || []).map((x) => `<div class="x">✕ ${U.esc(x)}</div>`).join('')}${z.all ? '<div class="ok">✓ 모두 통과</div>' : ''}</div>`;
+      const kn = z.rl.filter((q) => q[1] != null).length, p = z.rl.filter((q) => q[1] === true).length, un = z.rl.length - kn;
+      const line = (q) => { const vs = q[2] ? ` <span class="rv">· ${U.esc(q[2])}</span>` : ''; return q[1] === true ? `<div class="ok okl">✓ ${U.esc(q[0])}${vs}</div>` : q[1] === false ? `<div class="x">✕ ${U.esc(q[0])}${vs}</div>` : `<div class="u">– ${U.esc(q[0])}${kn ? '' : ' (재무 데이터 없음)'}</div>`; };
+      return `<div class="cb${ex ? ' ex' : ''}" data-rk="${U.esc(k)}"><button type="button" class="rxh">${U.esc(z.a)} ${p}/${kn}${un ? ` (판단 불가 ${un})` : ''}</button>${z.rl.map(line).join('')}${p ? `<button type="button" class="rxmore">통과 ${p}개 보기 ▸</button>` : ''}</div>`;
+    }).join('');
+    return `<div class="crit">${head}<div class="detg">${body}</div>${old ? '<p class="note" style="margin-top:6px">조건별 값은 추천 탭에서 한 번 더 분석하면 보여요.</p>' : ''}</div>`;
+  };
+  document.addEventListener('click', (e) => {
+    const t = e.target.closest && e.target.closest('.crit [data-rxall], .crit .rxh, .crit .rxmore');
+    if (!t || t.classList.contains('nt')) return;
+    e.stopPropagation(); e.preventDefault();
+    if (t.dataset.rxall) {
+      RXA = !RXA; RXO.clear(); try { localStorage.setItem('bt_rxall', RXA ? '1' : '0'); } catch (x) { /* none */ }
+      document.querySelectorAll('.crit .cb[data-rk]').forEach((b) => b.classList.toggle('ex', RXA));
+      document.querySelectorAll('.crit [data-rxall]').forEach((b) => { b.textContent = RXA ? '모든 조건 접기' : '모든 조건 펼치기'; });
+      return;
+    }
+    const b = t.closest('.cb'); if (!b || !b.dataset.rk) return;
+    const k = b.dataset.rk; RXO.has(k) ? RXO.delete(k) : RXO.add(k);
+    b.classList.toggle('ex');
+  }, true);
+
   // ---------- 노트 ----------
   // 섹터(한글) → 섹터 ETF
   U.SECTOR_ETF = { 정보기술: 'XLK', 커뮤니케이션: 'XLC', 경기소비재: 'XLY', 필수소비재: 'XLP', 금융: 'XLF', 헬스케어: 'XLV', 산업재: 'XLI', 에너지: 'XLE', 소재: 'XLB', 부동산: 'XLRE', 유틸리티: 'XLU' };
@@ -73,7 +106,12 @@ const PAGES = [['today', '오늘'], ['market', '시장'], ['watch', '관심'], [
   U.REASONS = ['이동평균', 'RSI', '볼린저', 'MACD', '미너비니', '오닐', '그레이엄', '린치', '그린블라트', '터틀', '안토나치', '직접 판단'];
   U.BOOK_TAG = { minervini: '미너비니', oneil: '오닐', graham: '그레이엄', lynch: '린치', greenblatt: '그린블라트', turtle: '터틀', antonacci: '안토나치' };
   // 추천 탭이 계산해 둔 종목 선정 기준 결과 (같은 앱 안에서 공유)
-  U.rec = (t) => { try { const c = JSON.parse(localStorage.getItem('rec_cache') || 'null'); return c && c.out ? { at: c.at, books: c.books, r: c.out[t] || null } : null; } catch (e) { return null; } };
+  // 추천 결과: 앱이 저장한 rec.json을 먼저, 없으면 이 PC에 남은 값
+  U._REC = null;
+  U.recAll = () => { if (U._REC) return U._REC; try { return JSON.parse(localStorage.getItem('rec_cache') || 'null'); } catch (e) { return null; } };
+  U.rec = (t) => { const c = U.recAll(); return c && c.out ? { at: c.at, books: c.books, r: c.out[t] || null } : null; };
+  U.recLoad = async () => { try { const r = await window.api.recGet(); if (r && r.out) { U._REC = r; try { localStorage.setItem('rec_cache', JSON.stringify(r)); } catch (e) { /* 용량 */ } } } catch (e) { /* none */ } document.dispatchEvent(new Event('recready')); };
+  if (window.api && window.api.recGet) { U.recLoad(); if (window.api.onRecChanged) window.api.onRecChanged(() => U.recLoad()); }
   // 오늘 기준으로 미리 체크할 매매 이유: 켜진 매수 신호 + 규칙을 모두 통과한 책
   U.autoReasons = (t, signals) => {
     const out = [];
@@ -103,6 +141,7 @@ const PAGES = [['today', '오늘'], ['market', '시장'], ['watch', '관심'], [
     '.shelp{margin-top:12px}.shelp summary{cursor:pointer;font-size:14px;color:var(--mut);min-height:30px}.shelp-b{font-size:14px;padding-top:6px}.shelp-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}.shelp-g>div>div{margin-top:4px}.shelp-g small{font-size:12px;color:var(--mut);font-weight:400}.shelp-g .mut{font-size:13px;color:var(--mut)}.shelp .c{font-size:12px;padding:2px 8px;border-radius:8px;white-space:nowrap;display:inline-block}.shelp .c.buy{background:var(--accbg);color:var(--buy)}.shelp .c.sell{background:var(--dangerbg);color:var(--acc)}' +
     '.appnav .ccy{margin-left:auto;display:inline-flex;border:.5px solid var(--line2);border-radius:8px;overflow:hidden}.appnav .ccy button{border:none;border-radius:0;min-height:30px;padding:2px 10px;font-size:13px;background:transparent;color:var(--ink);cursor:pointer}.appnav .ccy button[aria-pressed=true]{background:var(--ink);color:var(--card)}.appnav .fxr{font-size:12px;color:var(--mut);margin:0 8px;white-space:nowrap}' +
     '.appnav .qk{font-size:13px;color:var(--mut);min-height:32px;padding:2px 10px;border:.5px solid var(--line2);border-radius:8px;background:transparent}.appnav .autost{margin-left:8px;font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:36vw}';
+  css.textContent += '.crit .rxbar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:2px 0 8px;font-size:13px}.crit .detg{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;font-size:13px}.crit .detg div{overflow-wrap:anywhere}.crit .ok{color:var(--up)}.crit .x{color:var(--down)}.crit .u{color:var(--mut)}.crit .vb{display:inline-block;padding:1px 8px;border-radius:6px;font-size:12px;background:var(--neutralbg);color:var(--mut)}.crit .vb.rec{background:var(--upbg);color:var(--up)}.crit .vb.watch{background:var(--linkbg);color:var(--link)}.crit .rv{color:var(--mut)}.crit .rxh{display:block;margin-bottom:2px;border:none;background:none;padding:0;min-height:0;font:inherit;font-weight:500;color:var(--ink);cursor:pointer;text-align:left}.crit .rxh:not(.nt)::after{content:" ▸"}.crit .cb.ex .rxh::after{content:" ▾"}.crit .rxh.nt{cursor:default}.crit .cb:not(.ex) .okl{display:none}.crit .cb.ex .rxmore{display:none}.crit .rxmore{display:block;border:none;background:none;color:var(--mut);padding:0;margin-top:2px;min-height:0;font-size:12px;cursor:pointer}';
   document.head.appendChild(css);
   // ---------- Ctrl+K ----------
   let box = null, cands = null, sel = 0;
