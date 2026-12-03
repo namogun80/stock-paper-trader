@@ -32,7 +32,7 @@ details.en summary{font-size:12px;color:var(--mut);cursor:pointer;margin-top:6px
 </div>
 <div class="band">
   <div class="cols">
-    <div class="card rules"><h3>책 규칙</h3><div id="rules" style="margin-top:6px"></div></div>
+    <div class="card rules"><h3>종목 선정 기준</h3><div id="rules" style="margin-top:6px"></div></div>
     <div class="card"><h3 id="bth">전략 백테스트</h3><div id="bt" style="margin-top:6px"></div></div>
     <div class="card" id="causec" hidden><h3>고점 대비 하락 원인</h3><div id="causes" style="margin-top:6px;font-size:13px"></div></div>
   </div>
@@ -83,7 +83,7 @@ function render(){
   const rc=U.rec(T),s=D.signals,nb=s?Object.values(s).filter(x=>x==='buy').length:0,ns=s?Object.values(s).filter(x=>x==='sell').length:0,nh=s?Object.values(s).filter(x=>x==='hold').length:0;
   const unreal=held&&l?(l.close-h.avg)*h.qty:null;
   $('kpi').innerHTML=[
-    ['책 규칙 통과',rc&&rc.r?`<b>${rc.r.sc==null?'–':Math.round(rc.r.sc*100)+'%'}</b><small>${esc(rc.r.v[0])} · ${rc.r.pass}/${rc.r.known}</small>`:'<b>–</b><small>추천 탭에서 계산하면 보여요</small>'],
+    ['종목 선정 기준 통과',rc&&rc.r?`<b>${rc.r.sc==null?'–':Math.round(rc.r.sc*100)+'%'}</b><small>${esc(rc.r.v[0])} · ${rc.r.pass}/${rc.r.known}</small>`:'<b>–</b><small>추천 탭에서 계산하면 보여요</small>'],
     ['분야',`<b style="font-size:16px">${esc((CO&&(CO.industry||CO.sector))||(D.peek&&(D.peek.industry||D.peek.sector))||'–')}</b>`],
     ['오늘 신호',s?`<b style="font-size:16px">${nb&&ns?'엇갈림':[nb?'매수 '+nb:'',ns?'매도 '+ns:'',nh?'보유 '+nh:''].filter(Boolean).join(' · ')||'관망'}</b>`:'<b>–</b>'],
     ['내 평가손익',held?`<b class="${U.cls(unreal)}">${U.usdS(unreal)}</b><small>${U.qty(h.qty)} · 평균 ${U.usd(h.avg)}</small>`:`<b>–</b><small>${h?'실현 '+U.usdS(h.realized):'보유 없음'}</small>`],
@@ -132,7 +132,7 @@ function draw(){
 new ResizeObserver(()=>{if(D)draw()}).observe($('fig'));
 $('tg').addEventListener('change',e=>{const k=e.target.dataset.k;if(!k)return;TG[k]=e.target.checked;try{localStorage.setItem('st_tg',JSON.stringify(TG))}catch(x){}draw()});
 $('rng').addEventListener('click',e=>{const b=e.target.closest('button[data-d]');if(!b)return;days=+b.dataset.d;try{localStorage.setItem('st_days',days)}catch(x){}document.querySelectorAll('#rng button').forEach(x=>x.setAttribute('aria-pressed',x===b));draw()});
-// ---------- 책 규칙 · 백테스트 ----------
+// ---------- 종목 선정 기준 · 백테스트 ----------
 function rules(){const c=U.rec(T);
   if(!c||!c.r){$('rules').innerHTML=`<p class="note">추천 탭에서 이 종목이 분석 대상에 있을 때 계산돼요. <a href="backtester.html">추천 탭 열기</a></p>`;return}
   $('rules').innerHTML=`<div><b>${esc(c.r.v[0])}</b> · 통과율 ${c.r.sc==null?'–':Math.round(c.r.sc*100)+'%'} (${c.r.pass}/${c.r.known})</div>`+c.r.res.map(z=>`<div style="margin-top:6px"><b>${esc(z.a)} ${z.p}/${z.kn}${z.un?` (판단 불가 ${z.un})`:''}</b>${z.all?' <span class="up">모두 통과</span>':''}${z.bad.map(x=>`<div class="x">✕ ${esc(x)}</div>`).join('')}</div>`).join('')+`<p class="note">${esc(String(c.at||'').slice(0,16).replace('T',' '))} 추천 탭 계산 기준</p>`}

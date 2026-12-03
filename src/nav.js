@@ -20,7 +20,7 @@
   U.qty = (q) => (q == null ? '–' : +(+q).toFixed(4) + '주');
   U.REASONS = ['이동평균', 'RSI', '볼린저', 'MACD', '미너비니', '오닐', '그레이엄', '린치', '그린블라트', '터틀', '안토나치', '직접 판단'];
   U.BOOK_TAG = { minervini: '미너비니', oneil: '오닐', graham: '그레이엄', lynch: '린치', greenblatt: '그린블라트', turtle: '터틀', antonacci: '안토나치' };
-  // 추천 탭이 계산해 둔 책 규칙 결과 (같은 앱 안에서 공유)
+  // 추천 탭이 계산해 둔 종목 선정 기준 결과 (같은 앱 안에서 공유)
   U.rec = (t) => { try { const c = JSON.parse(localStorage.getItem('rec_cache') || 'null'); return c && c.out ? { at: c.at, books: c.books, r: c.out[t] || null } : null; } catch (e) { return null; } };
   // 오늘 기준으로 미리 체크할 매매 이유: 켜진 매수 신호 + 규칙을 모두 통과한 책
   U.autoReasons = (t, signals) => {

@@ -130,7 +130,8 @@ details summary{cursor:pointer;font-size:14px;color:var(--mut);min-height:32px}
 .updbadge{margin-left:8px;font-size:13px;background:var(--buy);color:#fff;padding:4px 10px;border-radius:99px;cursor:pointer}
 </style>
 <style>@media(min-width:1440px){.band{max-width:min(96vw,2200px)!important}}</style>
-<style>.ticket .sect{border-top:.5px solid var(--line);margin-top:14px;padding-top:12px}.ticket .sect h3{font-size:15px!important;color:var(--ink)!important;margin:0 0 8px!important}.dstat{background:var(--neutralbg);border-radius:8px;padding:8px 10px;font-size:13px;line-height:1.5}.dstat a{color:var(--buy);text-decoration:none;white-space:nowrap}.dstat .warn{color:var(--acc)}
+<style>.rxbar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:2px 0 8px}.rxbar button,.rxmore{min-height:26px;font-size:12px;padding:0 8px}.rxmore{display:block;border:none;background:none;color:var(--mut);padding:0;margin-top:2px;cursor:pointer}.rxh{display:block;margin-bottom:2px;border:none;background:none;padding:0;min-height:0;font:inherit;font-weight:500;color:var(--ink);cursor:pointer;text-align:left}.detg .ok{color:var(--buy)}.rv{color:var(--mut)}
+.ticket .sect{border-top:.5px solid var(--line);margin-top:14px;padding-top:12px}.ticket .sect h3{font-size:15px!important;color:var(--ink)!important;margin:0 0 8px!important}.dstat{background:var(--neutralbg);border-radius:8px;padding:8px 10px;font-size:13px;line-height:1.5}.dstat a{color:var(--buy);text-decoration:none;white-space:nowrap}.dstat .warn{color:var(--acc)}
 .grp .gl{font-size:12px;color:var(--mut);margin:10px 0 4px}.grp .gl:first-child{margin-top:0}.grp .gb{display:flex;flex-wrap:wrap;gap:6px}.grp button{min-height:32px;padding:2px 10px;font-size:13px}.grp button small{opacity:.7;margin-left:3px}.grp button:disabled{opacity:.45;cursor:default}.rtab tr.notin td a{font-weight:400!important;color:var(--mut)!important}</style>
 <style id="mockup-match">
 /* 시안과 같은 글꼴·굵기·테두리 (나중 규칙이 앞의 규칙을 덮어요) */
@@ -525,6 +526,17 @@ const BOOKS=[
  {id:'antonacci',t:'듀얼 모멘텀 투자 전략',o:'Dual Momentum Investing',a:'게리 안토나치',i:'오르는 자산(절대 모멘텀) 중에서 가장 강한 것(상대 모멘텀)을 사요. 원래는 국채 수익률과 비교하지만 여기서는 0%를 기준으로 했어요.',r:[
   ['절대 모멘텀: 12개월 수익률 0% 초과',x=>q(()=>x.r12>0,x.r12)],
   ['상대 모멘텀: 12개월 수익률 상위 3분의 1',x=>q(()=>x.rs>=66.7,x.rs)]]}];
+// 조건 옆에 보여 줄 실제 값 (규칙 순서와 같아요)
+const $f=v=>v==null||!isFinite(v)?'–':'$'+(+v).toFixed(2),$p=(v,d=1)=>v==null||!isFinite(v)?'–':(+v).toFixed(d)+'%',$n=(v,d=0)=>v==null||!isFinite(v)?'–':(+v).toFixed(d),$r=(a,b)=>a&&b?(a/b-1>=0?'+':'')+((a/b-1)*100).toFixed(0)+'%':'–';
+const RVAL={
+ minervini:[x=>`${$f(x.last)} / ${$f(x.s150)} / ${$f(x.s200)}`,x=>`${$f(x.s150)} / ${$f(x.s200)}`,x=>`${$f(x.s200)} (1개월 전 ${$f(x.s200m)})`,x=>`${$f(x.s50)} / ${$f(x.s150)} / ${$f(x.s200)}`,x=>`${$f(x.last)} / ${$f(x.s50)}`,x=>`최저가 대비 ${$r(x.last,x.lo52)}`,x=>`최고가 대비 ${$r(x.last,x.hi52)}`,x=>`RS 백분위 ${$n(x.rs)}`],
+ oneil:[x=>$p(x.qeg),x=>$p(x.eg),x=>`최고가 대비 ${$r(x.last,x.hi52)}`,x=>`RS ${$n(x.rs)}`,x=>`200일선 위 종목 ${x.breadth==null?'–':Math.round(x.breadth*100)+'%'}`],
+ graham:[x=>x.per==null?'–':$n(x.per,1)+'배',x=>x.per==null||x.pbr==null?'–':`PBR ${$n(x.pbr,2)}배 · PER×PBR ${$n(x.per*x.pbr,1)}`,x=>$p(x.cr),x=>$p(x.dy,2),x=>$p(x.eg),x=>$p(x.debt)],
+ lynch:[x=>x.per>0&&x.eg>0?`PEG ${(x.per/x.eg).toFixed(2)}`:'–',x=>$p(x.eg),x=>$p(x.debt)],
+ greenblatt:[x=>x.eyP==null?'–':`백분위 ${Math.round(x.eyP)} (1/PER ${x.per>0?(100/x.per).toFixed(1)+'%':'–'})`,x=>x.roeP==null?'–':`백분위 ${Math.round(x.roeP)} (ROE ${$p(x.roe)})`,x=>x.mgP==null?'–':`백분위 ${Math.round(x.mgP)}`],
+ turtle:[x=>'',x=>''],
+ antonacci:[x=>x.r12==null?'–':$p(x.r12*100),x=>`RS ${$n(x.rs)}`]};
+let RX_ALL=false;const RX_OPEN=new Set();try{RX_ALL=localStorage.getItem('bt_rxall')==='1'}catch(e){}
 let selBooks=new Set(BOOKS.map(b=>b.id));
 try{const v=JSON.parse(localStorage.getItem('btbooks')||'null');if(Array.isArray(v)){const ok=v.filter(id=>BOOKS.some(b=>b.id===id));selBooks=new Set(ok)}}catch(e){}
 function saveBooks(){try{localStorage.setItem('btbooks',JSON.stringify([...selBooks]))}catch(e){}}
@@ -545,8 +557,11 @@ function drawRec(){const {out,books}=REC,q=($('rq').value||'').trim().toUpperCas
   const sh=b=>b.a.split(' ').slice(-1)[0];
   $('recs').innerHTML=`<table class="rtab"><thead><tr><th></th><th>순위</th><th>종목</th><th>분야</th><th>판정</th><th>통과율</th>${books.map(b=>`<th title="${esc(b.a)} 『${esc(b.t)}』">${esc(sh(b))}</th>`).join('')}<th></th></tr></thead><tbody>`+
     rows.map(({o,k})=>{const open=openRec.has(o.x.t);
-      const pk=PEEK[o.x.t]||{},fv=funds[o.x.t.toUpperCase()],sf=SECFD[o.x.t.toUpperCase()];const det=open?`<tr class="det"><td colspan="${7+books.length}">${fv?`<div style="font-size:12px;margin-bottom:10px"><b>이 판정에 쓴 재무 지표</b> <span style="color:var(--mut)">(${fv._csv?'재무 CSV':'SEC '+esc((sf&&sf.src)||'공시')}${sf&&sf.priceDate?' · 종가 '+esc(sf.priceDate)+' $'+sf.price.toFixed(2):''})</span><div style="display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:4px">${Object.entries(FLAB).map(([k,[l,u]])=>`<span>${l} <b>${fv[k]==null?'–':fv[k]+(u==='배'?'배':'%')}</b></span>`).join('')}</div></div>`:(sf&&sf.none?`<div style="font-size:12px;color:var(--mut);margin-bottom:10px">재무: ${esc(sf.reason)}</div>`:'')}${pk.line?`<div style="font-size:13px;margin-bottom:10px"><b>회사</b> · ${esc(pk.line)}${pk.ttm&&pk.ttm.rev?` · 매출 $${(pk.ttm.rev/1e9).toFixed(1)}B${pk.ttm.opMargin!=null?' · 영업이익률 '+(pk.ttm.opMargin*100).toFixed(0)+'%':''}`:''} · <a href="stock.html?t=${encodeURIComponent(o.x.t)}">종목 상세 ↗</a></div>`:''}<div class="detg">${o.res.map(z=>{const p=z.r.filter(q=>q[1]).length,kn=z.r.filter(q=>q[1]!=null).length,un=z.r.length-kn,bad=z.r.filter(q=>q[1]===false),unk=z.r.filter(q=>q[1]==null);
-          return`<div><b>${esc(z.b.a)} ${p}/${kn}${un?` (판단 불가 ${un})`:''}</b>${!bad.length&&!unk.length?'<div class="ok">모든 조건 통과</div>':''}${bad.map(q=>`<div class="x">✕ ${esc(q[0])}</div>`).join('')}${!kn?`<div class="u">– 재무 데이터가 없어 판단할 수 없어요</div>`:unk.map(q=>`<div class="u">– ${esc(q[0])}</div>`).join('')}</div>`}).join('')}</div>
+      const pk=PEEK[o.x.t]||{},fv=funds[o.x.t.toUpperCase()],sf=SECFD[o.x.t.toUpperCase()];const det=open?`<tr class="det"><td colspan="${7+books.length}">${fv?`<div style="font-size:12px;margin-bottom:10px"><b>이 판정에 쓴 재무 지표</b> <span style="color:var(--mut)">(${fv._csv?'재무 CSV':'SEC '+esc((sf&&sf.src)||'공시')}${sf&&sf.priceDate?' · 종가 '+esc(sf.priceDate)+' $'+sf.price.toFixed(2):''})</span><div style="display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:4px">${Object.entries(FLAB).map(([k,[l,u]])=>`<span>${l} <b>${fv[k]==null?'–':fv[k]+(u==='배'?'배':'%')}</b></span>`).join('')}</div></div>`:(sf&&sf.none?`<div style="font-size:12px;color:var(--mut);margin-bottom:10px">재무: ${esc(sf.reason)}</div>`:'')}${pk.line?`<div style="font-size:13px;margin-bottom:10px"><b>회사</b> · ${esc(pk.line)}${pk.ttm&&pk.ttm.rev?` · 매출 $${(pk.ttm.rev/1e9).toFixed(1)}B${pk.ttm.opMargin!=null?' · 영업이익률 '+(pk.ttm.opMargin*100).toFixed(0)+'%':''}`:''} · <a href="stock.html?t=${encodeURIComponent(o.x.t)}">종목 상세 ↗</a></div>`:''}<div class="rxbar"><b style="font-size:13px">종목 선정 기준</b><button type="button" class="rxall" data-rxall="1">${RX_ALL?'모든 조건 접기':'모든 조건 펼치기'}</button></div><div class="detg">${o.res.map(z=>{const p=z.r.filter(q=>q[1]).length,kn=z.r.filter(q=>q[1]!=null).length,un=z.r.length-kn,okc=p;
+          const key=o.x.t+'|'+z.b.id,ex=RX_ALL?!RX_OPEN.has(key):RX_OPEN.has(key),V=RVAL[z.b.id]||[];
+          const line=(q,i)=>{const v=V[i]?V[i](o.x):'';const vs=v?` <span class="rv">· ${esc(v)}</span>`:'';return q[1]===true?`<div class="ok">✓ ${esc(q[0])}${vs}</div>`:q[1]===false?`<div class="x">✕ ${esc(q[0])}${vs}</div>`:`<div class="u">– ${esc(q[0])}${kn?'':' (재무 데이터 없음)'}</div>`};
+          const shown=z.r.map((q,i)=>[q,i]).filter(([q])=>ex||q[1]!==true);
+          return`<div><button type="button" class="rxh" data-rx="${esc(key)}" aria-expanded="${ex}">${esc(z.b.a)} ${p}/${kn}${un?` (판단 불가 ${un})`:''} ${ex?'▾':'▸'}</button>${shown.map(([q,i])=>line(q,i)).join('')}${!ex&&okc?`<button type="button" class="rxmore" data-rx="${esc(key)}">통과 ${okc}개 보기 ▸</button>`:''}</div>`}).join('')}</div>
         <div class="detb"><button type="button" data-act="chart" data-t="${esc(o.x.t)}">이 종목 차트 보기</button><button type="button" data-act="solo" data-t="${esc(o.x.t)}">백테스트에 이 종목만</button><button type="button" data-act="detail" data-t="${esc(o.x.t)}">종목 상세</button></div></td></tr>`:'';
       return`<tr class="rw${ALL.length&&!data.some(d=>d.t===o.x.t)?' notin':''}" tabindex="0" data-t="${esc(o.x.t)}" aria-expanded="${open}"><td>${starBtn(o.x.t)}</td><td>${k+1}</td><td><a href="stock.html?t=${encodeURIComponent(o.x.t)}" style="color:inherit;font-weight:500;text-decoration:none;border-bottom:.5px dashed var(--line2)">${esc(o.x.t)}</a></td><td style="white-space:nowrap">${esc(pk.industry||pk.sector||'–')}</td><td><span class="badge ${o.v[1]}">${o.v[0]}</span></td>
         <td class="pc">${o.sc==null?'–':Math.round(o.sc*100)+'%'}<small>${o.pass}/${o.known}</small></td>${o.res.map(z=>`<td class="dots">${dots(z)}</td>`).join('')}<td class="chev">${open?'▲':'▼'}</td></tr>`+det}).join('')+'</tbody></table>'}
@@ -580,6 +595,8 @@ $('tsel').addEventListener('change',drawPx);
 $('books').addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(!b)return;const id=b.dataset.id;selBooks.has(id)?selBooks.delete(id):selBooks.add(id);b.setAttribute('aria-pressed',selBooks.has(id));saveBooks();renderRec()});
 document.querySelector('.rbar').addEventListener('click',e=>{const b=e.target.closest('.rf');if(!b)return;recF=b.dataset.f;try{localStorage.setItem('bt_recf',recF)}catch(x){}drawRec()});
 $('rq').addEventListener('input',drawRec);
+$('recs').addEventListener('click',e=>{const a=e.target.closest('[data-rxall]'),h=e.target.closest('[data-rx]');if(!a&&!h)return;e.stopPropagation();
+  if(a){RX_ALL=!RX_ALL;RX_OPEN.clear();try{localStorage.setItem('bt_rxall',RX_ALL?'1':'0')}catch(x){}}else{const k=h.dataset.rx;RX_OPEN.has(k)?RX_OPEN.delete(k):RX_OPEN.add(k)}drawRec()},true);
 $('secf').addEventListener('click',e=>{const b=e.target.closest('button[data-sec]');if(!b)return;SECF=b.dataset.sec;drawRec()});
 function toggleRow(t){openRec.has(t)?openRec.delete(t):openRec.add(t);drawRec()}
 $('recs').addEventListener('click',e=>{if(starClick(e))return;const a=e.target.closest('button[data-act]');
@@ -651,7 +668,7 @@ let WL=[],TR={trades:[],holdings:[]},INFO=null,PXM=[],openSig=new Set(),openHold
 let ALL=[],GROUP='watch',SECS=new Set(),SIGC=null;
 try{const g=localStorage.getItem('bt_group');if(g)GROUP=g;else if(localStorage.getItem('bt_scope')==='all')GROUP='all';SECS=new Set(JSON.parse(localStorage.getItem('bt_secs')||'[]'))}catch(e){}
 const nz=t=>String(t).toUpperCase().replace(/\./g,'-');
-const GROUPS=[['내 종목',[['watch','관심 종목'],['held','내 보유'],['traded','매매한 종목']]],['책 규칙 판정 (보관함 전체 기준)',[['rec','추천'],['recw','추천+관심']]],['오늘 신호 (4개 전략 중 하나라도)',[['buy','매수 신호'],['sell','매도 신호']]],['스크리너 (마지막으로 연 기간 기준)',[['up','우상향'],['flag','우상향·급락']]],['',[['all','보관함 전체']]]];
+const GROUPS=[['내 종목',[['watch','관심 종목'],['held','내 보유'],['traded','매매한 종목']]],['종목 선정 기준 판정 (보관함 전체 기준)',[['rec','추천'],['recw','추천+관심']]],['오늘 신호 (4개 전략 중 하나라도)',[['buy','매수 신호'],['sell','매도 신호']]],['스크리너 (마지막으로 연 기간 기준)',[['up','우상향'],['flag','우상향·급락']]],['',[['all','보관함 전체']]]];
 const GLAB=Object.fromEntries(GROUPS.flatMap(g=>g[1]));GLAB.custom='직접 고른 종목';
 function sigAll(){if(SIGC)return SIGC;SIGC=new Map();for(const d of ALL){if(d.rows.length<70)continue;const sg={};for(const st of ['ma','rsi','bb','macd'])sg[st]=stateOf(targets(d.rows,st,DEFP[st]).T);SIGC.set(d.t,sg)}return SIGC}
 function scr(){try{return JSON.parse(localStorage.getItem('scr_cache')||'null')}catch(e){return null}}
