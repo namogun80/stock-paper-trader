@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>노트 · 모의투자 백테스터</title>
+<link rel="stylesheet" href="common.css">
+<style>
+.nwrap{display:grid;grid-template-columns:minmax(240px,320px) minmax(0,1fr);gap:12px;align-items:start}
+@media(max-width:760px){.nwrap{grid-template-columns:1fr}}
+.tagf{display:flex;flex-wrap:wrap;gap:4px;margin:10px 0}.tagf button{min-height:26px;padding:0 8px;font-size:12px;border-radius:8px}.tagf button[aria-pressed=true]{background:var(--ink);color:var(--card)}
+.nlist{display:flex;flex-direction:column;gap:2px;font-size:14px}
+.nlist button{all:unset;cursor:pointer;padding:8px 10px;border-radius:8px;display:block}.nlist button:hover{background:var(--neutralbg)}.nlist button[aria-current=true]{background:var(--accbg)}
+.nlist b{font-weight:500;display:block}.nlist small{font-size:12px;color:var(--mut)}
+.chips{display:flex;flex-wrap:wrap;gap:4px;font-size:12px;align-items:center}.chips a{text-decoration:none}
+.body{font-size:15px;line-height:1.75;max-width:80ch}.body h3,.body h4,.body h5{margin:14px 0 6px;font-weight:500}.body ul,.body ol{padding-left:22px;margin:6px 0}.body p{margin:0 0 8px}.body table.t{margin:6px 0}.body code{font-size:13px;background:var(--neutralbg);padding:1px 5px;border-radius:4px}.body a{color:var(--buy)}
+.ed{display:grid;gap:8px}.ed .three{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px}
+.ed label{font-size:12px;color:var(--mut);display:flex;flex-direction:column;gap:2px}
+.ed textarea{min-height:300px;font:inherit;font-size:14px;line-height:1.6;padding:8px;border:.5px solid var(--line2);border-radius:8px;background:var(--card);color:var(--ink);resize:vertical}
+</style>
+</head>
+<body>
+<nav class="appnav" id="appnav" aria-label="화면 전환"></nav>
+<script src="nav.js"></script>
+<div class="band">
+  <div class="head"><div><h1>투자 노트</h1><p class="sub">시장·섹터·종목에 대해 배운 내용을 모아 두는 곳이에요. 지표나 티커를 연결하면 시장 탭과 종목 화면에 ‘관련 노트’로 보여요.</p></div></div>
+</div>
+<div class="band">
+  <div class="nwrap">
+    <div class="card">
+      <div class="row" style="gap:6px;flex-wrap:nowrap"><input id="q" placeholder="노트 검색" aria-label="노트 검색" style="flex:1"><button type="button" id="new">+ 새 노트</button></div>
+      <div class="tagf" id="tags"></div>
+      <div class="nlist" id="list"></div>
+      <div class="row" style="margin-top:10px;gap:6px"><button type="button" class="sm" id="imp">.md 가져오기</button><button type="button" class="sm" id="exp">전체 내보내기</button></div>
+      <p class="note" id="dir" style="word-break:break-all"></p>
+    </div>
+    <div class="card" id="main"><div class="empty">불러오는 중…</div></div>
+  </div>
+  <p class="err" id="err"></p>
+</div>
+<script>
+{
+const U=window.U,$=id=>document.getElementById(id),esc=U.esc;
+let L=[],cur=null,edit=null,tagF='',dirty=false;
+const qs=new URLSearchParams(location.search);
+const isInd=s=>/[\^=]/.test(s)||/^DX-Y/.test(s);
+const linkChip=s=>isInd(s)?`<a href="market.html" class="c b">${esc(s)}</a>`:/^[A-Z][A-Z0-9.\-]{0,9}$/.test(s)?`<a href="stock.html?t=${encodeURIComponent(s)}" class="c b">${esc(s)}</a>`:`<span class="c b">${esc(s)}</span>`;
+const d10=s=>String(s||'').slice(0,10);
+
+function drawList(){
+  const q=$('q').value.trim().toLowerCase();
+  const all=new Map();L.forEach(n=>n.tags.forEach(t=>all.set(t,(all.get(t)||0)+1)));
+  $('tags').innerHTML=`<button type="button" data-tag="" aria-pressed="${!tagF}">전체 ${L.length}</button>`+[...all.entries()].sort((a,b)=>b[1]-a[1]).map(([t,c])=>`<button type="button" data-tag="${esc(t)}" aria-pressed="${tagF===t}">${esc(t)} ${c}</button>`).join('');
+  const F=L.filter(n=>(!tagF||n.tags.includes(tagF))&&(!q||(n.title+' '+n.body+' '+n.tags.join(' ')+' '+n.links.join(' ')).toLowerCase().includes(q)));
+  $('list').innerHTML=F.length?F.map(n=>`<button type="button" data-id="${esc(n.id)}" aria-current="${cur===n.id}"><b>${esc(n.title)}</b><small>${esc(n.tags.join(' · ')||'태그 없음')}${n.links.length?` · 연결 ${n.links.length}개`:''} · ${esc(d10(n.updated).slice(5))}</small></button>`).join(''):'<div class="mut" style="font-size:14px;padding:8px">맞는 노트가 없어요</div>';
+}
+function show(){
+  if(edit){drawEdit();return}
+  const n=L.find(x=>x.id===cur);
+  if(!n){$('main').innerHTML=`<div class="empty">왼쪽에서 노트를 고르거나 ‘+ 새 노트’를 눌러 주세요.</div>`;return}
+  $('main').innerHTML=`<div class="row" style="align-items:baseline"><h2 style="margin:0;font-size:20px;font-weight:500">${esc(n.title)}</h2><span style="margin-left:auto" class="row"><button type="button" class="sm" id="ed">수정</button><button type="button" class="sm" id="rm">삭제</button></span></div>
+    <div class="chips" style="margin:6px 0 12px">${n.tags.map(t=>`<span class="c h">#${esc(t)}</span>`).join('')}${n.links.length?`<span class="mut" style="margin:0 2px 0 6px">연결:</span>${n.links.map(linkChip).join('')}`:''}<span class="mut" style="margin-left:auto">수정 ${esc(d10(n.updated))}</span></div>
+    <div class="body">${U.md(n.body)||'<p class="mut">내용이 없어요</p>'}</div>`;
+  $('ed').onclick=()=>{edit={...n,tags:n.tags.join(', '),links:n.links.join(', ')};dirty=false;show()};
+  $('rm').onclick=async()=>{if(!confirm(`‘${n.title}’ 노트를 지울까요? 지운 노트는 데이터 폴더의 백업에서만 되살릴 수 있어요.`))return;try{await window.api.ntRemove(n.id);cur=null;await load()}catch(e){$('err').textContent=U.clean(e)}};
+}
+let prev=false;
+function drawEdit(){
+  const e=edit;
+  $('main').innerHTML=`<div class="ed"><div style="font-size:13px;font-weight:500">${e.id?'노트 수정':'새 노트'}</div>
+    <label>제목<input id="ft" value="${esc(e.title||'')}" placeholder="예: 반도체 사이클과 메모리 가격"></label>
+    <div class="three"><label>태그 (쉼표로 구분)<input id="fg" value="${esc(e.tags||'')}" placeholder="섹터, 반도체"></label><label>연결할 지표·티커 (쉼표로 구분)<input id="fl" value="${esc(e.links||'')}" placeholder="SOXX, MU, ^VIX, HG=F"></label></div>
+    <div class="row"><button type="button" class="sm" id="pv" aria-pressed="${prev}">${prev?'편집으로':'미리보기'}</button><span class="mut" style="font-size:12px">**굵게**, - 목록, 1. 목록, # 제목, | 표 |, [글](https://주소) 를 쓸 수 있어요. Claude와 정리한 내용은 그대로 붙여넣으면 돼요.</span></div>
+    ${prev?`<div class="body" style="border:.5px solid var(--line);border-radius:8px;padding:10px 12px;min-height:300px">${U.md(e.body)}</div>`:`<textarea id="fb" aria-label="본문" placeholder="내용을 쓰거나 붙여넣어 주세요">${esc(e.body||'')}</textarea>`}
+    <div class="row"><button type="button" id="sv" style="background:var(--ink);color:var(--card)">저장</button><button type="button" id="cc">취소</button><span class="mut" style="font-size:12px">연결 예: 지표는 ^TNX(10년물 금리), DX-Y.NYB(달러), CL=F(유가), GC=F(금), HG=F(구리), ^VIX, HYG, BTC-USD · 섹터는 XLK 같은 ETF</span></div></div>`;
+  const keep=()=>{edit.title=$('ft').value;edit.tags=$('fg').value;edit.links=$('fl').value;if($('fb'))edit.body=$('fb').value};
+  $('main').querySelectorAll('input,textarea').forEach(x=>x.addEventListener('input',()=>{dirty=true}));
+  $('pv').onclick=()=>{keep();prev=!prev;drawEdit()};
+  $('cc').onclick=()=>{if(dirty&&!confirm('저장하지 않은 내용이 있어요. 그만 쓸까요?'))return;edit=null;prev=false;dirty=false;show()};
+  $('sv').onclick=async()=>{keep();try{const r=await window.api.ntSave({id:edit.id,title:edit.title,tags:edit.tags,links:edit.links,body:edit.body});edit=null;prev=false;dirty=false;cur=r.id;await load()}catch(x){$('err').textContent=U.clean(x)}};
+  if(!e.title)$('ft').focus();
+}
+async function load(){
+  $('err').textContent='';
+  try{L=await window.api.ntList()}catch(e){$('err').textContent=U.clean(e);L=[]}
+  if(cur&&!L.find(n=>n.id===cur))cur=null;
+  if(!cur&&!edit&&L.length)cur=L[0].id;
+  drawList();show();
+}
+$('list').addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(!b)return;if(edit&&dirty&&!confirm('저장하지 않은 내용이 있어요. 그만 쓸까요?'))return;edit=null;prev=false;dirty=false;cur=b.dataset.id;drawList();show()});
+$('tags').addEventListener('click',e=>{const b=e.target.closest('button[data-tag]');if(!b)return;tagF=b.dataset.tag;drawList()});
+$('q').addEventListener('input',drawList);
+$('new').addEventListener('click',()=>{if(edit&&dirty&&!confirm('저장하지 않은 내용이 있어요. 그만 쓸까요?'))return;edit={title:'',tags:tagF||'',links:'',body:''};prev=false;dirty=false;show()});
+$('imp').addEventListener('click',async()=>{try{const r=await window.api.ntImport();if(r.added){await load();$('err').textContent=''}}catch(e){$('err').textContent=U.clean(e)}});
+$('exp').addEventListener('click',async()=>{try{const r=await window.api.ntExport();if(r.saved)$('dir').textContent=`${r.saved}개를 내보냈어요: ${r.dir}`}catch(e){$('err').textContent=U.clean(e)}});
+if(window.api){
+  window.api.ntDir().then(d=>{$('dir').textContent='저장 위치: '+d}).catch(()=>{});
+  if(qs.get('id'))cur=qs.get('id');
+  if(qs.get('new'))edit={title:qs.get('title')||'',tags:qs.get('tag')||'',links:qs.get('link')||'',body:''};
+  load();
+}else $('main').innerHTML='<div class="empty">데스크톱 앱에서 열어 주세요.</div>';
+}
+</script>
+</body>
+</html>

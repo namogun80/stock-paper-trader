@@ -37,7 +37,7 @@ details.en summary{font-size:12px;color:var(--mut);cursor:pointer;margin-top:6px
     <div class="card" id="causec" hidden><h3>고점 대비 하락 원인</h3><div id="causes" style="margin-top:6px;font-size:13px"></div></div>
   </div>
 </div>
-<div class="band"><div class="card co" id="co"><h3>회사</h3><p class="mut">회사 정보를 불러오는 중…</p></div></div>
+<div class="band"><div class="card co" id="co"><h3>회사</h3><p class="mut">회사 정보를 불러오는 중…</p></div><div class="card" id="nts" hidden style="margin-top:12px"></div></div>
 <div class="band">
   <div class="card" id="trade">
     <div class="head"><h2 id="trh">내 매매</h2><span class="r" id="holdline"></span></div>
@@ -141,7 +141,9 @@ function bt(){const e=D.expect;$('bth').textContent=`전략 백테스트 · ${e?
   $('bt').innerHTML=`<table class="t"><thead><tr><th>전략</th><th class="n">예상</th><th class="n">최대 낙폭</th><th class="n">승률</th><th>오늘</th></tr></thead><tbody>${['ma','rsi','bb','macd'].map(k=>{const s=e.all[k];return`<tr${k===D.strategy?' style="background:var(--bg)"':''}><td>${U.STN[k]}${k===D.strategy?' <small class="mut"></small>':''}</td><td class="n ${U.cls(s.ret)}">${U.pct(s.ret,0)}</td><td class="n dn">${U.pct(s.mdd,0)}</td><td class="n">${s.win==null?'–':Math.round(s.win*100)+'%'}</td><td>${U.sg(D.signals?D.signals[k]:s.state)}</td></tr>`}).join('')}<tr><td class="mut">보유만</td><td class="n ${U.cls(e.hold.ret)}">${U.pct(e.hold.ret,0)}</td><td class="n dn">${U.pct(e.hold.mdd,0)}</td><td></td><td></td></tr></tbody></table><p class="note">키움 수수료 ${D.prefs.feePct}%·SEC Fee·슬리피지를 넣고 다음 날 시가에 체결해요.</p>`}
 // ---------- 회사 ----------
 const big=v=>v==null?'–':(v<0?'−':'')+'$'+(Math.abs(v)>=1e9?(Math.abs(v)/1e9).toFixed(1)+'B':(Math.abs(v)/1e6).toFixed(0)+'M');
-async function loadCo(force){try{CO=await window.api.coGet(T,force);drawCo();render()}catch(e){$('co').innerHTML=`<h3>회사</h3><p class="err">${esc(U.clean(e))}</p>`}}
+let NTS=null;
+async function drawNotes(){try{if(!NTS)NTS=await window.api.ntList()}catch(e){NTS=[]}const sec=CO&&CO.sector,etf=sec&&U.SECTOR_ETF[sec],L=U.notesFor(NTS,[T,T.replace(/\.US$/,''),etf,sec]);const el=$('nts');el.hidden=false;el.innerHTML=`<div class="row" style="align-items:baseline;font-size:14px"><b style="font-weight:500">관련 노트</b><span class="mut" style="font-size:12px">이 종목${sec?`이나 섹터(${esc(sec)}${etf?' · '+etf:''})`:''}에 연결된 노트</span><a href="notes.html?new=1&link=${encodeURIComponent(T)}&tag=${encodeURIComponent(sec||'')}" style="margin-left:auto"><button type="button" class="sm">+ 이 종목으로 노트 쓰기</button></a></div><div style="margin-top:6px;font-size:14px">${L.length?L.map(n=>`<a href="notes.html?id=${encodeURIComponent(n.id)}" style="color:var(--buy);text-decoration:none;margin-right:14px">${esc(n.title)} ›</a>`).join(''):'<span class="mut">아직 없어요</span>'}</div>`}
+async function loadCo(force){try{CO=await window.api.coGet(T,force);drawCo();render();drawNotes()}catch(e){$('co').innerHTML=`<h3>회사</h3><p class="err">${esc(U.clean(e))}</p>`}}
 function drawCo(){const c=CO,f=c.sec&&c.sec.fin,t=f&&f.ttm,pr=c.profile,ko=c.ko;
   const loc=pr?[pr.city,pr.state,pr.country].filter(Boolean).join(', '):'';
   const fyEnd=c.sec&&c.sec.fyEnd?`회계연도 ${+c.sec.fyEnd.slice(0,2)}월 말 마감`:'';const lf=c.sec&&c.sec.lastFin;

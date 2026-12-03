@@ -53,6 +53,8 @@
 const U=window.U,$=id=>document.getElementById(id),esc=U.esc;
 let D=null,open=new Set(),KW=null;const detS={};
 const SC=['#185fa5','#85B7EB','#B4B2A9','#D3D1C7','#378ADD','#5F5E5A','#0C447C','#888780'];
+const STG={lead:['선도','var(--buy)'],in:['돈 들어오기 시작','var(--buy)'],out:['빠지기 시작','var(--acc)'],weak:['약세','var(--acc)']};
+const secDot=sec=>{const s=MK&&sec&&MK.sectors.find(x=>x.ko===sec);if(!s||!s.stage)return'';const g=STG[s.stage];return`<span title="${esc(s.t+' '+g[0]+' (SPY 대비 1개월 '+U.pct(s.rel1)+') · 시장 탭 참고')}" style="color:${g[1]};margin-right:3px">●</span>`};
 function render(){
   const P=D.prefs,R=D.rows.filter(r=>r.watched||(r.holding&&r.holding.n));
   // 요약
@@ -73,7 +75,7 @@ function render(){
   else $('tbl').innerHTML=`<table class="t"><thead><tr><th>종목</th><th>분야</th><th>종가</th><th>투자 금액(${U.isKrw()?'₩':'$'})</th>${SK.map(x=>`<th title="${esc(U.STRAT_TIP[x])} · 아래 숫자는 최근 1년 이 전략으로 모의매매한 결과">${U.STN[x]}</th>`).join('')}<th>요약</th><th>보유만 했다면</th><th>실제 보유</th><th>실제 손익</th><th>손절선</th><th></th></tr></thead><tbody>`+R.map(r=>{
     const e=r.expect,h=r.holding,o=open.has(r.ticker),held=h&&h.qty>0,act=(h?h.realized:0)+(r.unreal||0);
     const best=e?SK.reduce((b,x)=>e.all[x].pnl>e.all[b].pnl?x:b,'ma'):null;
-    const row=`<tr class="rw" data-t="${esc(r.ticker)}"><td>${U.tk(r.ticker)}${r.watched?'':' <small class="mut">(보유만)</small>'}</td><td>${esc(r.industry||r.sector||'–')}</td>
+    const row=`<tr class="rw" data-t="${esc(r.ticker)}"><td>${U.tk(r.ticker)}${r.watched?'':' <small class="mut">(보유만)</small>'}</td><td>${secDot(r.sector)}${esc(r.industry||r.sector||'–')}</td>
       <td title="${r.last?'$'+r.last.close.toFixed(2):''}">${r.last?U.usd(r.last.close)+` <span class="${U.cls(r.chg)}">${U.pct(r.chg)}</span>`:'<span class="mut">데이터 없음</span>'}${r.late>=2?` <span class="st">· ${r.late}일 지남</span>`:''}</td>
       <td><input class="amt" type="number" min="1" step="${U.isKrw()?10000:100}" value="${amtV(r)}" data-amt="${esc(r.ticker)}" aria-label="${esc(r.ticker)} 투자 금액"></td>
       ${SK.map(x=>{const a=e&&e.all[x];return`<td class="sc${e&&x===best&&a.pnl>0?' best':''}">${r.signals?U.sg(r.signals[x])+(x==='rsi'&&r.why?` <small>${r.why.rsi.toFixed(0)}</small>`:''):'–'}${e&&x===best&&a.pnl>0?' <span class="bt">최고</span>':''}${a?`<div class="${U.cls(a.ret)}" title="${esc(U.STN[x])} 최근 1년 · ${a.trades}번 거래">${U.pct(a.ret,0)} <span class="mut">${U.shortS(a.pnl)}</span></div>`:''}</td>`}).join('')}
@@ -122,7 +124,8 @@ function drawKwa(){const k=D.kw||{},l=k.last;
   $('kwabody').innerHTML=`<p class="note" style="margin:0 0 8px">마지막 동기화 ${esc(l.time.slice(5,16).replace('T',' '))} · ${esc(l.from)} ~ ${esc(l.to)} · 새 체결 ${l.added}건 자동 추가${l.skipped&&l.skipped.length?` · 못 읽은 체결 ${l.skipped.length}건`:''}${l.balanceOk?'':' · <span class="st">잔고 조회 실패</span>'}</p>
   ${l.addedList&&l.addedList.length?`<div class="scroll"><table class="t"><thead><tr><th>체결일</th><th>종목</th><th>구분</th><th class="n">수량</th><th class="n">체결가</th><th class="n">수수료</th><th class="n">환율</th></tr></thead><tbody>${l.addedList.slice().reverse().map(t=>`<tr><td>${esc(t.date)}</td><td>${U.tk(t.ticker)}</td><td>${U.sg(t.side)}</td><td class="n">${+t.qty}</td><td class="n">${U.usdRaw(t.price)}</td><td class="n">${U.usdRaw(t.fee)}</td><td class="n">${t.fx?t.fx.toFixed(1):'–'}</td></tr>`).join('')}</tbody></table></div>`:''}
   ${mm&&mm.length?`<div style="margin-top:10px"><b>잔고 비교</b> <span class="note">키움 잔고가 더 많으면 거래내역 기간(최근 1년)보다 먼저 산 주식일 수 있어요</span></div><div class="scroll"><table class="t"><thead><tr><th>종목</th><th class="n">앱 기록</th><th class="n">키움 잔고</th><th></th></tr></thead><tbody>${mm.map(m=>`<tr><td>${U.tk(m.ticker)}</td><td class="n">${U.qty(m.app)}</td><td class="n">${U.qty(m.kiwoom)}</td><td class="w st">${m.kiwoom>m.app&&m.avg?`<button type="button" class="sm" data-start="${esc(m.ticker)}">시작 잔고로 추가 (${+(m.kiwoom-m.app).toFixed(4)}주 · 매입단가 ${U.usdRaw(m.avg)})</button>`:m.kiwoom>m.app?'앱에 빠진 매수가 있어요':'앱 기록이 더 많아요 · 빠진 매도가 있는지 확인'}</td></tr>`).join('')}</tbody></table></div><p class="note">시작 잔고는 ${esc(l.from)} 전날 매수로 기록해요.</p>`:mm?'<p class="note up">키움 잔고와 앱 기록이 모두 일치해요.</p>':''}`}
-async function load(){try{D=await window.api.anWatch();render()}catch(e){$('err').textContent=U.clean(e)}}
+let MK=null;
+async function load(){try{D=await window.api.anWatch();render();if(!MK&&window.api.mkPeek){try{MK=await window.api.mkPeek();render()}catch(e){/* none */}}}catch(e){$('err').textContent=U.clean(e)}}
 $('tbl').addEventListener('change',async e=>{const a=e.target.closest('input[data-amt]'),s=e.target.closest('select[data-st]');
   try{if(a){const v=+a.value;await window.api.wlItem(a.dataset.amt,{amount:U.isKrw()?Math.round(v/U.FX.rate*100)/100:v})}if(s)await window.api.wlItem(s.dataset.st,{strategy:s.value});await load()}catch(x){$('err').textContent=U.clean(x)}});
 $('tbl').addEventListener('click',async e=>{const ds=e.target.closest('button[data-ds]');if(ds){const [t,x]=ds.dataset.ds.split('|');detS[t]=x;render();return}

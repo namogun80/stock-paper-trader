@@ -1,11 +1,49 @@
 // 모든 화면 공통: 상단 메뉴, 자동 갱신 상태, 업데이트 알림, Ctrl+K 종목 검색, 작은 도우미 함수
 (function () {
-  const PAGES = [['today', '오늘'], ['watch', '관심'], ['backtester', '추천'], ['screener', '스크리너'], ['data', '데이터'], ['settings', '설정']];
+  const PAGES = [['today', '오늘'], ['market', '시장'], ['watch', '관심'], ['backtester', '추천'], ['screener', '스크리너'], ['data', '데이터'], ['notes', '노트'], ['settings', '설정']];
   const page = location.pathname.split('/').pop().replace('.html', '');
   const nav = document.getElementById('appnav');
   const U = (window.U = {});
   U.esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   U.clean = (e) => String((e && e.message) || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
+  // ---------- 노트 ----------
+  // 섹터(한글) → 섹터 ETF
+  U.SECTOR_ETF = { 정보기술: 'XLK', 커뮤니케이션: 'XLC', 경기소비재: 'XLY', 필수소비재: 'XLP', 금융: 'XLF', 헬스케어: 'XLV', 산업재: 'XLI', 에너지: 'XLE', 소재: 'XLB', 부동산: 'XLRE', 유틸리티: 'XLU' };
+  // keys 중 하나라도 노트의 연결·태그와 같으면 관련 노트 (대소문자 무시)
+  U.notesFor = (list, keys) => { const K = new Set((keys || []).filter(Boolean).map((k) => String(k).toUpperCase())); return (list || []).filter((n) => (n.links || []).concat(n.tags || []).some((x) => K.has(String(x).toUpperCase()))); };
+  // 가벼운 마크다운: # 제목, - 목록, 1. 목록, | 표 |, **굵게**, *기울임*, `코드`, [글](https://주소), ---
+  U.md = (src) => {
+    const inl = (t) => U.esc(t)
+      .replace(/`([^`]+)`/g, '<code>$1</code>')
+      .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
+      .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<i>$2</i>')
+      .replace(/\[([^\]]+)\]\((https:\/\/[^\s)]+)\)/g, (m, a, u) => `<a href="#" data-ext="${u}">${a}</a>`);
+    const L = String(src || '').replace(/\r\n/g, '\n').split('\n'); let o = '', i = 0;
+    const cells = (l) => l.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
+    while (i < L.length) {
+      const l = L[i];
+      if (!l.trim()) { i++; continue; }
+      let m;
+      if ((m = l.match(/^(#{1,4})\s+(.*)$/))) { const h = Math.min(6, m[1].length + 2); o += `<h${h}>${inl(m[2])}</h${h}>`; i++; continue; }
+      if (/^\s*(-{3,}|\*{3,})\s*$/.test(l)) { o += '<hr>'; i++; continue; }
+      if (/^\s*\|/.test(l) && L[i + 1] && /^\s*\|?\s*:?-{2,}/.test(L[i + 1])) {
+        const head = cells(l); i += 2; const rows = [];
+        while (i < L.length && /^\s*\|/.test(L[i])) rows.push(cells(L[i++]));
+        o += `<div class="scroll"><table class="t"><thead><tr>${head.map((c) => `<th>${inl(c)}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${inl(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`; continue;
+      }
+      if (/^\s*([-*•]|\d+[.)])\s+/.test(l)) {
+        const ol = /^\s*\d/.test(l), it = [];
+        while (i < L.length && /^\s*([-*•]|\d+[.)])\s+/.test(L[i])) { let t = L[i++].replace(/^\s*([-*•]|\d+[.)])\s+/, ''); while (i < L.length && /^\s{2,}\S/.test(L[i]) && !/^\s*([-*•]|\d+[.)])\s+/.test(L[i])) t += ' ' + L[i++].trim(); it.push(t); }
+        o += `<${ol ? 'ol' : 'ul'}>${it.map((t) => `<li>${inl(t)}</li>`).join('')}</${ol ? 'ol' : 'ul'}>`; continue;
+      }
+      const p = []; while (i < L.length && L[i].trim() && !/^(#{1,4}\s|\s*([-*•]|\d+[.)])\s+|\s*\|)/.test(L[i])) p.push(L[i++]);
+      if (!p.length) { o += `<p>${inl(L[i++])}</p>`; continue; }
+      o += `<p>${p.map(inl).join('<br>')}</p>`;
+    }
+    return o;
+  };
+  document.addEventListener('click', (e) => { const a = e.target.closest && e.target.closest('a[data-ext]'); if (!a) return; e.preventDefault(); if (window.api && window.api.openExternal) window.api.openExternal(a.dataset.ext); });
+
   // ---------- 통화 (상단 USD | KRW) ----------
   U.FX = null; // {date, rate}
   U.ccy = () => { try { return localStorage.getItem('ccy') === 'KRW' ? 'KRW' : 'USD'; } catch (e) { return 'USD'; } };

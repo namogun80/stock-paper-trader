@@ -14,6 +14,8 @@ const sig = require('./lib/signals');
 const an = require('./lib/analysis');
 const kw = require('./lib/kiwoom');
 const companyLib = require('./lib/company');
+const mk = require('./lib/market');
+const notesLib = require('./lib/notes');
 const kwApiLib = require('./lib/kiwoomApi');
 
 let win = null;
@@ -161,6 +163,7 @@ async function yahooDaily(sym, from) {
 const eodDaily = (sym, from) => eodGet('/eod/' + encodeURIComponent(sym), { period: 'd', from, order: 'a' });
 const FX_SYM = 'USDKRW.FX';
 async function fetchDaily(sym, from) {
+  if (mk.YAHOO[sym]) return { rows: await yahooDaily(mk.YAHOO[sym], from), src: 'yahoo' };
   if (sym === FX_SYM) {
     try { return { rows: await yahooDaily('KRW=X', from), src: 'yahoo' }; } catch (e) {
       if (!readKey()) throw e;
@@ -204,7 +207,7 @@ ipcMain.handle('lib:chooseDir', async () => {
   return c.dataDir;
 });
 ipcMain.handle('lib:resetDir', () => { const c = readCfg(); c.dataDir = localDataDir(); writeCfg(c); return c.dataDir; });
-ipcMain.handle('lib:list', () => store.list(dataDir()).filter((x) => x.sym !== FX_SYM));
+ipcMain.handle('lib:list', () => store.list(dataDir()).filter((x) => x.sym !== FX_SYM && !mk.YAHOO[x.sym]));
 ipcMain.handle('lib:open', async () => { fs.mkdirSync(dataDir(), { recursive: true }); const e = await shell.openPath(dataDir()); if (e) throw new Error(e); return true; });
 // tickers를 보관함에서 꺼내 줘요. 오래됐으면 EODHD에서 부족한 날짜만 받아 덧붙여요.
 ipcMain.handle('lib:load', async (e, tickers, opts) => {
@@ -408,6 +411,55 @@ function whyOf(R) {
 }
 function strip(x) { if (!x) return null; const { eq, ...r } = x; return { ...r, tr: (x.tr || []).slice(-30) }; }
 ipcMain.handle('an:watch', () => watchData());
+// ---------- 시장 흐름 (거시 지표 · 섹터) ----------
+const mkFetchedAt = {};
+function mkRead(s) { try { return store.read(dataDir(), s); } catch (e) { return null; } }
+function mkMine() {
+  const W = new Set(readWatch()), H = new Set();
+  const pos = new Map(); for (const t of readTrades()) pos.set(t.ticker, (pos.get(t.ticker) || 0) + (t.side === 'buy' ? 1 : -1) * t.qty);
+  for (const [t, q] of pos) if (q > 1e-9) H.add(t);
+  return [...new Set([...W, ...H])].map((t) => { const p = company.peek(t) || {}; return { t, sector: p.sector || null, watched: W.has(t), held: H.has(t) }; }).filter((x) => x.sector);
+}
+let mkBusy = null;
+ipcMain.handle('mk:get', async (_e, o) => {
+  o = o || {};
+  const c = readCfg(); if (!c.mkUsed) { c.mkUsed = true; writeCfg(c); }
+  const dir = dataDir(), last = store.lastSessionDate(), syms = mk.allSyms().concat([FX_SYM]);
+  const isStale = (s) => { if (mkFetchedAt[s] && Date.now() - mkFetchedAt[s] < 3 * 3600 * 1000) return false; const r = mkRead(s); return !r || !r.length || r[r.length - 1].date < last; };
+  const fails = [];
+  if (o.refresh) {
+    if (!mkBusy) mkBusy = (async () => {
+      const st = syms.filter(isStale);
+      for (let i = 0; i < st.length; i++) {
+        sendAll('mk:progress', { i: i + 1, n: st.length, sym: mk.YAHOO[st[i]] || st[i].replace(/\.US$/, '') });
+        try { const r = await store.ensure(dir, st[i], fetchDaily, { force: !!o.force && !mkRead(st[i]), historyDays: Math.round(settings().years * 365.25) }); mkFetchedAt[st[i]] = Date.now(); if (r.status === 'stale') fails.push(st[i]); } catch (e) { mkFetchedAt[st[i]] = Date.now(); fails.push(mk.YAHOO[st[i]] || st[i].replace(/\.US$/, '')); }
+      }
+      sendAll('mk:progress', null);
+    })().finally(() => { mkBusy = null; });
+    await mkBusy;
+  }
+  const out = mk.compute(mkRead, { mine: mkMine() });
+  out.stale = syms.filter(isStale).length; out.fails = fails;
+  return out;
+});
+// 관심 탭 분야 표시용 (받지 않고 저장된 값만)
+ipcMain.handle('mk:peek', () => { const r = mk.compute(mkRead, {}); return { asof: r.asof, sectors: r.sectors.map((s) => ({ t: s.t, ko: s.ko, name: s.name, stage: s.stage, rel1: s.rel1 })) }; });
+// ---------- 투자 노트 ----------
+const notes = notesLib.create({ dir: () => dataDir(), atomicWrite });
+ipcMain.handle('nt:list', () => notes.list());
+ipcMain.handle('nt:save', (_e, n) => notes.save(n));
+ipcMain.handle('nt:remove', (_e, id) => notes.remove(id));
+ipcMain.handle('nt:dir', () => notes.dir());
+ipcMain.handle('nt:import', async () => {
+  const r = await dialog.showOpenDialog(win, { title: '노트 가져오기 (.md, .txt)', properties: ['openFile', 'multiSelections'], filters: [{ name: '노트', extensions: ['md', 'markdown', 'txt'] }] });
+  if (r.canceled || !r.filePaths.length) return { added: 0 };
+  return { added: notes.importFiles(r.filePaths) };
+});
+ipcMain.handle('nt:export', async () => {
+  const r = await dialog.showOpenDialog(win, { title: '노트를 내보낼 폴더 선택', properties: ['openDirectory', 'createDirectory'] });
+  if (r.canceled || !r.filePaths[0]) return { saved: 0 };
+  return { saved: notes.exportTo(r.filePaths[0]), dir: r.filePaths[0] };
+});
 // 상단 통화 선택용 최신 원/달러 환율 (없으면 한 번 받아요)
 ipcMain.handle('fx:latest', async () => {
   let R = fxRows();
@@ -581,6 +633,7 @@ function runBackup(force) {
   if (!force && fs.existsSync(d)) return null;
   fs.mkdirSync(d, { recursive: true }); let n = 0;
   for (const f of BK_FILES) { const src = path.join(dataDir(), f); if (fs.existsSync(src)) { fs.copyFileSync(src, path.join(d, f)); n++; } }
+  try { const nd = path.join(dataDir(), 'notes'); if (fs.existsSync(nd)) { fs.mkdirSync(path.join(d, 'notes'), { recursive: true }); for (const f of fs.readdirSync(nd)) if (/\.md$/i.test(f)) { fs.copyFileSync(path.join(nd, f), path.join(d, 'notes', f)); n++; } } } catch (e) { /* 노트 백업 실패는 건너뛰어요 */ }
   // 오래된 백업 정리
   const keep = an.addDays(today, -Math.max(1, P.backupDays));
   for (const x of fs.readdirSync(bkDir())) if (/^\d{4}-\d{2}-\d{2}$/.test(x) && x < keep) { try { fs.rmSync(path.join(bkDir(), x), { recursive: true, force: true }); } catch (e) { /* skip */ } }
@@ -594,12 +647,13 @@ ipcMain.handle('bk:restore', (_e, day) => {
   const d = path.join(bkDir(), day); if (!fs.existsSync(d)) throw new Error('그 날짜의 백업이 없어요');
   runBackup(true); // 되돌리기 전 지금 상태도 백업
   let n = 0; for (const f of BK_FILES) { const src = path.join(d, f); if (fs.existsSync(src)) { fs.copyFileSync(src, path.join(dataDir(), f)); n++; } }
+  try { const bn = path.join(d, 'notes'); if (fs.existsSync(bn)) { const nd = path.join(dataDir(), 'notes'); fs.mkdirSync(nd, { recursive: true }); for (const f of fs.readdirSync(bn)) if (/\.md$/i.test(f)) { fs.copyFileSync(path.join(bn, f), path.join(nd, f)); n++; } } } catch (e) { /* skip */ }
   return { restored: n };
 });
 function checkData(targets) {
   const out = [];
   for (const s of targets || autoTargets(autoCfg())) {
-    if (s === FX_SYM) continue;
+    if (s === FX_SYM || mk.YAHOO[s]) continue;
     let R = null; try { R = store.read(dataDir(), s); } catch (e) { /* skip */ }
     if (!R) continue;
     for (const i of an.checkRows(R)) out.push({ sym: s.replace(/\.US$/, ''), ...i });
@@ -623,6 +677,7 @@ function autoTargets(cfg) {
   const want = new Set(readWatch().concat(trs.map((t) => t.ticker), [readPrefs().benchmark]));
   const out = [...want].map((t) => { try { return normTicker(t); } catch (e) { return null; } }).filter(Boolean);
   if (trs.length) out.push(FX_SYM);
+  if (readCfg().mkUsed) { for (const s of mk.allSyms()) if (!out.includes(s)) out.push(s); if (!out.includes(FX_SYM)) out.push(FX_SYM); }
   return out;
 }
 async function autoRefresh(manual) {
