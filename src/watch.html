@@ -7,7 +7,7 @@
 <title>관심 · 모의투자 백테스터</title>
 <link rel="stylesheet" href="common.css">
 <style>
-.amt{width:110px;text-align:right}td.sc{white-space:nowrap}td.sc div{font-size:12px;margin-top:2px}td.sc.best{background:var(--accbg)}.bt{font-size:11px;color:var(--buy)}.stot{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:14px;margin-top:2px}.stot b{font-size:15px}.stot small{color:var(--mut);font-size:12px}
+.amt{width:110px;text-align:right}th.srt{cursor:pointer;user-select:none}th.srt:hover,th.srt.on{color:var(--ink)}.cbar{height:4px;background:var(--neutralbg);border-radius:2px;margin-top:4px;width:90px}.cbar span{display:block;height:100%;background:var(--buy);border-radius:2px}td.sc{white-space:nowrap}td.sc div{font-size:12px;margin-top:2px}td.sc.best{background:var(--accbg)}.bt{font-size:11px;color:var(--buy)}.stot{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:14px;margin-top:2px}.stot b{font-size:15px}.stot small{color:var(--mut);font-size:12px}
 .sect i{display:inline-block;width:10px;height:10px;border-radius:2px}
 .kwt td input[type=text]{width:100%;min-width:140px}
 </style>
@@ -20,7 +20,7 @@
   <div class="grid">
     <div class="card"><div class="head"><h2>관심 종목 요약</h2><span class="r" id="sumr"></span></div><div class="metrics" id="sum"></div></div>
     <div class="card">
-      <div class="row" style="margin-bottom:8px"><input id="addin" placeholder="티커 추가 (예: MU)" spellcheck="false" style="width:170px" aria-label="관심 종목 추가"><button type="button" id="addbtn">추가</button><span class="note" style="margin:0 0 0 auto">투자 금액·전략은 칸에서 바로 고쳐요 · 줄을 누르면 펼쳐져요</span></div>
+      <div class="row" style="margin-bottom:8px"><input id="addin" placeholder="티커 추가 (예: MU)" spellcheck="false" style="width:170px" aria-label="관심 종목 추가"><button type="button" id="addbtn">추가</button><span class="note" style="margin:0 0 0 auto">투자 금액은 칸에서 바로 고쳐요 · 제목을 누르면 정렬돼요 · 줄을 누르면 펼쳐져요</span></div>
       <div class="scroll"><div id="tbl"></div></div>
       <div id="shelp"></div>
       <p class="err" id="err"></p>
@@ -55,8 +55,20 @@ let D=null,open=new Set(),KW=null;const detS={};
 const SC=['#185fa5','#85B7EB','#B4B2A9','#D3D1C7','#378ADD','#5F5E5A','#0C447C','#888780'];
 const STG={lead:['선도','var(--buy)'],in:['돈 들어오기 시작','var(--buy)'],out:['빠지기 시작','var(--acc)'],weak:['약세','var(--acc)']};
 const secDot=sec=>{const s=MK&&sec&&MK.sectors.find(x=>x.ko===sec);if(!s||!s.stage)return'';const g=STG[s.stage];return`<span title="${esc(s.t+' '+g[0]+' (SPY 대비 1개월 '+U.pct(s.rel1)+') · 시장 탭 참고')}" style="color:${g[1]};margin-right:3px">●</span>`};
+// ---------- 종목 선정 기준 (추천 탭이 분석해 둔 결과) ----------
+let RC=null;try{RC=JSON.parse(localStorage.getItem('rec_cache')||'null')}catch(e){RC=null}
+const critOf=t=>RC&&RC.out&&RC.out[t]||null;
+const critCell=t=>{const c=critOf(t);if(!c||c.sc==null)return`<span class="mut" title="추천 탭에서 분석 대상에 ‘관심 종목’을 넣고 분석하면 보여요">–</span>`;const pc=Math.round(c.sc*100);return`<span title="${esc(c.res.map(z=>`${z.a} ${z.p}/${z.kn}`).join(' · '))}">${c.v?`<span class="c ${esc(c.v[1])}">${esc(c.v[0])}</span> `:''}<b style="font-weight:500">${pc}%</b> <small class="mut">${c.pass}/${c.known}</small></span><div class="cbar"><span style="width:${pc}%"></span></div>`};
+const critDet=t=>{const c=critOf(t);if(!c||!c.res)return'';return`<div style="font-size:13px;margin:0 0 10px"><b style="font-weight:500">종목 선정 기준</b> <span class="mut">(${esc((RC.at||'').slice(0,10))} 추천 탭 분석 · 통과/판단 가능)</span><div class="row" style="gap:4px 14px;margin-top:4px">${c.res.map(z=>`<span>${esc(z.a)} <b style="font-weight:500" class="${z.kn&&z.p===z.kn?'up':''}">${z.p}/${z.kn}</b>${z.bad&&z.bad.length?` <span class="mut">· 못 넘은 것: ${esc(z.bad.slice(0,3).join(', '))}</span>`:''}</span>`).join('')}</div><a href="backtester.html" style="font-size:12px;color:var(--buy);text-decoration:none">추천 탭에서 자세히 ›</a></div>`};
+// ---------- 정렬 ----------
+let SORT=(()=>{try{return JSON.parse(localStorage.getItem('wl_sort')||'null')}catch(e){return null}})();
+const SV={tk:r=>r.ticker,sec:r=>r.industry||r.sector||null,px:r=>r.chg,amt:r=>r.amount,ma:r=>r.expect?r.expect.all.ma.ret:null,rsi:r=>r.expect?r.expect.all.rsi.ret:null,bb:r=>r.expect?r.expect.all.bb.ret:null,macd:r=>r.expect?r.expect.all.macd.ret:null,
+  sum:r=>r.signals?Object.values(r.signals).filter(v=>v==='buy').length*10+Object.values(r.signals).filter(v=>v==='sell').length:null,crit:r=>{const c=critOf(r.ticker);return c&&c.sc!=null?c.sc+(c.known||0)/1e4:null},
+  hold:r=>r.expect?r.expect.hold.ret:null,qty:r=>r.holding?r.holding.qty:null,act:r=>r.holding?r.holding.realized+(r.unreal||0):null,stop:r=>r.stop&&r.last?r.last.close/r.stop.price-1:null};
+function sortRows(R){if(!SORT||!SV[SORT.k])return R;const f=SV[SORT.k],d=SORT.d;return R.map((r,i)=>[r,f(r),i]).sort((a,b)=>{const x=a[1],y=b[1];if(x==null&&y==null)return a[2]-b[2];if(x==null)return 1;if(y==null)return -1;const c=typeof x==='string'?x.localeCompare(y,'ko'):x-y;return (c||a[2]-b[2])*(c?d:1)}).map(z=>z[0])}
+const TH=(k,label,tip)=>{const on=SORT&&SORT.k===k;return`<th class="srt${on?' on':''}" data-sort="${k}" title="${tip?tip+' · ':''}누르면 정렬 (내림차순 → 오름차순 → 기본 순서)" aria-sort="${on?(SORT.d<0?'descending':'ascending'):'none'}">${label}${on?(SORT.d<0?' ▼':' ▲'):''}</th>`};
 function render(){
-  const P=D.prefs,R=D.rows.filter(r=>r.watched||(r.holding&&r.holding.n));
+  const P=D.prefs,R=sortRows(D.rows.filter(r=>r.watched||(r.holding&&r.holding.n)));
   // 요약
   const SK=['ma','rsi','bb','macd'],W0=R.filter(r=>r.watched&&r.expect);
   const STOT=Object.fromEntries(SK.map(k=>[k,W0.reduce((a,r)=>a+r.expect.all[k].pnl,0)])),expA=W0.reduce((a,r)=>a+r.amount,0);
@@ -72,7 +84,7 @@ function render(){
   // 표
   const amtV=r=>U.isKrw()?Math.round(r.amount*U.FX.rate/10000)*10000:r.amount;
   if(!R.length){$('tbl').innerHTML='<div class="empty">아직 관심 종목이 없어요. 위에 티커를 추가하거나 추천·스크리너의 ☆를 눌러 주세요.</div>'}
-  else $('tbl').innerHTML=`<table class="t"><thead><tr><th>종목</th><th>분야</th><th>종가</th><th>투자 금액(${U.isKrw()?'₩':'$'})</th>${SK.map(x=>`<th title="${esc(U.STRAT_TIP[x])} · 아래 숫자는 최근 1년 이 전략으로 모의매매한 결과">${U.STN[x]}</th>`).join('')}<th>요약</th><th>보유만 했다면</th><th>실제 보유</th><th>실제 손익</th><th>손절선</th><th></th></tr></thead><tbody>`+R.map(r=>{
+  else $('tbl').innerHTML=`<table class="t"><thead><tr>${TH('tk','종목')}${TH('sec','분야')}${TH('px','종가','오늘 등락률로 정렬')}${TH('amt',`투자 금액(${U.isKrw()?'₩':'$'})`)}${SK.map(x=>TH(x,U.STN[x],esc(U.STRAT_TIP[x])+' · 아래 숫자는 최근 1년 이 전략으로 모의매매한 결과 · 수익률로 정렬')).join('')}${TH('sum','요약','매수 신호 수 → 매도 신호 수로 정렬')}${TH('crit','선정 기준','종목 선정 기준(대가들의 규칙) 통과율 · 추천 탭에서 분석한 결과')}${TH('hold','보유만 했다면')}${TH('qty','실제 보유')}${TH('act','실제 손익')}${TH('stop','손절선','손절선까지 남은 거리로 정렬')}<th></th></tr></thead><tbody>`+R.map(r=>{
     const e=r.expect,h=r.holding,o=open.has(r.ticker),held=h&&h.qty>0,act=(h?h.realized:0)+(r.unreal||0);
     const best=e?SK.reduce((b,x)=>e.all[x].pnl>e.all[b].pnl?x:b,'ma'):null;
     const row=`<tr class="rw" data-t="${esc(r.ticker)}"><td>${U.tk(r.ticker)}${r.watched?'':' <small class="mut">(보유만)</small>'}</td><td>${secDot(r.sector)}${esc(r.industry||r.sector||'–')}</td>
@@ -80,16 +92,17 @@ function render(){
       <td><input class="amt" type="number" min="1" step="${U.isKrw()?10000:100}" value="${amtV(r)}" data-amt="${esc(r.ticker)}" aria-label="${esc(r.ticker)} 투자 금액"></td>
       ${SK.map(x=>{const a=e&&e.all[x];return`<td class="sc${e&&x===best&&a.pnl>0?' best':''}">${r.signals?U.sg(r.signals[x])+(x==='rsi'&&r.why?` <small>${r.why.rsi.toFixed(0)}</small>`:''):'–'}${e&&x===best&&a.pnl>0?' <span class="bt">최고</span>':''}${a?`<div class="${U.cls(a.ret)}" title="${esc(U.STN[x])} 최근 1년 · ${a.trades}번 거래">${U.pct(a.ret,0)} <span class="mut">${U.shortS(a.pnl)}</span></div>`:''}</td>`}).join('')}
       <td><b>${esc(U.sum(r.signals))}</b>${r.earn&&r.earn.soon?' <span class="c h">실적 '+esc(r.earn.date.slice(5))+'</span>':''}</td>
+      <td>${critCell(r.ticker)}</td>
       <td class="${e?U.cls(e.hold.ret):''}">${e?U.pct(e.hold.ret,0):'–'}</td>
       <td>${held?U.qty(h.qty):h?'0주':'–'}</td><td class="${h?U.cls(act):''}">${h?U.usdS(act):'–'}</td>
       <td>${r.stop?`<span class="${r.below?'dn':''}">${U.usd(r.stop.price)}</span>`:'–'}</td><td class="mut">${o?'▲':'▼'}</td></tr>`;
     if(!o)return row;
     const sk=detS[r.ticker]||best||'ma',s=e&&e.all[sk],trs=D.trades.filter(t=>t.ticker===r.ticker).sort((a,b)=>a.date<b.date?1:-1);
     const nx=r.signals?{buy:'다음 거래일 시가 매수',sell:'다음 거래일 시가 매도',hold:'보유 유지',wait:'관망'}[r.signals[sk]]:'–';
-    return row+`<tr class="det"><td colspan="16">${r.why?`<div style="font-size:13px;font-weight:500;margin-bottom:6px">오늘 신호의 근거 (${esc(r.last.date)} 종가 · 다음 거래일 시가 주문)</div><div class="metrics" style="margin-bottom:12px">${whyHtml(r)}</div>`:''}
+    return row+`<tr class="det"><td colspan="17">${r.why?`<div style="font-size:13px;font-weight:500;margin-bottom:6px">오늘 신호의 근거 (${esc(r.last.date)} 종가 · 다음 거래일 시가 주문)</div><div class="metrics" style="margin-bottom:12px">${whyHtml(r)}</div>`:''}
       <div class="row" style="margin-bottom:8px"><span class="mut" style="font-size:13px">전략 예상 보기</span>${SK.map(x=>`<button type="button" class="sm" data-ds="${esc(r.ticker)}|${x}" aria-pressed="${x===sk}">${U.STN[x]}${x===best?' · 최고':''}</button>`).join('')}</div>
       <div class="metrics" style="margin-bottom:10px"><div class="m"><span>예상 최종 금액 (${U.STN[sk]})</span><b>${s?U.usd0(s.final):'–'}</b><small>${e?esc(e.from)+' ~ '+esc(e.to):''}</small></div><div class="m"><span>최대 낙폭</span><b class="dn">${s?U.pct(s.mdd):'–'}</b></div><div class="m"><span>승률</span><b>${s&&s.win!=null?Math.round(s.win*100)+'%':'–'}</b><small>${s?s.trades+'번 거래':''}</small></div><div class="m"><span>다음 행동 (${U.STN[sk]})</span><b style="font-size:15px">${nx}</b></div>${r.newBuy&&r.newBuy.size?`<div class="m"><span>새로 산다면</span><b style="font-size:15px">${r.newBuy.size.qty}주 · 손절 ${U.usdRaw(r.newBuy.stop.price)}</b><small>손절 시 ${U.usdS(-r.newBuy.size.loss)}</small></div>`:''}</div>
-      ${r.line?`<p style="margin:0 0 10px;font-size:13px">${esc(r.line)}</p>`:''}
+      ${critDet(r.ticker)}${r.line?`<p style="margin:0 0 10px;font-size:13px">${esc(r.line)}</p>`:''}
       <div class="cols" style="font-size:12px"><div><b>전략 백테스트 거래 (${U.STN[sk]}, ${U.usd0(r.amount)} 기준)</b>${s&&s.tr.length?s.tr.slice().reverse().slice(0,8).map(t=>`<div>${esc(t.d)} ${t.side==='buy'?'매수':'매도'} ${t.q}주 ${U.usdRaw(t.p)}${t.pnl!=null?` <span class="${U.cls(t.pnl)}">${U.usdS(t.pnl)}</span>`:''}</div>`).join(''):'<div class="mut">이 기간에는 거래가 없었어요</div>'}</div>
       <div><b>내 실제 매매 (${esc(r.ticker)})</b>${trs.length?trs.slice(0,8).map(t=>`<div>${esc(t.date)} ${t.side==='buy'?'매수':'매도'} ${+t.qty.toFixed(4)}주 ${U.usdRaw(t.price)}${t.reasons&&t.reasons.length?' · <span class="mut">'+esc(t.reasons.join(', '))+'</span>':''}</div>`).join(''):'<div class="mut">아직 기록이 없어요</div>'}<div class="row" style="margin-top:6px"><a href="stock.html?t=${encodeURIComponent(r.ticker)}#trade"><button type="button" class="sm">${esc(r.ticker)} 매매 기록 추가·수정</button></a><a href="stock.html?t=${encodeURIComponent(r.ticker)}"><button type="button" class="sm">종목 상세 ↗</button></a>${r.watched?`<button type="button" class="sm" data-rm="${esc(r.ticker)}">관심에서 빼기</button>`:''}</div></div></div></td></tr>`}).join('')+'</tbody></table>';
   // 분야
@@ -128,7 +141,8 @@ let MK=null;
 async function load(){try{D=await window.api.anWatch();render();if(!MK&&window.api.mkPeek){try{MK=await window.api.mkPeek();render()}catch(e){/* none */}}}catch(e){$('err').textContent=U.clean(e)}}
 $('tbl').addEventListener('change',async e=>{const a=e.target.closest('input[data-amt]'),s=e.target.closest('select[data-st]');
   try{if(a){const v=+a.value;await window.api.wlItem(a.dataset.amt,{amount:U.isKrw()?Math.round(v/U.FX.rate*100)/100:v})}if(s)await window.api.wlItem(s.dataset.st,{strategy:s.value});await load()}catch(x){$('err').textContent=U.clean(x)}});
-$('tbl').addEventListener('click',async e=>{const ds=e.target.closest('button[data-ds]');if(ds){const [t,x]=ds.dataset.ds.split('|');detS[t]=x;render();return}
+$('tbl').addEventListener('click',async e=>{const th=e.target.closest('th[data-sort]');if(th){const k=th.dataset.sort,txt=k==='tk'||k==='sec';if(!SORT||SORT.k!==k)SORT={k,d:txt?1:-1};else if(SORT.d===(txt?1:-1))SORT={k,d:-SORT.d};else SORT=null;try{localStorage.setItem('wl_sort',JSON.stringify(SORT))}catch(x){}render();return}
+  const ds=e.target.closest('button[data-ds]');if(ds){const [t,x]=ds.dataset.ds.split('|');detS[t]=x;render();return}
   if(e.target.closest('input,select,a,button:not([data-rm])'))return;const rm=e.target.closest('button[data-rm]');
   if(rm){if(rm.dataset.armed!=='1'){rm.dataset.armed='1';rm.textContent='정말 뺄까요?';return}const W=await window.api.wlGet();await window.api.wlSet(W.filter(x=>x!==rm.dataset.rm));open.delete(rm.dataset.rm);return load()}
   const r=e.target.closest('tr.rw');if(r){open.has(r.dataset.t)?open.delete(r.dataset.t):open.add(r.dataset.t);render()}});
