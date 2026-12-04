@@ -28,6 +28,9 @@
 .nl a{color:var(--link);text-decoration:none;margin-right:12px}
 .styl{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
 tr.best{background:var(--bestbg)}
+.hgrid{display:grid;gap:2px;align-items:center;min-width:760px;font-size:12px}.hgrid .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:6px}.hgrid .hd{font-size:10px;color:var(--mut);white-space:nowrap;overflow:visible}.hgrid .cell{height:16px;border-radius:2px}.cell.on{background:var(--up)}.cell.off{background:var(--down)}.cell.mid{background:var(--line2)}.cell.na{background:var(--neutralbg)}
+.htip{position:absolute;top:6px;pointer-events:none;background:var(--card);border:.5px solid var(--line2);border-radius:6px;padding:4px 8px;font-size:12px;display:none;white-space:nowrap}
+tr.cur td{background:var(--linkbg)}
 .lgd{display:inline-block;width:14px;vertical-align:middle;margin-right:2px}
 </style>
 </head>
@@ -39,6 +42,7 @@ tr.best{background:var(--bestbg)}
 </div>
 <div class="band">
   <div class="card" id="moodc"><div class="empty" id="mood">불러오는 중…</div></div>
+  <div class="card" id="histc" hidden style="margin-top:12px"></div>
   <p class="err" id="err"></p>
   <div class="ind" id="ind" style="margin-top:12px"></div>
   <div class="card det" id="det" hidden></div>
@@ -85,6 +89,51 @@ function view(x){
 const axisF=(u,v)=>{if(u!=='won')return fmt(u,v);const a=Math.abs(v);return a>=1e8?'₩'+(v/1e8).toFixed(2)+'억':a>=1e6?'₩'+Math.round(v/1e4).toLocaleString('ko-KR')+'만':a>=1e4?'₩'+(v/1e4).toFixed(1)+'만':fmt(u,v)};
 const nfor=x=>U.notesFor(NT,(x.keys||[]).concat(x.sym?[x.sym]:[]));
 
+// ---------- 분위기 기록 ----------
+let HPER='1y';const MOODN={on:'위험 선호',mid:'중립',off:'위험 회피'};
+const stCls=v=>v==null?'na':v>0?'on':v<0?'off':'mid';
+function drawHist(){
+  const H=D&&D.hist,el=$('histc');if(!H){el.hidden=true;return}el.hidden=false;
+  const N=H.dates.length,days={'3m':63,'1y':252,'5y':99999}[HPER],k0=Math.max(0,N-days);
+  const ds=H.dates.slice(k0),sc=H.score.slice(k0),sp=H.spy.slice(k0);
+  const W=Math.max(320,el.clientWidth-36||900),Ht=220,L=34,R=44,T=10,B=22,mid=T+(Ht-T-B)/2,hh=(Ht-T-B)/2,X=i=>L+i*(W-L-R)/Math.max(1,ds.length-1),bw=Math.max(1,(W-L-R)/ds.length*0.8);
+  const smin=Math.min(...sp),smax=Math.max(...sp),Y2=v=>T+(Ht-T-B)*(1-(v-smin)/((smax-smin)||1));
+  const bars=sc.map((v,i)=>v==null||v===0?'':`<rect x="${(X(i)-bw/2).toFixed(1)}" y="${(v>0?mid-v/8*hh:mid).toFixed(1)}" width="${bw.toFixed(1)}" height="${(Math.abs(v)/8*hh).toFixed(1)}" fill="${v>0?'var(--up)':'var(--down)'}" opacity="${Math.abs(v)>=2?0.85:0.35}"/>`).join('');
+  const spl=sp.map((v,i)=>(i?'L':'M')+X(i).toFixed(1)+','+Y2(v).toFixed(1)).join('');
+  const nT=6,xt=[...Array(nT)].map((_,j)=>Math.round(j*(ds.length-1)/(nT-1)));
+  const lab=i=>HPER==='5y'?ds[i].slice(0,7):ds[i].slice(5);
+  const svg=`<svg viewBox="0 0 ${W} ${Ht}" width="100%" role="img" aria-label="시장 분위기 추이와 S&P 500">
+    <line x1="${L}" x2="${W-R}" y1="${mid}" y2="${mid}" stroke="var(--line2)" stroke-width=".8"/>
+    ${[8,4,-4,-8].map(v=>`<line x1="${L}" x2="${W-R}" y1="${mid-v/8*hh}" y2="${mid-v/8*hh}" stroke="var(--line)" stroke-width=".5"/><text x="${L-6}" y="${mid-v/8*hh+4}" text-anchor="end" font-size="11" fill="var(--mut)">${v>0?'+':''}${v}</text>`).join('')}
+    <text x="${L-6}" y="${mid+4}" text-anchor="end" font-size="11" fill="var(--mut)">0</text>
+    ${bars}<path d="${spl}" fill="none" stroke="var(--ink)" stroke-width="1.4"/>
+    <text x="${W-R+6}" y="${Y2(sp[sp.length-1])+4}" font-size="11" fill="var(--ink)">SPY</text>
+    ${xt.map(i=>`<text x="${X(i).toFixed(1)}" y="${Ht-6}" font-size="11" fill="var(--mut)" text-anchor="${i===0?'start':i===ds.length-1?'end':'middle'}">${lab(i)}</text>`).join('')}
+    <line id="hhl" x1="0" x2="0" y1="${T}" y2="${Ht-B}" stroke="var(--line2)" visibility="hidden"/></svg>`;
+  // 지표별 기록 (최근 60거래일)
+  const K=Math.max(0,N-60),cols=H.dates.slice(K);
+  const grid=`<div class="hgrid" style="grid-template-columns:150px repeat(${cols.length},1fr)"><div></div>${cols.map((d,i)=>`<div class="hd">${i%10===0||i===cols.length-1?esc(d.slice(5)):''}</div>`).join('')}
+    ${H.ids.map(id=>{const nm=(D.ind.find(x=>x.id===id)||{}).name||id;return`<div class="nm">${esc(nm)}</div>`+H.states[id].slice(K).map((v,i)=>`<div class="cell ${stCls(v)}" title="${esc(nm)} · ${esc(cols[i])} · ${v==null?'데이터 없음':v>0?'선호':v<0?'회피':'중립'}"></div>`).join('')}).join('')}
+    <div class="nm"><b style="font-weight:500">종합</b></div>${H.score.slice(K).map((v,i)=>`<div class="cell ${v==null?'na':v>=2?'on':v<=-2?'off':'mid'}" title="${esc(cols[i])} · ${v==null?'–':MOODN[v>=2?'on':v<=-2?'off':'mid']+' ('+(v>0?'+':'')+v+')'}"></div>`).join('')}</div>`;
+  const c=H.check,row=(k,l)=>`<tr${D.mood===k?' class="cur"':''}><td>${l}${D.mood===k?' <span class="mut" style="font-size:11px">· 지금</span>':''}</td><td class="n">${c[k].n}일</td><td class="n ${U.cls(c[k].avg)}">${c[k].avg==null?'–':U.chg(c[k].avg,2)}</td><td class="n">${c[k].win==null?'–':Math.round(c[k].win*100)+'%'}</td></tr>`;
+  const diff=c.on.avg!=null&&c.off.avg!=null?c.on.avg-c.off.avg:null;
+  const verdict=diff==null?'':Math.abs(diff)<0.004?'세 경우의 차이가 작아서, 이 판단만으로 다음 한 달을 맞히기는 어려웠어요.':diff>0?'위험 선호였던 날이 회피였던 날보다 그 뒤 한 달 성과가 좋았어요.':'오히려 위험 회피였던 날 뒤의 성과가 더 좋았어요 (급락 뒤 반등이 섞인 영향일 수 있어요).';
+  el.innerHTML=`<div class="row" style="align-items:baseline"><h3 style="margin:0">분위기 추이</h3><span class="mut" style="font-size:12px">막대: 그날의 선호 수 − 회피 수 (위 빨강 = 위험 선호, 아래 파랑 = 위험 회피, ±2 이상 진하게) · 선: S&amp;P 500(SPY)</span><span class="seg" style="margin-left:auto">${[['3m','3개월'],['1y','1년'],['5y','5년']].map(([k,l])=>`<button type="button" class="sm" data-hp="${k}" aria-pressed="${HPER===k}">${l}</button>`).join('')}</span></div>
+    <div id="hchart" style="position:relative;margin-top:6px">${svg}<div id="htip" class="htip"></div></div>
+    <details style="margin-top:10px"><summary style="cursor:pointer;font-size:14px">지표별 기록 · 최근 60거래일 <span class="mut" style="font-size:12px">(빨강 선호 · 회색 중립 · 파랑 회피)</span></summary><div class="scroll" style="margin-top:8px">${grid}</div></details>
+    <details style="margin-top:6px"><summary style="cursor:pointer;font-size:14px">이 판단은 잘 맞았나 · ${esc(c.from)} ~ ${esc(c.to||'')}</summary>
+      <div class="scroll"><table class="t" style="margin-top:8px;max-width:620px"><thead><tr><th>그날 분위기</th><th class="n">날 수</th><th class="n">그 뒤 1개월 SPY 평균</th><th class="n">오른 비율</th></tr></thead><tbody>${row('on','위험 선호')}${row('mid','중립')}${row('off','위험 회피')}<tr><td class="mut">모든 날 (비교 기준)</td><td class="n mut">${c.all.n}일</td><td class="n mut">${c.all.avg==null?'–':U.chg(c.all.avg,2)}</td><td class="n mut">${c.all.win==null?'–':Math.round(c.all.win*100)+'%'}</td></tr></tbody></table></div>
+      <p class="note">${verdict} 과거에 맞았다고 앞으로도 맞는다는 보장은 없어요. 판단 규칙은 지금과 똑같이 적용했어요.</p></details>`;
+  const sv=el.querySelector('#hchart svg'),tp=$('htip');
+  sv.addEventListener('mousemove',e=>{const r=sv.getBoundingClientRect(),px=(e.clientX-r.left)*W/r.width,i=Math.max(0,Math.min(ds.length-1,Math.round((px-L)/(W-L-R)*(ds.length-1))));const v=sc[i],k=k0+i;
+    const hl=sv.querySelector('#hhl');hl.setAttribute('x1',X(i));hl.setAttribute('x2',X(i));hl.setAttribute('visibility','visible');
+    tp.innerHTML=`${esc(ds[i])} · ${v==null?'데이터 부족':`<b style="font-weight:500">${MOODN[v>=2?'on':v<=-2?'off':'mid']}</b> (선호 ${H.on[k]} · 회피 ${H.off[k]})`}<br><span class="mut">SPY ${U.usdRaw(sp[i])}</span>`;tp.style.display='block';const lx=X(i)/W*r.width;tp.style.left=(lx>r.width/2?lx-tp.offsetWidth-10:lx+10)+'px'});
+  sv.addEventListener('mouseleave',()=>{tp.style.display='none';sv.querySelector('#hhl').setAttribute('visibility','hidden')});
+}
+// 지금 분위기 카드 안: 며칠째인지, 1주 전, 최근 바뀐 지표
+function changeLine(){const H=D.hist;if(!H||!H.change||!H.change.mood)return'';const c=H.change,sn=v=>v>0?'선호':v<0?'회피':'중립';
+  return`<div style="font-size:13px;margin-top:8px;line-height:1.7"><b style="font-weight:500">${MOODN[c.mood]} ${c.streak}거래일째</b>${c.before?` <span class="mut">(그 전 ${esc(MOODN[c.before.mood])}, ${esc(c.before.date.slice(5))}까지)</span>`:''}${c.week?` · 1주 전 ${esc(MOODN[c.week.mood])} (선호 ${c.week.on}·회피 ${c.week.off}) → 지금 ${esc(MOODN[c.mood])} (선호 ${D.count.on}·회피 ${D.count.off})`:''}
+    ${c.flips.length?`<div class="mut">최근 바뀐 지표: ${c.flips.slice(0,4).map(f=>`${esc(f.name.replace(/ \(.*\)$/,''))} ${sn(f.from)}→<span class="${f.to>0?'up':f.to<0?'dn':''}">${sn(f.to)}</span> (${esc(f.date.slice(5))})`).join(' · ')}</div>`:''}</div>`}
 function render(){
   if(!D)return;
   const n=D.count,tot=n.on+n.mid+n.off,mood=D.mood;
@@ -94,13 +143,13 @@ function render(){
       <div class="gauge" role="img" aria-label="선호 ${n.on}, 중립 ${n.mid}, 회피 ${n.off}"><span style="flex:${n.on};background:var(--buy)"></span><span style="flex:${n.mid};background:var(--line2)"></span><span style="flex:${n.off};background:var(--acc)"></span></div>
       <div class="mut" style="font-size:12px;display:flex;justify-content:space-between;max-width:420px"><span>위험 선호</span><span>위험 회피</span></div></div>
     <div style="flex:1 1 280px;font-size:14px;line-height:1.6">${esc(D.text)}${macroN?` <a href="notes.html?id=${macroN.id}" style="color:var(--link);text-decoration:none">관련 노트: ${esc(macroN.title)} ›</a>`:''}</div>
-    <div class="mut" style="font-size:12px;flex-basis:100%">참고용 판단이에요. 매매 신호가 아니에요.${D.missing.length?` 받지 못한 지표: ${esc(D.missing.join(', '))}`:''}</div></div>`;
+    <div style="flex-basis:100%">${changeLine()}</div><div class="mut" style="font-size:12px;flex-basis:100%">참고용 판단이에요. 매매 신호가 아니에요.${D.missing.length?` 받지 못한 지표: ${esc(D.missing.join(', '))}`:''}</div></div>`;
   $('ind').innerHTML=D.ind.map(x=>{if(x.missing)return`<div class="ic" style="cursor:default"><div class="hd"><span>${esc(x.name)}</span></div><div class="ds" style="margin-top:6px">데이터 없음</div></div>`;
     const nn=nfor(x).length;x=view(x).x;const cv=chgV(x),u=x.krw?'won':x.unit;
     return`<button type="button" class="ic" data-id="${x.id}" aria-pressed="${sel===x.id}"><div class="hd"><span>${esc(x.name)}</span>${tag(x.state)}</div>
       <div class="v">${x.unit==='ratio'?`<span class="${U.cls(cv)}">${chgTxt(x)}</span> <small class="mut">1개월</small>`:`${fmt(u,x.last)} <small class="${U.cls(cv)}">${chgTxt(x)}</small>`}</div>${spark(x.id)}
       <div class="ds">${esc(x.why)}</div><div class="ft">${nn?`<b>노트 ${nn}</b>`:'<span>노트 없음</span>'}<span>${sel===x.id?'접기 ‹':'누르면 자세히 ›'}</span></div></button>`}).join('');
-  drawDet();
+  drawDet();drawHist();
   // 섹터
   const S=D.sectors.slice().sort((a,b)=>(b[sortK]??-9)-(a[sortK]??-9));
   const bar=v=>{if(v==null)return'<div class="bar2"><i></i></div>';const w=Math.min(Math.abs(v)*100/6*50,50);return`<div class="bar2"><i></i><b style="${v>0?'left:50%':`left:${50-w}%`};width:${w}%;background:${v>0?'var(--gain)':'var(--acc)'}"></b></div>`};
@@ -178,6 +227,7 @@ function corr(x,t){
 $('ind').addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(!b)return;const id=b.dataset.id;if(sel===id)sel=null;else{sel=id;cmp=null}render();if(sel)$('det').scrollIntoView({block:'nearest',behavior:'smooth'})});
 $('det').addEventListener('click',e=>{const p=e.target.closest('button[data-per]');if(p){per=p.dataset.per;drawDet();return}if(e.target.closest('button[data-close]')){sel=null;render()}});
 $('det').addEventListener('change',e=>{if(e.target.id==='cmp'){cmp=e.target.value||'';drawDet()}const m=e.target.dataset&&e.target.dataset.ma;if(m){showMa[m]=e.target.checked;drawDet()}});
+$('histc').addEventListener('click',e=>{const b=e.target.closest('button[data-hp]');if(!b)return;HPER=b.dataset.hp;drawHist()});
 $('sort').addEventListener('click',e=>{const b=e.target.closest('button[data-k]');if(!b)return;sortK=b.dataset.k;$('sort').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));render()});
 new ResizeObserver(()=>{if(sel&&D){const x=D.ind.find(i=>i.id===sel);if(x&&!x.missing)drawChart(view(x).x,view(x))}}).observe($('det'));
 document.addEventListener('ccychange',()=>{if(D)render()});
