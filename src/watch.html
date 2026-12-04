@@ -7,7 +7,7 @@
 <title>관심 · 모의투자 백테스터</title>
 <link rel="stylesheet" href="common.css">
 <style>
-.amt{width:110px;text-align:right}th.srt{cursor:pointer;user-select:none}th.srt:hover,th.srt.on{color:var(--ink)}.cbar{height:4px;background:var(--neutralbg);border-radius:2px;margin-top:4px;width:90px}.cbar span{display:block;height:100%;background:var(--link);border-radius:2px}td.sc{white-space:nowrap}td.sc div{font-size:12px;margin-top:2px}td.sc.best{background:var(--bestbg)}.bt{font-size:11px;color:var(--best)}.stot{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:14px;margin-top:2px}.stot b{font-size:15px}.stot small{color:var(--mut);font-size:12px}
+.kwp{border:.5px solid var(--warn);border-radius:10px;padding:10px 12px;margin:0 0 12px}.kwp .note{display:block;margin:2px 0 8px}.amt{width:110px;text-align:right}th.srt{cursor:pointer;user-select:none}th.srt:hover,th.srt.on{color:var(--ink)}.cbar{height:4px;background:var(--neutralbg);border-radius:2px;margin-top:4px;width:90px}.cbar span{display:block;height:100%;background:var(--link);border-radius:2px}td.sc{white-space:nowrap}td.sc div{font-size:12px;margin-top:2px}td.sc.best{background:var(--bestbg)}.bt{font-size:11px;color:var(--best)}.stot{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:14px;margin-top:2px}.stot b{font-size:15px}.stot small{color:var(--mut);font-size:12px}
 .sect i{display:inline-block;width:10px;height:10px;border-radius:2px}
 .kwt td input[type=text]{width:100%;min-width:140px}
 </style>
@@ -21,6 +21,7 @@
     <div class="card"><div class="head"><h2>관심 종목 요약</h2><span class="r" id="sumr"></span></div><div class="metrics" id="sum"></div></div>
     <div class="card">
       <div class="row" style="margin-bottom:8px"><input id="addin" placeholder="티커 추가 (예: MU)" spellcheck="false" style="width:170px" aria-label="관심 종목 추가"><button type="button" id="addbtn">추가</button><span class="note" style="margin:0 0 0 auto">투자 금액은 칸에서 바로 고쳐요 · 제목을 누르면 정렬돼요 · 줄을 누르면 펼쳐져요</span></div>
+      <div class="row" id="views" style="margin-bottom:8px;gap:6px"></div>
       <div class="scroll"><div id="tbl"></div></div>
       <div id="shelp"></div>
       <p class="err" id="err"></p>
@@ -65,11 +66,33 @@ const critDet=t=>{const c=critOf(t);if(!c||!c.res)return'';return`<div style="ma
 let SORT=(()=>{try{return JSON.parse(localStorage.getItem('wl_sort')||'null')}catch(e){return null}})();
 const SV={tk:r=>r.ticker,sec:r=>r.industry||r.sector||null,px:r=>r.chg,amt:r=>r.amount,ma:r=>r.expect?r.expect.all.ma.ret:null,rsi:r=>r.expect?r.expect.all.rsi.ret:null,bb:r=>r.expect?r.expect.all.bb.ret:null,macd:r=>r.expect?r.expect.all.macd.ret:null,
   sum:r=>r.signals?Object.values(r.signals).filter(v=>v==='buy').length*10+Object.values(r.signals).filter(v=>v==='sell').length:null,crit:r=>{const c=critOf(r.ticker);return c&&c.sc!=null?c.sc+(c.known||0)/1e4:null},
-  hold:r=>r.expect?r.expect.hold.ret:null,qty:r=>r.holding?r.holding.qty:null,act:r=>r.holding?r.holding.realized+(r.unreal||0):null,stop:r=>r.stop&&r.last?r.last.close/r.stop.price-1:null};
+  hold:r=>r.expect?r.expect.hold.ret:null,qty:r=>{if(VIEW.startsWith('p:')){const x=pOf(r,VIEW.slice(2));return x?x.qty:null}return r.holding?r.holding.qty:null},act:r=>{if(VIEW.startsWith('p:')){const x=pOf(r,VIEW.slice(2));return x?pnlP(r,x):null}return r.holding?r.holding.realized+(r.unreal||0):null},stop:r=>r.stop&&r.last?r.last.close/r.stop.price-1:null};
 function sortRows(R){if(!SORT||!SV[SORT.k])return R;const f=SV[SORT.k],d=SORT.d;return R.map((r,i)=>[r,f(r),i]).sort((a,b)=>{const x=a[1],y=b[1];if(x==null&&y==null)return a[2]-b[2];if(x==null)return 1;if(y==null)return -1;const c=typeof x==='string'?x.localeCompare(y,'ko'):x-y;return (c||a[2]-b[2])*(c?d:1)}).map(z=>z[0])}
 const TH=(k,label,tip)=>{const on=SORT&&SORT.k===k;return`<th class="srt${on?' on':''}" data-sort="${k}" title="${tip?tip+' · ':''}누르면 정렬 (내림차순 → 오름차순 → 기본 순서)" aria-sort="${on?(SORT.d<0?'descending':'ascending'):'none'}">${label}${on?(SORT.d<0?' ▼':' ▲'):''}</th>`};
+// ---------- 실전·모의 보기 ----------
+let VIEW=(()=>{try{return localStorage.getItem('wl_view')||'all'}catch(e){return'all'}})();
+const pOf=(r,id)=>(r.paper||[]).find(x=>x.id===id);
+const realN=r=>!!(r.holding&&r.holding.n);
+const paperN=r=>(r.paper||[]).some(x=>x.n);
+const inView=r=>VIEW==='all'?(r.watched||realN(r)||paperN(r)):VIEW==='real'?realN(r):VIEW==='none'?(!realN(r)&&!paperN(r)):!!pOf(r,VIEW.slice(2));
+const pnlP=(r,x)=>x.realized+(x.qty>0&&r.last?(r.last.close-x.avg)*x.qty:0);
+function drawViews(){const A=D.accounts||[],rows=D.rows;
+  const c=k=>rows.filter(r=>{const v=VIEW;VIEW=k;const ok=inView(r);VIEW=v;return ok}).length;
+  if(VIEW.startsWith('p:')&&!A.some(a=>'p:'+a.id===VIEW))VIEW='all';
+  const b=(k,l)=>`<button type="button" class="sm" data-view="${esc(k)}" aria-pressed="${VIEW===k}">${esc(l)} ${c(k)}</button>`;
+  $('views').innerHTML='<span class="mut" style="font-size:13px">보기</span>'+b('all','전체')+b('real','실전')+A.map(a=>b('p:'+a.id,'모의 · '+a.name)).join('')+b('none','매매 없는 관심만')}
+const fromTag=r=>r.from==='kiwoom'?'키움에서 자동 추가':r.from==='paper'?'모의 매매로 자동 추가':r.from==='trade'?'매매 기록으로 자동 추가':'';
+const acctTags=r=>(r.holding&&r.holding.qty>0?` <span class="c watch" style="font-size:11px">실전 ${U.qty(r.holding.qty)}</span>`:'')+(r.paper||[]).filter(x=>x.qty>0).map(x=>` <span class="c best" style="font-size:11px" title="모의 · ${esc(x.name)}">모의 ${U.qty(x.qty)}</span>`).join('');
+function holdCells(r){const h=r.holding,act=(h?h.realized:0)+(r.unreal||0);
+  const real=()=>[h&&h.qty>0?U.qty(h.qty):h?'0주':'–',h?`<span class="${U.cls(act)}">${U.usdS(act)}</span>`:'–'];
+  if(VIEW==='real')return real();
+  if(VIEW.startsWith('p:')){const x=pOf(r,VIEW.slice(2));return x?[x.qty>0?U.qty(x.qty):'0주',`<span class="${U.cls(pnlP(r,x))}">${U.usdS(pnlP(r,x))}</span>`]:['–','–']}
+  const P=(r.paper||[]).filter(x=>x.n);if(!P.length)return real();
+  const pq=P.reduce((a,x)=>a+x.qty,0),pp=P.reduce((a,x)=>a+pnlP(r,x),0),R=real();
+  return[`<div><span class="mut" style="font-size:11px">실전</span> ${R[0]}</div><div><span class="mut" style="font-size:11px">모의</span> ${U.qty(pq)}</div>`,`<div><span class="mut" style="font-size:11px">실전</span> ${R[1]}</div><div><span class="mut" style="font-size:11px">모의</span> <span class="${U.cls(pp)}">${U.usdS(pp)}</span></div>`]}
+$('views').addEventListener('click',e=>{const b=e.target.closest('button[data-view]');if(!b)return;VIEW=b.dataset.view;try{localStorage.setItem('wl_view',VIEW)}catch(x){}render()});
 function render(){
-  const P=D.prefs,R=sortRows(D.rows.filter(r=>r.watched||(r.holding&&r.holding.n)));
+  const P=D.prefs;drawViews();const R=sortRows(D.rows.filter(inView));
   // 요약
   const SK=['ma','rsi','bb','macd'],W0=R.filter(r=>r.watched&&r.expect);
   const STOT=Object.fromEntries(SK.map(k=>[k,W0.reduce((a,r)=>a+r.expect.all[k].pnl,0)])),expA=W0.reduce((a,r)=>a+r.amount,0);
@@ -85,17 +108,17 @@ function render(){
   // 표
   const amtV=r=>U.isKrw()?Math.round(r.amount*U.FX.rate/10000)*10000:r.amount;
   if(!R.length){$('tbl').innerHTML='<div class="empty">아직 관심 종목이 없어요. 위에 티커를 추가하거나 추천·스크리너의 ☆를 눌러 주세요.</div>'}
-  else $('tbl').innerHTML=`<table class="t"><thead><tr>${TH('tk','종목')}${TH('sec','분야')}${TH('px','종가','오늘 등락률로 정렬')}${TH('amt',`투자 금액(${U.isKrw()?'₩':'$'})`)}${SK.map(x=>TH(x,U.STN[x],esc(U.STRAT_TIP[x])+' · 아래 숫자는 최근 1년 이 전략으로 모의매매한 결과 · 수익률로 정렬')).join('')}${TH('sum','요약','매수 신호 수 → 매도 신호 수로 정렬')}${TH('crit','선정 기준','종목 선정 기준(대가들의 규칙) 통과율 · 추천 탭에서 분석한 결과')}${TH('hold','보유만 했다면')}${TH('qty','실제 보유')}${TH('act','실제 손익')}${TH('stop','손절선','손절선까지 남은 거리로 정렬')}<th></th></tr></thead><tbody>`+R.map(r=>{
+  else $('tbl').innerHTML=`<table class="t"><thead><tr>${TH('tk','종목')}${TH('sec','분야')}${TH('px','종가','오늘 등락률로 정렬')}${TH('amt',`투자 금액(${U.isKrw()?'₩':'$'})`)}${SK.map(x=>TH(x,U.STN[x],esc(U.STRAT_TIP[x])+' · 아래 숫자는 최근 1년 이 전략으로 모의매매한 결과 · 수익률로 정렬')).join('')}${TH('sum','요약','매수 신호 수 → 매도 신호 수로 정렬')}${TH('crit','선정 기준','종목 선정 기준(대가들의 규칙) 통과율 · 추천 탭에서 분석한 결과')}${TH('hold','보유만 했다면')}${TH('qty',VIEW==='real'?'실전 보유':VIEW.startsWith('p:')?'모의 보유':'보유')}${TH('act',VIEW==='real'?'실전 손익':VIEW.startsWith('p:')?'모의 손익':'손익')}${TH('stop','손절선','손절선까지 남은 거리로 정렬')}<th></th></tr></thead><tbody>`+R.map(r=>{
     const e=r.expect,h=r.holding,o=open.has(r.ticker),held=h&&h.qty>0,act=(h?h.realized:0)+(r.unreal||0);
     const best=e?SK.reduce((b,x)=>e.all[x].pnl>e.all[b].pnl?x:b,'ma'):null;
-    const row=`<tr class="rw" data-t="${esc(r.ticker)}"><td>${U.tk(r.ticker)}${r.watched?'':' <small class="mut">(보유만)</small>'}</td><td>${secDot(r.sector)}${esc(r.industry||r.sector||'–')}</td>
+    const row=`<tr class="rw" data-t="${esc(r.ticker)}"><td>${U.tk(r.ticker)}${r.watched?'':' <small class="mut">(보유만)</small>'}${acctTags(r)}${fromTag(r)?`<div class="mut" style="font-size:11px">${fromTag(r)}</div>`:''}</td><td>${secDot(r.sector)}${esc(r.industry||r.sector||'–')}</td>
       <td title="${r.last?'$'+r.last.close.toFixed(2):''}">${r.last?U.usd(r.last.close)+` <span class="${U.cls(r.chg)}">${U.chg(r.chg)}</span>`:'<span class="mut">데이터 없음</span>'}${r.late>=2?` <span class="st">· ${r.late}일 지남</span>`:''}</td>
       <td><input class="amt" type="number" min="1" step="${U.isKrw()?10000:100}" value="${amtV(r)}" data-amt="${esc(r.ticker)}" aria-label="${esc(r.ticker)} 투자 금액"></td>
       ${SK.map(x=>{const a=e&&e.all[x];return`<td class="sc${e&&x===best&&a.pnl>0?' best':''}">${r.signals?U.sg(r.signals[x])+(x==='rsi'&&r.why?` <small>${r.why.rsi.toFixed(0)}</small>`:''):'–'}${e&&x===best&&a.pnl>0?' <span class="bt">최고</span>':''}${a?`<div class="${U.cls(a.ret)}" title="${esc(U.STN[x])} 최근 1년 · ${a.trades}번 거래">${U.pct(a.ret,0)} <span class="mut">${U.shortS(a.pnl)}</span></div>`:''}</td>`}).join('')}
       <td><b>${esc(U.sum(r.signals))}</b>${r.earn&&r.earn.soon?' <span class="c h">실적 '+esc(r.earn.date.slice(5))+'</span>':''}</td>
       <td>${critCell(r.ticker)}</td>
       <td class="${e?U.cls(e.hold.ret):''}">${e?U.pct(e.hold.ret,0):'–'}</td>
-      <td>${held?U.qty(h.qty):h?'0주':'–'}</td><td class="${h?U.cls(act):''}">${h?U.usdS(act):'–'}</td>
+      ${(()=>{const c=holdCells(r);return`<td>${c[0]}</td><td>${c[1]}</td>`})()}
       <td>${r.stop?`<span class="${r.below?'st':''}" ${r.below?'title="종가가 손절선 아래예요"':''}>${r.below?'⚠ ':''}${U.usd(r.stop.price)}</span>`:'–'}</td><td class="mut">${o?'▲':'▼'}</td></tr>`;
     if(!o)return row;
     const sk=detS[r.ticker]||best||'ma',s=e&&e.all[sk],trs=D.trades.filter(t=>t.ticker===r.ticker).sort((a,b)=>a.date<b.date?1:-1);
@@ -105,7 +128,7 @@ function render(){
       <div class="metrics" style="margin-bottom:10px"><div class="m"><span>예상 최종 금액 (${U.STN[sk]})</span><b>${s?U.usd0(s.final):'–'}</b><small>${e?esc(e.from)+' ~ '+esc(e.to):''}</small></div><div class="m"><span>최대 낙폭</span><b class="dn">${s?U.pct(s.mdd):'–'}</b></div><div class="m"><span>승률</span><b>${s&&s.win!=null?Math.round(s.win*100)+'%':'–'}</b><small>${s?s.trades+'번 거래':''}</small></div><div class="m"><span>다음 행동 (${U.STN[sk]})</span><b style="font-size:15px">${nx}</b></div>${r.newBuy&&r.newBuy.size?`<div class="m"><span>새로 산다면</span><b style="font-size:15px">${r.newBuy.size.qty}주 · 손절 ${U.usdRaw(r.newBuy.stop.price)}</b><small>손절 시 ${U.usdS(-r.newBuy.size.loss)}</small></div>`:''}</div>
       ${critDet(r.ticker)}${r.line?`<p style="margin:0 0 10px;font-size:13px">${esc(r.line)}</p>`:''}
       <div class="cols" style="font-size:12px"><div><b>전략 백테스트 거래 (${U.STN[sk]}, ${U.usd0(r.amount)} 기준)</b>${s&&s.tr.length?s.tr.slice().reverse().slice(0,8).map(t=>`<div>${esc(t.d)} ${t.side==='buy'?'매수':'매도'} ${t.q}주 ${U.usdRaw(t.p)}${t.pnl!=null?` <span class="${U.cls(t.pnl)}">${U.usdS(t.pnl)}</span>`:''}</div>`).join(''):'<div class="mut">이 기간에는 거래가 없었어요</div>'}</div>
-      <div><b>내 실제 매매 (${esc(r.ticker)})</b>${trs.length?trs.slice(0,8).map(t=>`<div>${esc(t.date)} ${t.side==='buy'?'매수':'매도'} ${+t.qty.toFixed(4)}주 ${U.usdRaw(t.price)}${t.reasons&&t.reasons.length?' · <span class="mut">'+esc(t.reasons.join(', '))+'</span>':''}</div>`).join(''):'<div class="mut">아직 기록이 없어요</div>'}<div class="row" style="margin-top:6px"><a href="stock.html?t=${encodeURIComponent(r.ticker)}#trade"><button type="button" class="sm">${esc(r.ticker)} 매매 기록 추가·수정</button></a><a href="stock.html?t=${encodeURIComponent(r.ticker)}"><button type="button" class="sm">종목 상세 ↗</button></a>${r.watched?`<button type="button" class="sm" data-rm="${esc(r.ticker)}">관심에서 빼기</button>`:''}</div></div></div></td></tr>`}).join('')+'</tbody></table>';
+      <div><b>내 실제 매매 (${esc(r.ticker)})</b>${trs.length?trs.slice(0,8).map(t=>`<div>${esc(t.date)} ${t.side==='buy'?'매수':'매도'} ${+t.qty.toFixed(4)}주 ${U.usdRaw(t.price)}${t.reasons&&t.reasons.length?' · <span class="mut">'+esc(t.reasons.join(', '))+'</span>':''}</div>`).join(''):'<div class="mut">아직 기록이 없어요</div>'}<div class="row" style="margin-top:6px"><a href="stock.html?t=${encodeURIComponent(r.ticker)}#trade"><button type="button" class="sm">${esc(r.ticker)} 매매 기록 추가·수정</button></a><a href="trade.html?acct=${encodeURIComponent((D.accounts&&D.accounts.length)?(VIEW.startsWith('p:')?VIEW.slice(2):D.accounts[0].id):'real')}&t=${encodeURIComponent(r.ticker)}&side=buy"><button type="button" class="sm">${(D.accounts&&D.accounts.length)?'모의 매수':'매매 탭에서 기록'}</button></a><a href="stock.html?t=${encodeURIComponent(r.ticker)}"><button type="button" class="sm">종목 상세 ↗</button></a>${r.watched?`<button type="button" class="sm" data-rm="${esc(r.ticker)}">관심에서 빼기</button>`:''}</div></div></div></td></tr>`}).join('')+'</tbody></table>';
   // 분야
   const W=R.filter(r=>r.watched),tot=W.reduce((a,r)=>a+r.amount,0),by=new Map();W.forEach(r=>{const k=r.sector||'분야 모름';by.set(k,(by.get(k)||0)+r.amount)});
   const S=[...by.entries()].sort((a,b)=>b[1]-a[1]);
@@ -133,11 +156,16 @@ function whyHtml(r){const w=r.why,s=r.signals,L=U.SIG,d={buy:'내일 시가 매�
 function drawKwa(){const k=D.kw||{},l=k.last;
   $('kwabadge').innerHTML=k.hasKeys?'<span class="c watch">API 연결됨</span>':'<span class="c h">연결 안 됨</span>';
   if(!k.hasKeys){$('kwabody').innerHTML='<p class="note" style="margin:0">설정 탭에서 키움 REST API 앱키를 넣으면 거래내역·잔고를 자동으로 가져와요. 지금은 아래 파일 가져오기를 쓸 수 있어요.</p>';return}
-  if(!l){$('kwabody').innerHTML='<p class="note" style="margin:0">아직 가져온 적이 없어요. ‘지금 가져오기’를 눌러 주세요.</p>';return}
+  const P=k.pending||[];
+  const pend=P.length?`<div class="kwp"><b>확인이 필요한 매도 ${P.length}건</b> <span class="note">가져온 기간(최근 1년)보다 먼저 산 주식을 판 기록이라 매수 기록이 없어요. 산 날짜와 단가를 넣으면 함께 저장해요. 모르면 키움 영웅문 ‘해외주식 실현손익’ 화면에서 확인할 수 있어요.</span>
+    <div class="scroll"><table class="t"><thead><tr><th>종목</th><th>매도일</th><th class="n">매도 수량</th><th class="n">매도가</th><th class="n">매수 기록이 없는 수량</th><th>산 날짜</th><th>매수 단가($)</th><th></th></tr></thead><tbody>${P.map(p=>`<tr><td>${U.tk(p.ticker)}</td><td>${esc(p.date)}</td><td class="n">${U.qty(p.qty)}</td><td class="n">${U.usdRaw(p.price)}</td><td class="n">${U.qty(p.short)}</td>
+      <td><input type="date" data-pd="${esc(p.key)}" max="${esc(p.date)}" style="width:150px"></td><td><input type="number" step="0.01" min="0" data-pp="${esc(p.key)}" placeholder="예: 52.30" style="width:110px;text-align:right"></td>
+      <td style="white-space:nowrap"><button type="button" class="sm" data-pok="${esc(p.key)}">매수 기록 넣고 저장</button> <button type="button" class="sm" data-pskip="${esc(p.key)}" title="이 매도는 앱 기록에 넣지 않아요">건너뛰기</button></td></tr>`).join('')}</tbody></table></div></div>`:'';
+  if(!l){$('kwabody').innerHTML=pend+'<p class="note" style="margin:0">아직 가져온 적이 없어요. ‘지금 가져오기’를 눌러 주세요.</p>';return}
   const mm=l.mismatch;
-  $('kwabody').innerHTML=`<p class="note" style="margin:0 0 8px">마지막 동기화 ${esc(l.time.slice(5,16).replace('T',' '))} · ${esc(l.from)} ~ ${esc(l.to)} · 새 체결 ${l.added}건 자동 추가${l.skipped&&l.skipped.length?` · 못 읽은 체결 ${l.skipped.length}건`:''}${l.balanceOk?'':' · <span class="st">잔고 조회 실패</span>'}</p>
+  $('kwabody').innerHTML=pend+`<p class="note" style="margin:0 0 8px">마지막 동기화 ${esc(l.time.slice(5,16).replace('T',' '))} · ${esc(l.from)} ~ ${esc(l.to)} · 새 체결 ${l.added}건 자동 추가${l.skipped&&l.skipped.length?` · 못 읽은 체결 ${l.skipped.length}건`:''}${l.balanceOk?'':' · <span class="st">잔고 조회 실패</span>'}</p>
   ${l.addedList&&l.addedList.length?`<div class="scroll"><table class="t"><thead><tr><th>체결일</th><th>종목</th><th>구분</th><th class="n">수량</th><th class="n">체결가</th><th class="n">수수료</th><th class="n">환율</th></tr></thead><tbody>${l.addedList.slice().reverse().map(t=>`<tr><td>${esc(t.date)}</td><td>${U.tk(t.ticker)}</td><td>${U.sg(t.side)}</td><td class="n">${+t.qty}</td><td class="n">${U.usdRaw(t.price)}</td><td class="n">${U.usdRaw(t.fee)}</td><td class="n">${t.fx?t.fx.toFixed(1):'–'}</td></tr>`).join('')}</tbody></table></div>`:''}
-  ${mm&&mm.length?`<div style="margin-top:10px"><b>잔고 비교</b> <span class="note">키움 잔고가 더 많으면 거래내역 기간(최근 1년)보다 먼저 산 주식일 수 있어요</span></div><div class="scroll"><table class="t"><thead><tr><th>종목</th><th class="n">앱 기록</th><th class="n">키움 잔고</th><th></th></tr></thead><tbody>${mm.map(m=>`<tr><td>${U.tk(m.ticker)}</td><td class="n">${U.qty(m.app)}</td><td class="n">${U.qty(m.kiwoom)}</td><td class="w st">${m.kiwoom>m.app&&m.avg?`<button type="button" class="sm" data-start="${esc(m.ticker)}">시작 잔고로 추가 (${+(m.kiwoom-m.app).toFixed(4)}주 · 매입단가 ${U.usdRaw(m.avg)})</button>`:m.kiwoom>m.app?'앱에 빠진 매수가 있어요':'앱 기록이 더 많아요 · 빠진 매도가 있는지 확인'}</td></tr>`).join('')}</tbody></table></div><p class="note">시작 잔고는 ${esc(l.from)} 전날 매수로 기록해요.</p>`:mm?'<p class="note up">키움 잔고와 앱 기록이 모두 일치해요.</p>':''}`}
+  ${mm&&mm.length?`<div style="margin-top:10px"><b>잔고 비교</b> <span class="note">키움 잔고가 더 많으면 거래내역 기간(최근 1년)보다 먼저 산 주식일 수 있어요</span></div><div class="scroll"><table class="t"><thead><tr><th>종목</th><th class="n">앱 기록</th><th class="n">키움 잔고</th><th></th></tr></thead><tbody>${mm.map(m=>`<tr><td>${U.tk(m.ticker)}</td><td class="n">${U.qty(m.app)}</td><td class="n">${U.qty(m.kiwoom)}</td><td class="w st">${m.kiwoom>m.app&&m.avg?`<button type="button" class="sm" data-start="${esc(m.ticker)}">시작 잔고로 추가 (${+(m.kiwoom-m.app).toFixed(4)}주 · 매입단가 ${U.usdRaw(m.avg)})</button>`:m.kiwoom>m.app?'앱에 빠진 매수가 있어요':'앱 기록이 더 많아요 · 빠진 매도가 있는지 확인'}</td></tr>`).join('')}</tbody></table></div><p class="note">시작 잔고는 ${esc(l.from)} 전날 매수로 기록해요.</p>`:mm?'<p class="note" style="color:var(--link)">✓ 키움 잔고와 앱 기록이 모두 일치해요.</p>':''}`}
 let MK=null;
 async function load(){try{D=await window.api.anWatch();render();if(!MK&&window.api.mkPeek){try{MK=await window.api.mkPeek();render()}catch(e){/* none */}}}catch(e){$('err').textContent=U.clean(e)}}
 $('tbl').addEventListener('change',async e=>{const a=e.target.closest('input[data-amt]'),s=e.target.closest('select[data-st]');
@@ -153,10 +181,13 @@ async function add(){const t=$('addin').value.split(/[\s,;]+/).map(x=>x.trim().t
   $('err').textContent='';load()}
 $('addbtn').addEventListener('click',add);$('addin').addEventListener('keydown',e=>{if(e.key==='Enter')add()});
 // ---------- 키움 ----------
-$('kwanow').addEventListener('click',async()=>{const b=$('kwanow');b.disabled=true;b.textContent='가져오는 중…';try{await window.api.kwaSync(false);await load()}catch(e){$('kwabody').insertAdjacentHTML('afterbegin',`<p class="err">${esc(U.clean(e))}</p>`)}b.disabled=false;b.textContent='지금 가져오기'});
-$('kwabody').addEventListener('click',async e=>{const b=e.target.closest('button[data-start]');if(!b)return;const l=D.kw.last,m=l.mismatch.find(x=>x.ticker===b.dataset.start);
+$('kwanow').addEventListener('click',async()=>{const b=$('kwanow');b.disabled=true;b.textContent='가져오는 중…';try{await window.api.kwaSync(false);await load()}catch(e){kwErr(U.clean(e))}b.disabled=false;b.textContent='지금 가져오기'});
+const kwErr=m=>{$('kwabody').querySelectorAll('p.err').forEach(x=>x.remove());$('kwabody').insertAdjacentHTML('afterbegin',`<p class="err">${esc(m)}</p>`)};
+$('kwabody').addEventListener('click',async e=>{const ok=e.target.closest('button[data-pok]'),sk=e.target.closest('button[data-pskip]');
+  if(ok||sk){const k=(ok||sk).dataset.pok||(sk&&sk.dataset.pskip);try{if(sk){if(sk.dataset.armed!=='1'){sk.dataset.armed='1';sk.textContent='정말 건너뛸까요?';return}await window.api.kwaResolve(k,{skip:true})}else{const d=$('kwabody').querySelector(`input[data-pd="${CSS.escape(k)}"]`).value,p=$('kwabody').querySelector(`input[data-pp="${CSS.escape(k)}"]`).value;await window.api.kwaResolve(k,{date:d,price:+p})}await load()}catch(x){kwErr(U.clean(x))}return}
+  const b=e.target.closest('button[data-start]');if(!b)return;const l=D.kw.last,m=l.mismatch.find(x=>x.ticker===b.dataset.start);
   const d=new Date(l.from+'T00:00:00Z');d.setUTCDate(d.getUTCDate()-1);
-  try{await window.api.kwaAddStart([{ticker:m.ticker,qty:+(m.kiwoom-m.app).toFixed(6),price:m.avg}],d.toISOString().slice(0,10));await load()}catch(x){$('kwabody').insertAdjacentHTML('afterbegin',`<p class="err">${esc(U.clean(x))}</p>`)}});
+  try{await window.api.kwaAddStart([{ticker:m.ticker,qty:+(m.kiwoom-m.app).toFixed(6),price:m.avg}],d.toISOString().slice(0,10));await load()}catch(x){kwErr(U.clean(x))}});
 $('kwpick').addEventListener('click',async()=>{try{const r=await window.api.kwTrades();if(!r)return;KW=r;drawKW()}catch(e){$('kwprev').innerHTML=`<p class="err">${esc(U.clean(e))}</p>`}});
 function drawKW(){const r=KW,nw=r.rows.filter(x=>!x.dup);
   $('kwprev').innerHTML=`<p class="note">${esc(r.file)} · 체결 ${r.rows.length}건 읽음 · <span class="up">새 기록 ${nw.length}</span> · 이미 있음 ${r.rows.length-nw.length} (건너뜀)${r.skipped.length?` · 못 읽은 줄 ${r.skipped.length}`:''} · 찾은 칸: ${esc(r.found.join(', '))}</p>

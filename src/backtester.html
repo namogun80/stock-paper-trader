@@ -113,6 +113,13 @@ details summary{cursor:pointer;font-size:14px;color:var(--mut);min-height:32px}
 .bkall{display:flex;gap:6px}.bkall button{min-height:36px;padding:4px 10px;font-size:13px}
 .sec{margin-top:20px}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+.bkbox{border:.5px solid var(--line2);border-radius:10px;margin:2px 0 12px;background:var(--card)}
+.bkbox summary{list-style:none;cursor:pointer;padding:9px 12px;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline;font-size:14px}
+.bkbox summary::-webkit-details-marker{display:none}.bkbox summary b{font-weight:500}
+.bkbox .bkchg{margin-left:auto;font-size:13px;color:var(--link)}.bkbox .bkchg::after{content:' ▾'}.bkbox[open] .bkchg::after{content:' ▴'}
+.bkbox[open] summary{border-bottom:.5px solid var(--line)}.bkpanel{padding:10px 12px 12px}
+.bkbox .bookpick{flex-direction:column;flex-wrap:nowrap;gap:6px;margin:0}.bkbox .bookpick button[aria-pressed=false]{background:var(--bg)!important;color:var(--ink)!important}.bkbox .bookpick button{display:grid;grid-template-columns:18px minmax(110px,160px) 1fr auto;gap:10px;align-items:center;width:100%;min-height:44px;padding:8px 14px;border-radius:8px!important;border:.5px solid var(--line)!important;background:var(--bg);color:var(--ink);font-size:14px}.bkbox .bookpick button b{font-weight:500}.bkbox .bookpick button .bt{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bkbox .bookpick button .bn{font-size:12px;color:var(--mut)}.bkbox .bookpick .ck{width:14px;height:14px;border:1.5px solid var(--mut);border-radius:3px;display:block}.bkbox .bookpick button[aria-pressed=true]{background:var(--linkbg)!important;color:var(--ink)!important;border-color:var(--link)!important}.bkbox .bookpick button[aria-pressed=true] .ck{background:var(--link);border-color:var(--link)}.bkbox .bookpick button:hover{border-color:var(--line2)!important}
+.bktop{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}.bkbtn{display:flex;gap:6px}.bkbtn button{min-height:30px;padding:2px 12px;font-size:13px}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -180,9 +187,12 @@ input[type=checkbox],input[type=radio]{border:0!important;accent-color:var(--lin
 </div>
 <div class="band" style="padding-top:0">
   <div class="card" id="rec">
-    <div class="head2"><h2>추천 종목</h2><div class="bkall"><button type="button" id="bkall">모두 선택</button><button type="button" id="bknone">모두 해제</button></div></div>
-    <div class="bookpick" id="books" role="group" aria-label="추천에 쓸 책 선택 (여러 권 가능)"></div>
-    <p class="sub" id="bookinfo" style="margin-bottom:12px"></p>
+    <div class="head2"><h2>추천 종목</h2></div>
+    <details class="bkbox" id="bkbox"><summary><span class="mut">종목 선정 기준</span> <b id="bksum"></b> <span class="mut" id="bkrule"></span><span class="bkchg">바꾸기</span></summary>
+      <div class="bkpanel"><div class="bktop"><span class="mut" style="font-size:13px">대가 선택 (눌러서 켜기/끄기 · 여러 명 가능)</span><span class="bkbtn"><button type="button" id="bkall">모두 선택</button><button type="button" id="bknone">모두 해제</button><button type="button" id="bkhide">▲ 목록 숨기기</button></span></div>
+      <div class="bookpick" id="books" role="group" aria-label="추천에 쓸 책 선택 (여러 권 가능)"></div>
+      <p class="sub" id="bookinfo" style="margin:10px 0 0"></p></div>
+    </details>
     <div class="rsum" id="rsum"></div>
     <div class="rbar"><button type="button" class="rf" data-f="main">추천·관심만</button><button type="button" class="rf" data-f="all">전체</button><input type="search" id="rq" placeholder="티커 검색" aria-label="티커 검색">
       <span class="rleg"><i class="dt y"></i>통과 <i class="dt n"></i>탈락 <i class="dt u"></i>판단 불가</span></div>
@@ -484,7 +494,11 @@ let RX_ALL=false;const RX_OPEN=new Set();try{RX_ALL=localStorage.getItem('bt_rxa
 let selBooks=new Set(BOOKS.map(b=>b.id));
 try{const v=JSON.parse(localStorage.getItem('btbooks')||'null');if(Array.isArray(v)){const ok=v.filter(id=>BOOKS.some(b=>b.id===id));selBooks=new Set(ok)}}catch(e){}
 function saveBooks(){try{localStorage.setItem('btbooks',JSON.stringify([...selBooks]))}catch(e){}}
-function renderBooks(){$('books').innerHTML=BOOKS.map(b=>`<button type="button" data-id="${b.id}" aria-pressed="${selBooks.has(b.id)}" title="${esc(b.o)}">${esc(b.a)}<small>『${esc(b.t)}』</small></button>`).join('')}
+function bkSummary(){const S=BOOKS.filter(b=>selBooks.has(b.id)),n=S.length;
+  $('bksum').textContent=!n?'고른 대가 없음':n===BOOKS.length?`대가 ${n}명 모두`:n<=3?S.map(b=>b.a).join(', '):`${S.slice(0,2).map(b=>b.a).join(', ')} 외 ${n-2}명`;
+  $('bkrule').textContent=!n?'· 하나 이상 골라 주세요':n>1?'· 통과율 70% 이상 추천, 50% 이상 관심':'· 모두 통과하면 추천, 70% 이상 관심';
+  if(!n)$('bkbox').open=true}
+function renderBooks(){bkSummary();$('books').innerHTML=BOOKS.map(b=>`<button type="button" data-id="${b.id}" aria-pressed="${selBooks.has(b.id)}" title="${esc(b.i)}"><i class="ck" aria-hidden="true"></i><b>${esc(b.a)}</b><span class="bt">『${esc(b.t)}』 <span class="mut">${esc(b.o)}</span></span><span class="bn">규칙 ${b.r.length}개</span></button>`).join('')}
 let REC={out:[],books:[]},recF='main',openRec=new Set(),fullData=null;
 try{const f=localStorage.getItem('bt_recf');if(f==='all'||f==='main')recF=f}catch(e){}
 const dots=z=>z.r.map(([,v])=>`<i class="dt ${v==null?'u':v?'y':'n'}"></i>`).join('');
@@ -507,7 +521,7 @@ function drawRec(){const {out,books}=REC,q=($('rq').value||'').trim().toUpperCas
         <td class="pc">${o.sc==null?'–':Math.round(o.sc*100)+'%'}<small>${o.pass}/${o.known}</small></td>${o.res.map(z=>`<td class="dots">${dots(z)}</td>`).join('')}<td class="chev">${open?'▲':'▼'}</td></tr>`+det}).join('')+'</tbody></table>'}
 // 추천 결과 → 공통 표시용 (조건, 통과 여부, 값)
 const critOf=RULES.critOf;
-function renderRec(){
+function renderRec(){try{bkSummary()}catch(e){}
   if(!RECSRC().length)return;const books=BOOKS.filter(b=>selBooks.has(b.id)),multi=books.length>1,cx=contexts();
   if(!books.length){$('bookinfo').textContent='추천에 쓸 책을 하나 이상 골라 주세요.';$('recs').innerHTML='';$('rsum').innerHTML='';$('sbsum').innerHTML='';$('sbdate').textContent='';$('recnote').textContent='';return}
   $('bookinfo').innerHTML=multi?`고른 ${books.length}권(${books.map(b=>esc(b.a)).join(', ')})의 규칙을 모두 적용해서, 판단할 수 있는 규칙 중 몇 %를 통과했는지로 순위를 매겨요. 70% 이상이면 추천, 50% 이상이면 관심 종목이에요.`:
@@ -550,6 +564,9 @@ $('recs').addEventListener('click',e=>{if(starClick(e))return;const a=e.target.c
   const r=e.target.closest('tr.rw');if(r)toggleRow(r.dataset.t)});
 $('recs').addEventListener('keydown',e=>{const r=e.target.closest('tr.rw');if(r&&(e.key==='Enter'||e.key===' ')){e.preventDefault();toggleRow(r.dataset.t)}});
 $('soloback').addEventListener('click',()=>{if(fullData){data=fullData;fullData=null;run()}$('soloback').hidden=true});
+try{if(localStorage.getItem('bt_bkopen')==='1')$('bkbox').open=true}catch(e){}
+$('bkhide').addEventListener('click',()=>{$('bkbox').open=false;$('bkbox').scrollIntoView({block:'nearest'})});
+$('bkbox').addEventListener('toggle',()=>{try{localStorage.setItem('bt_bkopen',$('bkbox').open?'1':'0')}catch(e){}});
 $('bkall').addEventListener('click',()=>{selBooks=new Set(BOOKS.map(b=>b.id));saveBooks();renderBooks();renderRec()});
 $('bknone').addEventListener('click',()=>{selBooks.clear();saveBooks();renderBooks();renderRec()});
 $('ffile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{CSVF=parseFunds(await f.text());mergeFunds();$('err').textContent='';$('fst').textContent+=` · CSV로 덮어쓴 종목 ${Object.keys(CSVF).length}개`;renderRec()}catch(x){$('err').textContent=x.message}});

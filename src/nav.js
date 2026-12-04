@@ -2,7 +2,7 @@
 (function () {
   // 색 방식: kr(빨강 상승·파랑 하락, 기본) | us(초록 상승·빨강 하락)
 try { document.documentElement.dataset.color = localStorage.getItem('colorMode') === 'us' ? 'us' : 'kr'; } catch (e) { /* 기본 */ }
-const PAGES = [['today', '오늘'], ['market', '시장'], ['watch', '관심'], ['backtester', '추천'], ['screener', '스크리너'], ['data', '데이터'], ['notes', '노트'], ['settings', '설정']];
+const PAGES = [['today', '오늘'], ['market', '시장'], ['watch', '관심'], ['trade', '매매'], ['backtester', '추천'], ['screener', '스크리너'], ['data', '데이터'], ['notes', '노트'], ['settings', '설정']];
   const page = location.pathname.split('/').pop().replace('.html', '');
   const nav = document.getElementById('appnav');
   const U = (window.U = {});

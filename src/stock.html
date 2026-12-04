@@ -40,7 +40,7 @@ details.en summary{font-size:12px;color:var(--mut);cursor:pointer;margin-top:6px
 <div class="band"><div class="card co" id="co"><h3>회사</h3><p class="mut">회사 정보를 불러오는 중…</p></div><div class="card" id="nts" hidden style="margin-top:12px"></div></div>
 <div class="band">
   <div class="card" id="trade">
-    <div class="head"><h2 id="trh">내 매매</h2><span class="r" id="holdline"></span></div>
+    <div class="head"><h2 id="trh">내 매매</h2><select id="facct" aria-label="계좌" style="width:auto;min-height:30px;font-size:13px" hidden></select><span class="r" id="holdline"></span></div>
     <div class="form" id="f">
       <div><label for="fdate">체결일</label><input type="date" id="fdate"></div>
       <div><label for="fside">구분</label><select id="fside"><option value="buy">매수</option><option value="sell">매도</option></select></div>
@@ -70,7 +70,7 @@ $('back').addEventListener('click',()=>history.length>1?history.back():location.
 document.title=T+' · 종목 상세';
 async function load(){
   if(!T){$('err').textContent='종목이 지정되지 않았어요. Ctrl+K로 검색해 주세요.';return}
-  try{D=await window.api.anStock(T);
+  try{D=await window.api.anStock(T);await loadAcct();
     if(!D.hasData){$('err').textContent=T+' 시세를 받는 중…';await window.api.anEnsure(T);D=await window.api.anStock(T);$('err').textContent=''}
   }catch(e){$('err').textContent=U.clean(e);return}
   render();loadCo(false)}
@@ -101,7 +101,7 @@ function draw(){
   // 매매 기록은 수정 전 가격이라, 수정주가 차트 위에 그리려면 그날의 비율을 곱해요
   const kOf=d=>{const r=R.find(x=>x.d>=d)||R[R.length-1];return r.raw?r.c/r.raw:1};
   const kLast=R[R.length-1].raw?R[R.length-1].c/R[R.length-1].raw:1;
-  const mine=TG.mine?D.trades.filter(t=>t.date>=d0&&t.date<=d1).map(t=>({...t,y:t.price*kOf(t.date)})):[];
+  const mine=TG.mine?curTrades().filter(t=>t.date>=d0&&t.date<=d1).map(t=>({...t,y:t.price*kOf(t.date)})):[];
   const avg=TG.avg&&held?h.avg*kLast:null,stop=TG.stop&&D.stop&&held?D.stop.price*kLast:null;
   let bench=null;if(TG.bench&&D.bench.length){const bm=new Map(D.bench.map(b=>[b.d,b.c]));const b0=bm.get(d0)||D.bench.find(b=>b.d>=d0)?.c;if(b0)bench=R.map(r=>{const v=bm.get(r.d);return v?v/b0*c[0]:null})}
   const st=TG.strat&&D.expect?D.expect.all[D.strategy].tr.filter(t=>t.d>=d0):[];
@@ -166,13 +166,21 @@ function drawCo(){const c=CO,f=c.sec&&c.sec.fin,t=f&&f.ttm,pr=c.profile,ko=c.ko;
 }
 function per(t){if(!t||!t.ni||!t.dilutedShares||!D.last)return'–';const eps=t.ni/t.dilutedShares;if(eps<=0)return'적자';const p=D.last.close/eps;return p>0.5&&p<2000?p.toFixed(1)+'배':'–'}
 // ---------- 내 매매 ----------
-function trades(){const P=D.prefs,h=D.holding,l=D.last;
+// 계좌: 실전(키움) 또는 모의 계좌
+let ACCT=(()=>{try{return localStorage.getItem('st_acct')||'real'}catch(e){return'real'}})(),PST=null,ACCTS=[];
+const curTrades=()=>ACCT==='real'||!PST?D.trades:PST.trades.filter(t=>t.ticker===T);
+const curHold=()=>{if(ACCT==='real'||!PST)return D.holding;const h=(PST.holdings||[]).find(x=>x.ticker===T);return h||null};
+async function loadAcct(){try{ACCTS=await window.api.acctList()}catch(e){ACCTS=[]}
+  if(ACCT!=='real'&&!ACCTS.some(a=>a.id===ACCT))ACCT='real';
+  const sel=$('facct');sel.hidden=!ACCTS.length;sel.innerHTML='<option value="real">실전 · 키움</option>'+ACCTS.map(a=>`<option value="${esc(a.id)}">모의 · ${esc(a.name)}</option>`).join('');sel.value=ACCT;
+  PST=ACCT==='real'?null:await window.api.trList(ACCT)}
+function trades(){const P=D.prefs,h=curHold(),l=D.last;
   $('trh').textContent=`내 매매 · ${T}`;
   $('holdline').textContent=h?`보유 ${U.qty(h.qty)}${h.qty>0?' · 평균 '+U.usd(h.avg):''} · 실현 ${U.usdS(h.realized)} · ${h.n}건`:'아직 기록이 없어요';
   if(!formReady){formReady=true;const sm=$('fstopm');sm.innerHTML=`<option value="pct">−${P.stopPct}%</option>${D.atr?`<option value="atr">ATR(20)×${P.atrMult}</option>`:''}<option value="manual">직접 입력</option>`;
     sm.value=P.stopMethod==='atr'&&D.atr?'atr':'pct';
     $('fdate').value=U.today();if(l)$('fpx').value=l.close.toFixed(2);$('ffx').value=D.fx?D.fx.toFixed(2):'';$('fside').value='buy';tagsDraw(U.autoReasons(T,D.signals));sideChange()}
-  const L=D.trades.slice().sort((a,b)=>a.date<b.date?1:-1);
+  const L=curTrades().slice().sort((a,b)=>a.date<b.date?1:-1);
   $('list').innerHTML=L.length?`<table class="t"><thead><tr><th>체결일</th><th>결제일</th><th>구분</th><th class="n">수량</th><th class="n">체결가</th><th class="n">수수료</th><th class="n">환율</th><th class="n">손절가</th><th>이유·메모</th><th></th></tr></thead><tbody>${L.map(t=>`<tr><td>${esc(t.date)}</td><td>${esc(t.settle||'')}</td><td>${U.sg(t.side)}</td><td class="n">${+t.qty.toFixed(4)}</td><td class="n">${U.usdRaw(t.price)}</td><td class="n">${U.usdRaw(t.fee)}</td><td class="n">${t.fx?t.fx.toFixed(1):'–'}</td><td class="n">${t.stop?U.usdRaw(t.stop):'–'}</td><td class="w">${esc((t.reasons||[]).join(', '))}${t.memo?' <span class="mut">'+esc(t.memo)+'</span>':''}${t.src==='kiwoom'?' <small class="mut">키움 파일</small>':''}</td><td class="n"><button type="button" class="sm" data-ed="${esc(t.id)}">수정</button> <button type="button" class="sm" data-del="${esc(t.id)}">삭제</button></td></tr>`).join('')}</tbody></table>`:''}
 function tagsDraw(on){$('tags').innerHTML='<span class="mut" style="margin-right:4px">매매 이유</span>'+U.REASONS.map(r=>`<label><input type="checkbox" value="${esc(r)}"${on.includes(r)?' checked':''}> ${esc(r)}</label>`).join('')}
 function stopPrice(){const P=D.prefs,px=+$('fpx').value,m=$('fstopm').value;if(m==='manual')return+$('fstop').value||null;if(!(px>0))return null;if(m==='atr'&&D.atr)return px-D.atr*P.atrMult;return px*(1-P.stopPct/100)}
@@ -197,13 +205,14 @@ function formVal(){const b=$('fside').value==='buy';return{date:$('fdate').value
 function reset(){edit=null;feeTouched=false;qtyTouched=false;formReady=false;$('fmemo').value='';$('fsave').textContent='기록 추가';$('fcancel').hidden=true;trades()}
 $('fsave').addEventListener('click',async()=>{$('ferr').textContent='';const t=formVal();
   if(!t.date||!(t.qty>0)||!(t.price>0)){$('ferr').textContent='체결일, 수량, 체결가를 넣어 주세요.';return}
-  try{edit?await window.api.trUpdate(edit.id,t):await window.api.trAdd(t);edit=null;await load();reset()}catch(e){$('ferr').textContent=U.clean(e)}});
+  try{if(ACCT!=='real'&&!edit)t.src='paper';edit?await window.api.trUpdate(edit.id,t,ACCT):await window.api.trAdd(t,ACCT);edit=null;await load();reset()}catch(e){$('ferr').textContent=U.clean(e)}});
 $('fcancel').addEventListener('click',reset);
+$('facct').addEventListener('change',async()=>{ACCT=$('facct').value;try{localStorage.setItem('st_acct',ACCT)}catch(e){}edit=null;await loadAcct();reset();try{draw()}catch(e){}});
 $('list').addEventListener('click',async e=>{const ed=e.target.closest('button[data-ed]'),del=e.target.closest('button[data-del]');
-  if(ed){const t=D.trades.find(x=>x.id===ed.dataset.ed);if(!t)return;edit=t;feeTouched=true;qtyTouched=true;$('fdate').value=t.date;$('fside').value=t.side;$('fpx').value=t.price;$('fqty').value=t.qty;$('ffee').value=t.fee;$('ffx').value=t.fx||'';$('fmemo').value=t.memo||'';
+  if(ed){const t=curTrades().find(x=>x.id===ed.dataset.ed);if(!t)return;edit=t;feeTouched=true;qtyTouched=true;$('fdate').value=t.date;$('fside').value=t.side;$('fpx').value=t.price;$('fqty').value=t.qty;$('ffee').value=t.fee;$('ffx').value=t.fx||'';$('fmemo').value=t.memo||'';
     if(t.stop){$('fstopm').value='manual';$('fstop').value=t.stop}tagsDraw(t.reasons||[]);sideChange();$('fsave').textContent='수정 저장';$('fcancel').hidden=false;$('trade').scrollIntoView({behavior:'smooth',block:'start'});return}
   if(del){if(del.dataset.armed!=='1'){del.dataset.armed='1';del.textContent='정말 삭제?';setTimeout(()=>{del.dataset.armed='';del.textContent='삭제'},4000);return}
-    try{await window.api.trRemove(del.dataset.del);await load()}catch(x){$('ferr').textContent=U.clean(x)}}});
+    try{await window.api.trRemove(del.dataset.del,ACCT);await load()}catch(x){$('ferr').textContent=U.clean(x)}}});
 $('fcopy').addEventListener('click',async()=>{const b=$('fside').value==='buy',sp=stopPrice();const txt=`${T} ${b?'매수':'매도'} ${+$('fqty').value||0}주 · 지정가 $${(+$('fpx').value).toFixed(2)}${b&&sp?` · 손절가 $${sp.toFixed(2)}`:''}`;
   try{await navigator.clipboard.writeText(txt);$('fcopy').textContent='복사했어요';setTimeout(()=>$('fcopy').textContent='키움 주문 정보 복사',2000)}catch(x){$('ferr').textContent=txt}});
 $('star').addEventListener('click',async()=>{const W=await window.api.wlGet();await window.api.wlSet(D.watched?W.filter(x=>x!==T):W.concat(T));load()});
