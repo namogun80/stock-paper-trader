@@ -25,7 +25,7 @@ contextBridge.exposeInMainWorld('api', {
   trUpdate: (id, t, acct) => ipcRenderer.invoke('tr:update', id, t, acct),
   trRemove: (id, acct) => ipcRenderer.invoke('tr:remove', id, acct),
   trRestore: (t, acct) => ipcRenderer.invoke('tr:restore', t, acct),
-  trPrices: (list, since) => ipcRenderer.invoke('tr:prices', list, since),
+  trPrices: (list, since, dates) => ipcRenderer.invoke('tr:prices', list, since, dates),
   acctList: () => ipcRenderer.invoke('acct:list'),
   acctCreate: (o) => ipcRenderer.invoke('acct:create', o),
   acctUpdate: (id, o) => ipcRenderer.invoke('acct:update', id, o),

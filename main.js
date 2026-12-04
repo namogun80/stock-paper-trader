@@ -370,13 +370,15 @@ ipcMain.handle('acct:remove', (_e, id) => {
   writeAccts(L.filter((a) => a.id !== id)); sendAll('lib:changed', { trades: true }); return true;
 });
 // 매매 탭: 종목별 최근 종가, 그리고 기준 날짜부터 SPY 수익률
-ipcMain.handle('tr:prices', (_e, list, since) => {
+ipcMain.handle('tr:prices', (_e, list, since, dates) => {
   const px = {};
   for (const t of new Set((Array.isArray(list) ? list : []).slice(0, 300))) { const R = readRows(t); if (R && R.length) { const L = R[R.length - 1], P = R.length > 1 ? R[R.length - 2] : null; px[t] = { close: L.close, date: L.date, prev: P ? P.close : null }; } }
   let spy = null; const S = readRows('SPY');
   if (S && S.length && since) { const i = S.findIndex((r) => r.date >= since); if (i >= 0) spy = { from: S[i].date, to: S[S.length - 1].date, ret: S[S.length - 1].adj / S[i].adj - 1 }; }
   const fxNow = fxRows().length ? fxRows()[fxRows().length - 1] : null;
-  return { px, spy, fx: fxNow ? { date: fxNow.date, rate: fxNow.close } : null, prefs: readPrefs() };
+  const fxOf = fxOfFactory(), fxd = {};
+  for (const d of new Set((Array.isArray(dates) ? dates : []).slice(0, 5000))) { const v = fxOf(d); if (v) fxd[d] = v; }
+  return { px, spy, fx: fxNow ? { date: fxNow.date, rate: fxNow.close } : null, fxd, prefs: readPrefs() };
 });
 ipcMain.handle('tr:addMany', (_e, list) => {
   const cur = readTrades(); const keys = new Set(cur.map(kw.tradeKey));
