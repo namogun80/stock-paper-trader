@@ -451,6 +451,20 @@ function earnSoon(peek, P) {
   const d = e.dates.find((x) => x >= new Date().toISOString().slice(0, 10)); if (!d) return null;
   const n = bizUntil(d); return { date: d, days: n, soon: n >= 0 && n <= P.earnWarnDays, estimate: e.estimate };
 }
+const profTried = new Map(); let profBusy = false;
+async function profileFill(list) {
+  const todo = list.filter((t) => !profTried.has(t) || Date.now() - profTried.get(t) > 86400000).slice(0, 20);
+  if (!todo.length || profBusy) return;
+  profBusy = true; let got = 0;
+  try {
+    for (const t of todo) {
+      profTried.set(t, Date.now());
+      try { const r = await company.get(t); if (r && (r.industry || r.sector)) got++; } catch (e) { /* 다음에 */ }
+      await sleep(400);
+    }
+  } finally { profBusy = false; }
+  if (got) sendAll('lib:changed', { profile: true });
+}
 function watchData() {
   const P = readPrefs(), W = readWatchAll(), trs = readTrades(), H = tradesLib.holdings(trs);
   const PA = readAccts().map((a) => ({ a, h: tradesLib.holdings(readTradesA(a.id)).by }));
@@ -478,6 +492,7 @@ function watchData() {
       issues: R ? an.checkRows(R) : [], hasData: !!R
     };
   });
+  profileFill(rows.filter((r) => !r.industry && !r.sector).map((r) => r.ticker)).catch(() => {});
   const results = [...H.by.values()].flatMap((x) => x.results || []);
   const px = {}; for (const t of new Set(trs.map((x) => x.ticker))) { const R = readRows(t); if (R) px[t] = new Map(R.map((r) => [r.date, r.close])); }
   const bR = readRows(P.benchmark);
@@ -701,6 +716,7 @@ async function kwSync(full) {
   let bal = null, mismatch = [];
   try {
     bal = await kwApi.balance();
+    try { const ac = await kwApi.account(); const cA = readCfg(); cA.kwAcct = ac; writeCfg(cA); } catch (e) { /* 잔고 카드는 다음에 */ }
     const mine = new Map([...tradesLib.holdings(readTrades()).by.values()].map((h) => [h.ticker, h.qty]));
     for (const t of new Set([...Object.keys(bal), ...mine.keys()])) {
       const a = +(mine.get(t) || 0).toFixed(6), k = +((bal[t] && bal[t].qty) || 0).toFixed(6);
@@ -718,6 +734,9 @@ ipcMain.handle('kwa:auto', (_e, on) => { const c = readCfg(); c.kwAuto = !!on; w
 ipcMain.handle('kwa:test', async () => { const t = await kwApi.token(true); const b = await kwApi.balance(); return { ok: true, expires: new Date(t.exp).toISOString(), holdings: Object.keys(b).length }; });
 ipcMain.handle('kwa:sync', (_e, full) => kwSync(!!full));
 ipcMain.handle('kwa:pending', () => readCfg().kwPending || []);
+// 키움 계좌 잔고 (매매 탭 카드): 저장된 값 / 지금 다시 받기
+ipcMain.handle('kwa:account', () => ({ hasKeys: !!readKw(), acct: readCfg().kwAcct || null }));
+ipcMain.handle('kwa:accountRefresh', async () => { if (!readKw()) throw new Error('키움 앱키가 없어요. 설정에서 넣어 주세요.'); const ac = await kwApi.account(); const c = readCfg(); c.kwAcct = ac; writeCfg(c); return { hasKeys: true, acct: ac }; });
 // 보류한 매도 처리: 그 전 매수 기록(날짜·단가)을 넣고 함께 저장하거나, 건너뛰기
 ipcMain.handle('kwa:resolve', (_e, key, o) => {
   const c = readCfg(), P = c.kwPending || [], p = P.find((x) => x.key === key);

@@ -75,6 +75,8 @@ contextBridge.exposeInMainWorld('api', {
   kwaSync: (full) => ipcRenderer.invoke('kwa:sync', full),
   kwaAddStart: (list, date) => ipcRenderer.invoke('kwa:addStart', list, date),
   kwaResolve: (key, o) => ipcRenderer.invoke('kwa:resolve', key, o),
+  kwaAccount: () => ipcRenderer.invoke('kwa:account'),
+  kwaAccountRefresh: () => ipcRenderer.invoke('kwa:accountRefresh'),
   autoGet: () => ipcRenderer.invoke('auto:get'),
   autoSet: (o) => ipcRenderer.invoke('auto:set', o),
   autoRun: () => ipcRenderer.invoke('auto:run'),

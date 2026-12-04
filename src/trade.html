@@ -39,6 +39,7 @@ tr.editing td{background:var(--linkbg)}
   <div class="card" id="amng" hidden style="margin-top:10px"></div>
 </div>
 <div class="band">
+  <div class="card" id="kwcard" hidden style="margin-bottom:12px"></div>
   <div class="kp" id="kp"></div>
   <p class="err" id="err"></p>
   <div class="card" style="margin-top:12px"><div class="row" style="align-items:baseline"><h3 style="margin:0" id="hh">보유 종목</h3><span class="mut" style="font-size:12px" id="hnote"></span></div><div class="scroll" style="margin-top:6px"><div id="hold"></div></div></div>
@@ -112,6 +113,25 @@ function realizedMap(list){const q=new Map(),m=new Map();list.map((t,i)=>({t,i})
 const holdOf=st=>(st&&st.holdings||[]).filter(h=>h.qty>0);
 function valuation(st){let val=0,cost=0;for(const h of holdOf(st)){const p=PX.px[h.ticker];const c=p?p.close:h.avg;val+=c*h.qty;cost+=h.avg*h.qty}return{val,cost,unreal:val-cost}}
 
+// ---------- 키움 계좌 잔고 (실전) ----------
+let KWA=null;
+const won=v=>v==null||!isFinite(v)?'–':U.krw(v);
+function drawKw(){
+  const el=$('kwcard');if(cur!=='real'||!KWA||!KWA.hasKeys){el.hidden=true;return}el.hidden=false;
+  const a=KWA.acct;
+  const head=`<div class="row" style="align-items:baseline"><h3 style="margin:0">키움 계좌 잔고</h3><span class="mut" style="font-size:12px">${a?`키움 기준 · ${esc(a.time.slice(5,16).replace('T',' '))} 받음`:'아직 받지 않았어요'}</span><button type="button" class="sm" id="kwref" style="margin-left:auto">잔고 새로고침</button></div>`;
+  if(!a){el.innerHTML=head+'<p class="note">‘잔고 새로고침’을 누르거나 관심 탭에서 ‘지금 가져오기’를 하면 키움 잔고·예수금을 보여 줘요.</p>';return}
+  const c=a.cash||{},t=a.total||{};
+  const mine=new Map(holdOf(ST).map(h=>[h.ticker,h.qty]));
+  const diff=a.items.filter(x=>Math.abs((mine.get(x.t)||0)-(x.qty||0))>1e-6).length+[...mine.keys()].filter(k=>!a.items.some(x=>x.t===k)).length;
+  const tile=(l,v,sub,cls)=>`<div><span>${l}</span><b class="${cls||''}">${v}</b><small>${sub||''}</small></div>`;
+  const pl=t.pl,plk=t.plKrw;
+  el.innerHTML=head+`<div class="kp" style="margin-top:8px">${tile('총자산 (원화 추정)',won(c.assetKrw),c.rate?`기준환율 ${c.rate.toLocaleString('ko-KR')}원`:'')}${tile('달러 예수금',c.usdEntr==null?'–':U.usdRaw(c.usdEntr),c.usdEntrKrw!=null?'≈ '+won(c.usdEntrKrw):'')}${tile('원화 예수금',won(c.wonEntr),c.dfr?`<span style="color:var(--warn)">미수금 ${won(c.dfr)}</span>`:'')}${tile('주식 평가금액',t.evlt==null?'–':U.usdRaw(t.evlt),t.evltKrw!=null?won(t.evltKrw):'')}${tile('평가손익',pl==null?'–':`${pl>0?'▲':pl<0?'▼':''} ${U.usdRaw(Math.abs(pl))}`,t.plRt!=null?`${t.plRt>0?'+':''}${t.plRt.toFixed(2)}%${plk!=null?' · '+won(plk):''}`:'',U.cls(pl))}${tile('당일 실현손익',t.tdyPl==null?'–':U.usdS(t.tdyPl,2),'',U.cls(t.tdyPl))}</div>
+    ${a.settle&&a.settle.length?`<details style="margin-top:10px"><summary style="cursor:pointer;font-size:13px">결제일별 달러 예수금 (미국주식은 체결 다음 영업일 결제)</summary><div class="scroll"><table class="t" style="margin-top:6px"><thead><tr><th>구분</th><th>결제일</th><th class="n">달러 예수금</th><th class="n">매수 정산</th><th class="n">매도 정산</th><th class="n">원화 환산 인출 가능</th></tr></thead><tbody>${a.settle.slice(0,3).map(x=>`<tr><td>${esc(x.d)}</td><td>${esc(x.date)}</td><td class="n">${x.usd==null?'–':U.usdRaw(x.usd)}</td><td class="n">${x.buy?U.usdRaw(x.buy):'–'}</td><td class="n">${x.sell?U.usdRaw(x.sell):'–'}</td><td class="n">${won(x.wonAllow)}</td></tr>`).join('')}</tbody></table></div></details>`:''}
+    <details style="margin-top:6px"${diff?' open':''}><summary style="cursor:pointer;font-size:13px">종목별 키움 잔고 ${a.items.length}종목${diff?` · <span style="color:var(--warn)">⚠ 앱 기록과 수량이 다른 종목 ${diff}개</span>`:' · 앱 기록과 수량 일치'}</summary><div class="scroll"><table class="t" style="margin-top:6px"><thead><tr><th>종목</th><th class="n">수량 (키움)</th><th class="n">앱 기록</th><th class="n">매입단가</th><th class="n">현재가</th><th class="n">평가금액</th><th class="n">손익</th></tr></thead><tbody>${a.items.map(x=>{const m=mine.get(x.t)||0,bad=Math.abs(m-(x.qty||0))>1e-6;return`<tr><td>${U.tk(x.t)} <span class="mut" style="font-size:12px">${esc(x.name)}</span></td><td class="n">${U.qty(x.qty)}</td><td class="n"${bad?' style="color:var(--warn)"':''}>${bad?'⚠ ':''}${U.qty(m)}</td><td class="n">${U.usdRaw(x.avg)}</td><td class="n">${U.usdRaw(x.now)}</td><td class="n">${U.usdRaw(x.evlt)}</td><td class="n ${U.cls(x.pl)}">${x.pl==null?'–':`${x.pl>0?'▲':x.pl<0?'▼':''} ${U.usdRaw(Math.abs(x.pl))} (${x.plRt>0?'+':''}${x.plRt}%)`}</td></tr>`}).join('')}${[...mine.keys()].filter(k=>!a.items.some(x=>x.t===k)).map(k=>`<tr><td>${U.tk(k)}</td><td class="n">0주</td><td class="n" style="color:var(--warn)">⚠ ${U.qty(mine.get(k))}</td><td colspan="4" class="mut">키움 잔고에 없어요</td></tr>`).join('')}</tbody></table></div>${diff?'<p class="note">수량이 다르면 관심 탭 키움 카드의 ‘지금 가져오기’나 ‘확인이 필요한 매도’를 확인해 주세요.</p>':''}</details>
+    ${a.errors&&a.errors.length?`<p class="err">일부를 받지 못했어요: ${esc(a.errors.join(' · '))}</p>`:''}`;
+  $('kwref').onclick=async()=>{const b=$('kwref');b.disabled=true;b.textContent='받는 중…';try{KWA=await window.api.kwaAccountRefresh()}catch(e){$('err').textContent=U.clean(e)}finally{drawKw()}};
+}
 // ---------- 그리기 ----------
 function drawKp(){
   if(cur==='all'){$('kp').innerHTML=ALL.map(x=>{const v=valuation(x.st),rl=(x.st.holdings||[]).reduce((a,h)=>a+h.realized,0);return`<div><span>${esc(acctName(x.id))}</span><b>${U.usd0(v.val+(x.st.cash||0))}</b><small><span class="${U.cls(v.unreal)}">평가 ${U.usdS(v.unreal)}</span> · <span class="${U.cls(rl)}">실현 ${U.usdS(rl)}</span></small></div>`}).join('');return}
@@ -147,7 +167,7 @@ function drawRecs(){
     return`<tr${editing&&editing.id===t.id&&editing.acct===t.acct?' class="editing"':''}><td>${esc(t.date)}</td>${cur==='all'?`<td>${acctBadge(t.acct)}</td>`:''}<td>${U.tk(t.ticker)}</td><td><span class="bd ${t.side==='buy'?'b':'s'}">${t.side==='buy'?'매수':'매도'}</span></td><td class="n">${+t.qty.toFixed(4)}</td><td class="n">${U.usdRaw(t.price)}</td><td class="n">${U.usdRaw(t.fee)}</td><td class="n ${U.cls(t.rl)}">${t.rl==null?'<span class="mut">–</span>':`${t.rl>0?'▲':t.rl<0?'▼':''} ${U.usdRaw(Math.abs(t.rl))}`}</td><td class="mut" style="max-width:260px;overflow:hidden;text-overflow:ellipsis">${esc([(t.reasons||[]).join(', '),t.memo].filter(Boolean).join(' · ')||'–')}</td><td>${srcBadge(t)}</td>
       <td style="white-space:nowrap"><button type="button" class="ib" data-ed="${esc(key)}" aria-label="고치기">✎</button><button type="button" class="ib${armed===key?' arm':''}" data-del="${esc(key)}" aria-label="지우기">${armed===key?'정말 지울까요?':'🗑'}</button></td></tr>`}).join('')}</tbody></table>`;
 }
-function drawAll(){drawAccts();drawKp();drawHold();drawRecs();drawFormMode()}
+function drawAll(){drawAccts();drawKw();drawKp();drawHold();drawRecs();drawFormMode()}
 
 // ---------- 입력 칸 ----------
 const P=()=>PX.prefs||{};
@@ -226,6 +246,7 @@ async function load(){
     else{ST=await window.api.trList(cur);ALL=null}
     const sts=cur==='all'?ALL.map(x=>x.st):[ST],tks=[...new Set(sts.flatMap(s=>s.trades.map(t=>t.ticker)))];
     let W=[];try{W=await window.api.wlGet()}catch(e){}
+    if(cur==='real'&&window.api.kwaAccount){try{KWA=await window.api.kwaAccount()}catch(e){KWA=null}}
     PX=await window.api.trPrices([...new Set(tks.concat(W))],isPaper(cur)?((ST.account&&ST.account.start)||null):null);
     $('tklist').innerHTML=[...new Set(W.concat(tks))].sort().map(t=>`<option value="${esc(t)}">`).join('');
     if(!$('ffx').value&&PX.fx)$('ffx').value=PX.fx.rate.toFixed(1);
