@@ -51,7 +51,7 @@ details.en summary{font-size:12px;color:var(--mut);cursor:pointer;margin-top:6px
       <div><label for="ffee" id="ffeel">수수료($)</label><input type="number" id="ffee" min="0" step="any"></div>
       <div><label for="ffx">체결 환율(원)</label><input type="number" id="ffx" min="0" step="any"></div>
     </div>
-    <div class="hint buyonly" id="hint"></div>
+    <div class="hint" id="hint"></div>
     <div class="tags" id="tags"><span class="mut" style="margin-right:4px">매매 이유</span></div>
     <input type="text" id="fmemo" placeholder="메모 (예: 실적 전 일부만 매수)" maxlength="300" style="width:100%;margin-top:6px">
     <div class="row" style="justify-content:flex-end;margin-top:10px"><button type="button" id="fcopy">키움 주문 정보 복사</button><button type="button" id="fcancel" hidden>취소</button><button type="button" class="pri" id="fsave">기록 추가</button></div>
@@ -167,13 +167,20 @@ function drawCo(){const c=CO,f=c.sec&&c.sec.fin,t=f&&f.ttm,pr=c.profile,ko=c.ko;
 function per(t){if(!t||!t.ni||!t.dilutedShares||!D.last)return'–';const eps=t.ni/t.dilutedShares;if(eps<=0)return'적자';const p=D.last.close/eps;return p>0.5&&p<2000?p.toFixed(1)+'배':'–'}
 // ---------- 내 매매 ----------
 // 계좌: 실전(키움) 또는 모의 계좌
-let ACCT=(()=>{try{return localStorage.getItem('st_acct')||'real'}catch(e){return'real'}})(),PST=null,ACCTS=[];
+let ACCT=(()=>{try{return localStorage.getItem('st_acct')||'real'}catch(e){return'real'}})(),PST=null,ACCTS=[],KWA=null,ACPX={};
 const curTrades=()=>ACCT==='real'||!PST?D.trades:PST.trades.filter(t=>t.ticker===T);
 const curHold=()=>{if(ACCT==='real'||!PST)return D.holding;const h=(PST.holdings||[]).find(x=>x.ticker===T);return h||null};
 async function loadAcct(){try{ACCTS=await window.api.acctList()}catch(e){ACCTS=[]}
   if(ACCT!=='real'&&!ACCTS.some(a=>a.id===ACCT))ACCT='real';
   const sel=$('facct');sel.hidden=!ACCTS.length;sel.innerHTML='<option value="real">실전 · 키움</option>'+ACCTS.map(a=>`<option value="${esc(a.id)}">모의 · ${esc(a.name)}</option>`).join('');sel.value=ACCT;
-  PST=ACCT==='real'?null:await window.api.trList(ACCT)}
+  PST=ACCT==='real'?null:await window.api.trList(ACCT);
+  KWA=null;if(ACCT==='real'&&window.api.kwaAccount){try{KWA=(await window.api.kwaAccount()).acct}catch(e){}}
+  ACPX={};if(PST){const tks=(PST.holdings||[]).filter(h=>h.qty>0).map(h=>h.ticker);if(tks.length){try{ACPX=(await window.api.trPrices(tks)).px||{}}catch(e){}}}}
+// 고른 계좌의 살 수 있는 현금과 계좌 자산 (실전: 키움 잔고, 모의: 계좌 현금)
+function acctMoney(){
+  if(ACCT!=='real'&&PST){const val=(PST.holdings||[]).filter(h=>h.qty>0).reduce((a,h)=>a+h.qty*((ACPX[h.ticker]||{}).close||h.avg),0);const nm=(ACCTS.find(a=>a.id===ACCT)||{}).name||'';return{cash:PST.cash,equity:(PST.cash||0)+val,src:`모의 · ${nm} 남은 현금`}}
+  if(ACCT==='real'&&KWA&&KWA.cash&&KWA.cash.usdEntr!=null){const S=(KWA.settle||[]).slice(0,3).map(x=>x.usd).filter(v=>v!=null);const cash=S.length?Math.min(KWA.cash.usdEntr,...S):KWA.cash.usdEntr;const eq=cash+((KWA.total&&KWA.total.evlt)||0);return{cash,equity:eq,src:`키움 달러 예수금 · ${KWA.time.slice(5,16).replace('T',' ')} 기준`}}
+  return null}
 function trades(){const P=D.prefs,h=curHold(),l=D.last;
   $('trh').textContent=`내 매매 · ${T}`;
   $('holdline').textContent=h?`보유 ${U.qty(h.qty)}${h.qty>0?' · 평균 '+U.usd(h.avg):''} · 실현 ${U.usdS(h.realized)} · ${h.n}건`:'아직 기록이 없어요';
@@ -184,18 +191,25 @@ function trades(){const P=D.prefs,h=curHold(),l=D.last;
   $('list').innerHTML=L.length?`<table class="t"><thead><tr><th>체결일</th><th>결제일</th><th>구분</th><th class="n">수량</th><th class="n">체결가</th><th class="n">수수료</th><th class="n">환율</th><th class="n">손절가</th><th>이유·메모</th><th></th></tr></thead><tbody>${L.map(t=>`<tr><td>${esc(t.date)}</td><td>${esc(t.settle||'')}</td><td>${U.sg(t.side)}</td><td class="n">${+t.qty.toFixed(4)}</td><td class="n">${U.usdRaw(t.price)}</td><td class="n">${U.usdRaw(t.fee)}</td><td class="n">${t.fx?t.fx.toFixed(1):'–'}</td><td class="n">${t.stop?U.usdRaw(t.stop):'–'}</td><td class="w">${esc((t.reasons||[]).join(', '))}${t.memo?' <span class="mut">'+esc(t.memo)+'</span>':''}${t.src==='kiwoom'?' <small class="mut">키움 파일</small>':''}</td><td class="n"><button type="button" class="sm" data-ed="${esc(t.id)}">수정</button> <button type="button" class="sm" data-del="${esc(t.id)}">삭제</button></td></tr>`).join('')}</tbody></table>`:''}
 function tagsDraw(on){$('tags').innerHTML='<span class="mut" style="margin-right:4px">매매 이유</span>'+U.REASONS.map(r=>`<label><input type="checkbox" value="${esc(r)}"${on.includes(r)?' checked':''}> ${esc(r)}</label>`).join('')}
 function stopPrice(){const P=D.prefs,px=+$('fpx').value,m=$('fstopm').value;if(m==='manual')return+$('fstop').value||null;if(!(px>0))return null;if(m==='atr'&&D.atr)return px-D.atr*P.atrMult;return px*(1-P.stopPct/100)}
-function sizeCalc(){const P=D.prefs,px=+$('fpx').value,sp=stopPrice();if(!(px>0)||!(sp>0)||sp>=px)return null;const fb=P.feePct/100,fs=(P.feePct+P.secFeePct)/100,per=(px-sp)+px*fb+sp*fs;const q=Math.floor(D.budget/per);return{q,loss:q*per,per,sp}}
+function sizeCalc(){const P=D.prefs,px=+$('fpx').value,sp=stopPrice();if(!(px>0)||!(sp>0)||sp>=px)return null;const fb=P.feePct/100,fs=(P.feePct+P.secFeePct)/100,per=(px-sp)+px*fb+sp*fs;
+  const M=acctMoney(),budget=M&&M.equity>0?M.equity*P.riskPct/100:D.budget,riskQ=Math.floor(budget/per);
+  const maxQ=M&&M.cash!=null?Math.max(0,Math.floor(M.cash/(px*(1+fb)))):null,q=maxQ==null?riskQ:Math.min(riskQ,maxQ);
+  return{q,riskQ,maxQ,loss:q*per,per,sp,budget,M}}
 function feeCalc(){const P=D.prefs,q=+$('fqty').value,px=+$('fpx').value;return q>0&&px>0?q*px*(P.feePct+($('fside').value==='sell'?P.secFeePct:0))/100:0}
 let feeTouched=false,qtyTouched=false,formReady=false;
-function hint(){if($('fside').value!=='buy'){$('hint').innerHTML='';return}const s=sizeCalc(),P=D.prefs;
+function hint(){if($('fside').value!=='buy')return;const s=sizeCalc(),P=D.prefs;
   $('fstopw').hidden=$('fstopm').value!=='manual';
   if(!s){$('hint').textContent='체결가와 손절선을 넣으면 살 수량을 계산해요.';return}
   if(!qtyTouched){$('fqty').value=s.q||''}
   if(!feeTouched)$('ffee').value=feeCalc().toFixed(2);
   const q=+$('fqty').value||0,loss=q*s.per;
-  $('hint').innerHTML=`손절가 <b>${U.usdRaw(s.sp)}</b> · 살 수량 추천 <b>${s.q}주 (${U.usd0(s.q*+$('fpx').value)})</b> — 손절되면 키움 수수료·SEC Fee 포함 ${U.usdS(-s.q*s.per)}, 관심 투자 금액 합계의 ${P.riskPct}%(${U.usd0(D.budget)}) 이내`+(q&&q!==s.q?` · 입력한 ${q}주면 <span class="${loss>D.budget?'dn':''}">${U.usdS(-loss)}</span>${loss>D.budget?' (한도 초과)':''}`:'')}
+  const px=+$('fpx').value,M=s.M,cap=s.maxQ!=null&&s.maxQ<s.riskQ,over=s.maxQ!=null&&q>s.maxQ;
+  $('hint').innerHTML=`손절가 <b>${U.usdRaw(s.sp)}</b> · 살 수량 추천 <b>${s.q}주 (${U.usd0(s.q*px)})</b> — 손절되면 키움 수수료·SEC Fee 포함 ${U.usdS(-s.q*s.per)}, ${M?`계좌 자산 ${U.usd0(M.equity)}`:'관심 투자 금액 합계'}의 ${P.riskPct}%(${U.usd0(s.budget)}) 이내`
+    +(M?`<div style="margin-top:4px">살 수 있는 최대 <b>${s.maxQ}주</b> · ${esc(M.src)} <b>${U.usdRaw(M.cash)}</b>${cap?` <span style="color:var(--warn)">· 예수금 한도로 ${s.riskQ}주 → ${s.q}주로 줄였어요</span>`:''}</div>`:(ACCT==='real'?'<div class="mut" style="margin-top:4px">키움 잔고를 아직 받지 않아서 예수금 한도는 빼고 계산했어요 (매매 탭 ‘잔고 새로고침’).</div>':''))
+    +(q&&q!==s.q?`<div style="margin-top:4px">입력한 ${q}주면 손절 시 <span class="${loss>s.budget?'dn':''}">${U.usdS(-loss)}</span>${loss>s.budget?' (위험 한도 초과)':''}${over?` · <span style="color:var(--warn)">⚠ 예수금보다 많아요 (최대 ${s.maxQ}주)</span>`:''}</div>`:'')}
 function sideChange(){const b=$('fside').value==='buy';document.querySelectorAll('.buyonly').forEach(x=>x.hidden=!b);if(b)$('fstopw').hidden=$('fstopm').value!=='manual';
-  if(!b&&!edit&&D.holding&&D.holding.qty>0&&!qtyTouched)$('fqty').value=+D.holding.qty.toFixed(4);
+  const ch=curHold();if(!b&&!edit&&ch&&ch.qty>0&&!qtyTouched)$('fqty').value=+ch.qty.toFixed(4);
+  if(!b){const nm=ACCT==='real'?'실전 · 키움':'모의 · '+((ACCTS.find(a=>a.id===ACCT)||{}).name||'');$('hint').innerHTML=ch&&ch.qty>0?`${esc(nm)} 계좌 보유 <b>${U.qty(ch.qty)}</b> · 평균 ${U.usdRaw(ch.avg)}`:`${esc(nm)} 계좌에 ${esc(T)} 보유가 없어요`;$('hint').hidden=false}
   if(!feeTouched)$('ffee').value=feeCalc().toFixed(2);$('ffeel').textContent=`수수료($) · 키움 ${D.prefs.feePct}%${b?'':' + SEC'}`;hint()}
 $('fside').addEventListener('change',()=>{qtyTouched=false;sideChange()});
 ['fpx','fstopm','fstop'].forEach(id=>$(id).addEventListener('input',hint));$('fstopm').addEventListener('change',hint);

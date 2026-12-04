@@ -198,8 +198,10 @@ function calc(){
     if(side==='buy'&&+$('fstop').value>0)s+=` · 손절 시 −${U.usdRaw((px-+$('fstop').value)*q2)}`;
     if(side==='sell'&&h)s+=` · 예상 실현손익 ${U.usdS((px-h.avg)*q2-fee)}`}
   if(h)s=(s?s+' · ':'')+`보유 ${U.qty(h.qty)}`;
-  if(isPaper(cur)&&!editing&&ST&&ST.cash!=null)s=(s?s+' · ':'')+`남은 현금 ${U.usdRaw(ST.cash)}`;
-  $('fsum').textContent=s;
+  const cash=isPaper(cur)?(ST&&ST.cash):(cur==='real'&&KWA&&KWA.acct&&KWA.acct.cash?(()=>{const a=KWA.acct,S=(a.settle||[]).slice(0,3).map(x=>x.usd).filter(v=>v!=null);return S.length?Math.min(a.cash.usdEntr,...S):a.cash.usdEntr})():null);
+  if(!editing&&side==='buy'&&cash!=null){const mx=px>0?Math.max(0,Math.floor(cash/(px*(1+(+P().feePct||0)/100)))):null;
+    s=(s?s+' · ':'')+`${isPaper(cur)?'남은 현금':'키움 달러 예수금'} ${U.usdRaw(cash)}`+(mx!=null?` · 최대 <a href="#" id="fmax" style="color:var(--link);text-decoration:none">${mx}주</a>`:'')+(mx!=null&&q2>mx?' <span style="color:var(--warn)">⚠ 예수금보다 많아요</span>':'')}
+  $('fsum').innerHTML=s;const fm=$('fmax');if(fm)fm.onclick=e=>{e.preventDefault();$('fqty').value=fm.textContent.replace('주','');feeTouched=false;calc()};
 }
 function resetForm(){editing=null;side='buy';feeTouched=false;stopTouched=false;reasons=new Set();['fqty','fpx','ffee','fstop','fmemo','famt'].forEach(id=>$(id).value='');$('fdate').value=today();$('ffx').value=PX.fx?PX.fx.rate.toFixed(1):'';$('ferr').textContent='';drawFormMode()}
 function fillClose(){const tk=$('ftk').value.trim().toUpperCase();const p=PX.px[tk];if(p){$('fpx').value=p.close;return p}return null}
