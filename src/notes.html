@@ -15,6 +15,16 @@
 .nlist b{font-weight:500;display:block}.nlist small{font-size:12px;color:var(--mut)}
 .chips{display:flex;flex-wrap:wrap;gap:4px;font-size:12px;align-items:center}.chips a{text-decoration:none}
 .body{font-size:15px;line-height:1.75;max-width:80ch}.body h3,.body h4,.body h5{margin:14px 0 6px;font-weight:500}.body ul,.body ol{padding-left:22px;margin:6px 0}.body p{margin:0 0 8px}.body table.t{margin:6px 0}.body code{font-size:13px;background:var(--neutralbg);padding:1px 5px;border-radius:4px}.body a{color:var(--link)}
+.mode{display:flex;border:.5px solid var(--line2);border-radius:8px;overflow:hidden;margin-bottom:10px}.mode button{flex:1;border:none;border-radius:0;min-height:34px;background:transparent;color:var(--ink);font-size:14px}.mode button[aria-pressed=true]{background:var(--ink);color:var(--card);font-weight:500}
+.nlist button small.own{color:var(--link)}
+.nlist .thint{all:unset;cursor:pointer;display:block;font-size:13px;color:var(--link);padding:6px 10px;margin-bottom:4px;border-radius:8px;background:var(--linkbg)}
+.term h2{margin:0;font-size:22px;font-weight:500}.term .aka{color:var(--mut);font-size:13px;margin:4px 0 12px}
+.term .def{font-size:16px;line-height:1.75;max-width:70ch;margin:0 0 12px}
+.term .box{border-left:3px solid var(--line2);padding:6px 12px;margin:10px 0;font-size:14px;line-height:1.6;max-width:70ch}.term .box b{font-weight:500;display:block;font-size:12px;color:var(--mut);margin-bottom:2px}
+.term .rel{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.term .rel button{min-height:28px;padding:0 10px;font-size:13px;border-radius:8px}
+[hidden]{display:none!important}
+body.tm .nlist{max-height:62vh;overflow:auto;padding-right:2px}body.tm #main{position:sticky;top:64px}
+mark{background:var(--warnbg,rgba(232,176,74,.28));color:inherit;border-radius:3px;padding:0 1px}
 .ed{display:grid;gap:8px}.ed .three{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px}
 .ed label{font-size:12px;color:var(--mut);display:flex;flex-direction:column;gap:2px}
 .ed textarea{min-height:300px;font:inherit;font-size:14px;line-height:1.6;padding:8px;border:.5px solid var(--line2);border-radius:8px;background:var(--card);color:var(--ink);resize:vertical}
@@ -23,16 +33,18 @@
 <body>
 <nav class="appnav" id="appnav" aria-label="화면 전환"></nav>
 <script src="nav.js"></script>
+<script src="glossary.js"></script>
 <div class="band">
-  <div class="head"><div><h1>투자 노트</h1><p class="sub">시장·섹터·종목에 대해 배운 내용을 모아 두는 곳이에요. 지표나 티커를 연결하면 시장 탭과 종목 화면에 ‘관련 노트’로 보여요.</p></div></div>
+  <div class="head"><div><h1>투자 노트</h1><p class="sub">시장·섹터·종목에 대해 배운 내용을 모아 두는 곳이에요. 지표나 티커를 연결하면 시장 탭과 종목 화면에 ‘관련 노트’로 보여요. ‘용어 사전’에서는 앱에 나오는 투자 용어를 찾아볼 수 있어요.</p></div></div>
 </div>
 <div class="band">
   <div class="nwrap">
     <div class="card">
-      <div class="row" style="gap:6px;flex-wrap:nowrap"><input id="q" placeholder="노트 검색" aria-label="노트 검색" style="flex:1"><button type="button" id="new">+ 새 노트</button></div>
+      <div class="mode" role="group" aria-label="보기"><button type="button" data-m="notes" id="mN">노트</button><button type="button" data-m="terms" id="mT">용어 사전</button></div>
+      <div class="row" style="gap:6px;flex-wrap:nowrap"><input id="q" type="search" placeholder="노트 검색" aria-label="검색" style="flex:1"><button type="button" id="new">+ 새 노트</button></div>
       <div class="tagf" id="tags"></div>
       <div class="nlist" id="list"></div>
-      <div class="row" style="margin-top:10px;gap:6px"><button type="button" class="sm" id="imp">.md 가져오기</button><button type="button" class="sm" id="exp">전체 내보내기</button></div>
+      <div class="row" id="ntools" style="margin-top:10px;gap:6px"><button type="button" class="sm" id="imp">.md 가져오기</button><button type="button" class="sm" id="exp">전체 내보내기</button></div>
       <p class="note" id="dir" style="word-break:break-all"></p>
     </div>
     <div class="card" id="main"><div class="empty">불러오는 중…</div></div>
@@ -43,20 +55,57 @@
 {
 const U=window.U,$=id=>document.getElementById(id),esc=U.esc;
 let L=[],cur=null,edit=null,tagF='',dirty=false;
+const G=window.GLOSSARY;let mode='notes',curT=null,catF='';try{mode=localStorage.getItem('nt_mode')==='terms'?'terms':'notes'}catch(e){}
+// 용어 사전: 앱 기본 용어 + ‘용어’ 태그를 단 내 노트
+const OWN='own';
+const ownTerms=()=>L.filter(n=>n.tags.some(t=>t==='용어')).map(n=>({t:n.title,a:n.tags.filter(t=>t!=='용어'),c:OWN,d:n.body,own:n.id}));
+const catName=c=>c===OWN?'내 용어':G.CATS[c]||c;
+function termList(){const q=$('q').value.trim(),k=G.norm(q);
+  const own=ownTerms().filter(x=>(!catF||catF===OWN)&&(!k||G.score(x,q)<9));
+  return(catF===OWN?[]:G.search(q,catF)).concat(own)}
+const hl=(s,q)=>{const e=esc(s);if(!q)return e;const i=e.toLowerCase().indexOf(q.toLowerCase());return i<0?e:e.slice(0,i)+'<mark>'+e.slice(i,i+q.length)+'</mark>'+e.slice(i+q.length)};
+function drawMode(){$('mN').setAttribute('aria-pressed',mode==='notes');$('mT').setAttribute('aria-pressed',mode==='terms');$('mN').textContent=`노트 ${L.length}`;$('mT').textContent=`용어 사전 ${G.TERMS.length+ownTerms().length}`;
+  $('q').placeholder=mode==='terms'?'용어 검색 (예: PER, 손절, 공포지수)':'노트 검색';$('new').textContent=mode==='terms'?'+ 내 용어':'+ 새 노트';$('ntools').hidden=mode==='terms';document.body.classList.toggle('tm',mode==='terms')}
+function setMode(m){mode=m;try{localStorage.setItem('nt_mode',m)}catch(e){}drawMode();drawList();show()}
+function drawTerms(){
+  const q=$('q').value.trim(),own=ownTerms(),cnt=new Map();G.TERMS.forEach(x=>cnt.set(x.c,(cnt.get(x.c)||0)+1));
+  $('tags').innerHTML=`<button type="button" data-cat="" aria-pressed="${!catF}">전체 ${G.TERMS.length+own.length}</button>`+Object.keys(G.CATS).map(c=>`<button type="button" data-cat="${c}" aria-pressed="${catF===c}">${esc(G.CATS[c])} ${cnt.get(c)||0}</button>`).join('')+(own.length?`<button type="button" data-cat="${OWN}" aria-pressed="${catF===OWN}">내 용어 ${own.length}</button>`:'');
+  const F=termList();if(curT&&!F.some(x=>x.t===curT)&&F.length&&q)curT=F[0].t;if(!curT&&F.length)curT=F[0].t;
+  $('list').innerHTML=F.length?F.map(x=>`<button type="button" data-term="${esc(x.t)}" aria-current="${curT===x.t}"><b>${hl(x.t,q)}</b><small${x.own?' class="own"':''}>${esc(catName(x.c))}${x.a&&x.a.length?' · '+hl(x.a.slice(0,2).join(', '),q):''}</small></button>`).join(''):`<div class="empty" style="font-size:13px">‘${esc(q)}’에 맞는 용어가 없어요.<br>‘+ 내 용어’로 직접 넣을 수 있어요.</div>`;
+}
+function showTerm(){
+  const x=G.TERMS.find(y=>y.t===curT)||ownTerms().find(y=>y.t===curT);
+  if(!x){$('main').innerHTML='<div class="empty">왼쪽에서 용어를 골라 주세요.</div>';return}
+  if(x.own){const n=L.find(z=>z.id===x.own);$('main').innerHTML=`<div class="term"><div class="row" style="align-items:baseline"><h2>${esc(x.t)}</h2><span class="c watch" style="margin-left:8px">내 용어</span><span style="margin-left:auto"><button type="button" class="sm" id="oe">노트에서 열기</button></span></div><div class="aka">${esc(x.a.join(' · '))}</div><div class="body">${U.md(n.body)||'<p class="mut">내용이 없어요</p>'}</div></div>`;$('oe').onclick=()=>{cur=x.own;setMode('notes')};return}
+  const k=G.norm(x.t),rel=L.filter(n=>G.norm(n.title+' '+n.body+' '+n.tags.join(' ')).includes(k)).slice(0,6);
+  $('main').innerHTML=`<div class="term"><div class="row" style="align-items:baseline;gap:8px"><h2>${esc(x.t)}</h2><span class="c h">${esc(G.CATS[x.c])}</span></div>
+    <div class="aka">${x.a&&x.a.length?esc(x.a.join(' · ')):''}</div>
+    <p class="def">${esc(x.d)}</p>
+    ${x.ex?`<div class="box"><b>예시</b>${esc(x.ex)}</div>`:''}
+    ${x.w?`<div class="box"><b>앱에서 보는 곳</b>${esc(x.w)}</div>`:''}
+    ${x.r&&x.r.length?`<div style="margin-top:14px;font-size:12px;color:var(--mut)">관련 용어</div><div class="rel">${x.r.map(r=>`<button type="button" data-goto="${esc(r)}">${esc(r)}</button>`).join('')}</div>`:''}
+    ${rel.length?`<div style="margin-top:14px;font-size:12px;color:var(--mut)">이 용어가 나오는 노트</div><div class="rel">${rel.map(n=>`<button type="button" data-note="${esc(n.id)}">${esc(n.title)}</button>`).join('')}</div>`:''}
+    <p class="note" style="margin-top:16px">용어 사전은 앱이 업데이트될 때 같이 늘어나요. 직접 더하고 싶은 용어는 ‘+ 내 용어’로 노트를 만들면(태그 ‘용어’) 여기에 함께 보여요.</p></div>`;
+}
+$('main').addEventListener('click',e=>{const g=e.target.closest('button[data-goto]');if(g){const t=G.find(g.dataset.goto);if(t){curT=t.t;catF='';$('q').value='';drawList();show()}return}
+  const n=e.target.closest('button[data-note]');if(n){cur=n.dataset.note;setMode('notes')}});
 const qs=new URLSearchParams(location.search);
 const isInd=s=>/[\^=]/.test(s)||/^DX-Y/.test(s);
 const linkChip=s=>isInd(s)?`<a href="market.html" class="c watch">${esc(s)}</a>`:/^[A-Z][A-Z0-9.\-]{0,9}$/.test(s)?`<a href="stock.html?t=${encodeURIComponent(s)}" class="c watch">${esc(s)}</a>`:`<span class="c watch">${esc(s)}</span>`;
 const d10=s=>String(s||'').slice(0,10);
 
 function drawList(){
+  if(mode==='terms'){drawTerms();return}
   const q=$('q').value.trim().toLowerCase();
   const all=new Map();L.forEach(n=>n.tags.forEach(t=>all.set(t,(all.get(t)||0)+1)));
   $('tags').innerHTML=`<button type="button" data-tag="" aria-pressed="${!tagF}">전체 ${L.length}</button>`+[...all.entries()].sort((a,b)=>b[1]-a[1]).map(([t,c])=>`<button type="button" data-tag="${esc(t)}" aria-pressed="${tagF===t}">${esc(t)} ${c}</button>`).join('');
   const F=L.filter(n=>(!tagF||n.tags.includes(tagF))&&(!q||(n.title+' '+n.body+' '+n.tags.join(' ')+' '+n.links.join(' ')).toLowerCase().includes(q)));
-  $('list').innerHTML=F.length?F.map(n=>`<button type="button" data-id="${esc(n.id)}" aria-current="${cur===n.id}"><b>${esc(n.title)}</b><small>${esc(n.tags.join(' · ')||'태그 없음')}${n.links.length?` · 연결 ${n.links.length}개`:''} · ${esc(d10(n.updated).slice(5))}</small></button>`).join(''):'<div class="mut" style="font-size:14px;padding:8px">맞는 노트가 없어요</div>';
+  const TH=q?G.search(q):[];
+  $('list').innerHTML=(TH.length?`<button type="button" class="thint" id="thint">용어 사전에서 ‘${esc(TH[0].t)}’${TH.length>1?` 외 ${TH.length-1}개`:''}를 찾았어요 →</button>`:'')+(F.length?F.map(n=>`<button type="button" data-id="${esc(n.id)}" aria-current="${cur===n.id}"><b>${esc(n.title)}</b><small>${esc(n.tags.join(' · ')||'태그 없음')}${n.links.length?` · 연결 ${n.links.length}개`:''} · ${esc(d10(n.updated).slice(5))}</small></button>`).join(''):'<div class="mut" style="font-size:14px;padding:8px">맞는 노트가 없어요</div>');
 }
 function show(){
   if(edit){drawEdit();return}
+  if(mode==='terms'){showTerm();return}
   const n=L.find(x=>x.id===cur);
   if(!n){$('main').innerHTML=`<div class="empty">왼쪽에서 노트를 고르거나 ‘+ 새 노트’를 눌러 주세요.</div>`;return}
   $('main').innerHTML=`<div class="row" style="align-items:baseline"><h2 style="margin:0;font-size:20px;font-weight:500">${esc(n.title)}</h2><span style="margin-left:auto" class="row"><button type="button" class="sm" id="ed">수정</button><button type="button" class="sm" id="rm">삭제</button></span></div>
@@ -86,17 +135,21 @@ async function load(){
   try{L=await window.api.ntList()}catch(e){$('err').textContent=U.clean(e);L=[]}
   if(cur&&!L.find(n=>n.id===cur))cur=null;
   if(!cur&&!edit&&L.length)cur=L[0].id;
-  drawList();show();
+  drawMode();drawList();show();
 }
+$('mN').addEventListener('click',()=>setMode('notes'));$('mT').addEventListener('click',()=>setMode('terms'));
+$('list').addEventListener('click',e=>{const th=e.target.closest('#thint');if(th){curT=null;catF='';setMode('terms');return}
+  const t=e.target.closest('button[data-term]');if(t){curT=t.dataset.term;drawList();show();return}});
 $('list').addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(!b)return;if(edit&&dirty&&!confirm('저장하지 않은 내용이 있어요. 그만 쓸까요?'))return;edit=null;prev=false;dirty=false;cur=b.dataset.id;drawList();show()});
-$('tags').addEventListener('click',e=>{const b=e.target.closest('button[data-tag]');if(!b)return;tagF=b.dataset.tag;drawList()});
-$('q').addEventListener('input',drawList);
-$('new').addEventListener('click',()=>{if(edit&&dirty&&!confirm('저장하지 않은 내용이 있어요. 그만 쓸까요?'))return;edit={title:'',tags:tagF||'',links:'',body:''};prev=false;dirty=false;show()});
+$('tags').addEventListener('click',e=>{const c=e.target.closest('button[data-cat]');if(c){catF=c.dataset.cat;curT=null;drawList();show();return}const b=e.target.closest('button[data-tag]');if(!b)return;tagF=b.dataset.tag;drawList()});
+$('q').addEventListener('input',()=>{drawList();if(mode==='terms')show()});
+$('new').addEventListener('click',()=>{if(edit&&dirty&&!confirm('저장하지 않은 내용이 있어요. 그만 쓸까요?'))return;if(mode==='terms'){mode='notes';try{localStorage.setItem('nt_mode','notes')}catch(e){}edit={title:$('q').value.trim(),tags:'용어',links:'',body:'뜻:\n\n예시:\n\n앱에서 보는 곳:\n'};prev=false;dirty=false;drawMode();drawList();show();return}edit={title:'',tags:tagF||'',links:'',body:''};prev=false;dirty=false;show()});
 $('imp').addEventListener('click',async()=>{try{const r=await window.api.ntImport();if(r.added){await load();$('err').textContent=''}}catch(e){$('err').textContent=U.clean(e)}});
 $('exp').addEventListener('click',async()=>{try{const r=await window.api.ntExport();if(r.saved)$('dir').textContent=`${r.saved}개를 내보냈어요: ${r.dir}`}catch(e){$('err').textContent=U.clean(e)}});
 if(window.api){
   window.api.ntDir().then(d=>{$('dir').textContent='저장 위치: '+d}).catch(()=>{});
-  if(qs.get('id'))cur=qs.get('id');
+  if(qs.get('id')){cur=qs.get('id');mode='notes'}
+  if(qs.get('term')){const t=G.find(qs.get('term'));mode='terms';if(t)curT=t.t;else $('q').value=qs.get('term')}
   if(qs.get('new'))edit={title:qs.get('title')||'',tags:qs.get('tag')||'',links:qs.get('link')||'',body:''};
   load();
 }else $('main').innerHTML='<div class="empty">데스크톱 앱에서 열어 주세요.</div>';
