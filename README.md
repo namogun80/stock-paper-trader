@@ -52,6 +52,10 @@ src/           backtester.html · screener.html · settings.html
 .github/workflows/release.yml   태그 푸시 시 Windows 빌드·릴리스
 ```
 
+## v0.2.30 · 뉴스 정리 파일 읽기 보완
+
+- Claude 예약 작업이 실행할 때마다 claude-news-YYYYMMDD-HHMM.json을 새로 만들어요(드라이브 연결은 기존 파일 내용을 고칠 수 없어서). 앱은 가장 최근 파일을 읽어요.
+
 ## v0.2.29 · Claude 뉴스 정리 (예약 작업)
 
 - 앱이 데이터 폴더에 정리할 종목 목록(claude-request.json)을 쓰면, Claude 예약 작업이 매일 아침 최근 뉴스를 찾아 claude-news.json에 악재·호재·앞으로 볼 일정·출처를 정리해요.
