@@ -34,6 +34,7 @@ contextBridge.exposeInMainWorld('api', {
   trImport: (mode) => ipcRenderer.invoke('tr:import', mode),
   trAddMany: (list) => ipcRenderer.invoke('tr:addMany', list),
   wlItem: (t, o) => ipcRenderer.invoke('wl:item', t, o),
+  wlAmounts: (list) => ipcRenderer.invoke('wl:amounts', list),
   pfGet: () => ipcRenderer.invoke('pf:get'),
   pfSet: (o) => ipcRenderer.invoke('pf:set', o),
   anWatch: () => ipcRenderer.invoke('an:watch'),

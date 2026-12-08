@@ -260,6 +260,7 @@ function writeWatch(list, items) { const cur = readWatchAll(); const t = [...new
 function setItem(t, o) {
   const w = readWatchAll(); const k = String(t).toUpperCase(); const it = { ...(w.items[k] || {}) };
   if (o.amount != null) { const a = +o.amount; if (!(a > 0) || a > 1e9) throw new Error('투자 금액이 올바르지 않아요'); it.amount = Math.round(a * 100) / 100; }
+  if (o.manual != null) { if (o.manual) it.manual = true; else delete it.manual; }
   if (o.strategy != null) { if (!['ma', 'rsi', 'bb', 'macd'].includes(o.strategy)) throw new Error('전략이 올바르지 않아요'); it.strategy = o.strategy; }
   w.items[k] = it; writeWatch(w.tickers.includes(k) ? w.tickers : w.tickers.concat(k), w.items); return w.items;
 }
@@ -330,6 +331,13 @@ function kwUnforget(t) { if (!t) return; const c = readCfg(); const k = kw.trade
 ipcMain.handle('wl:get', () => readWatch());
 ipcMain.handle('wl:set', (_e, list) => writeWatch(list));
 ipcMain.handle('wl:item', (_e, t, o) => setItem(t, o || {}));
+// 투자 금액 한꺼번에: [{t, amount, manual}] — 관심 종목만, 한 번에 검사하고 한 번에 저장
+ipcMain.handle('wl:amounts', (_e, list) => {
+  const w = readWatchAll(), L = Array.isArray(list) ? list.slice(0, 1000) : [];
+  for (const x of L) { const k = String(x && x.t || '').toUpperCase(), a = +(x && x.amount); if (!w.tickers.includes(k)) throw new Error(`${k}는 관심 종목이 아니에요`); if (!(a > 0) || a > 1e9) throw new Error(`${k} 투자 금액이 올바르지 않아요`); }
+  for (const x of L) { const k = String(x.t).toUpperCase(), it = { ...(w.items[k] || {}) }; it.amount = Math.round(+x.amount * 100) / 100; if (x.manual) it.manual = true; else delete it.manual; w.items[k] = it; }
+  writeWatch(w.tickers, w.items); return L.length;
+});
 ipcMain.handle('pf:get', () => ({ prefs: readPrefs(), defaults: an.PREF_DEF }));
 ipcMain.handle('pf:set', (_e, o) => writePrefs(o));
 // acct: 'real'(기본, 키움 실전) 또는 모의 계좌 id
@@ -484,7 +492,7 @@ function watchData() {
     const entry = last ? last.close : null, nst = entry ? an.stopFor(entry, P, R) : null;
     const size = entry && nst ? an.sizeFor(entry, nst.price, totalAmount * P.riskPct / 100, P) : null;
     return {
-      ticker: t, watched: W.tickers.includes(t), amount, strategy: st, last, from: it.from || null,
+      ticker: t, watched: W.tickers.includes(t), amount, manual: !!it.manual, strategy: st, last, from: it.from || null,
       paper: PA.map(({ a, h }) => { const x = h.get(t); return x ? { id: a.id, name: a.name, qty: x.qty, avg: x.avg, realized: x.realized, n: x.n } : null; }).filter(Boolean), chg: last && prev ? last.close / prev.close - 1 : null,
       late: last ? an.bizDaysBetween(last.date, store.lastSessionDate()) : null,
       expect: ex ? { from: ex.from, to: ex.to, strat: strip(ex[st]), hold: ex.hold, all: Object.fromEntries(['ma', 'rsi', 'bb', 'macd'].map((k) => [k, strip(ex[k])])) } : null,

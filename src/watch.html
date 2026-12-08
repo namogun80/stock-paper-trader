@@ -7,7 +7,9 @@
 <title>관심 · 모의투자 백테스터</title>
 <link rel="stylesheet" href="common.css">
 <style>
-.kwp{border:.5px solid var(--warn);border-radius:10px;padding:10px 12px;margin:0 0 12px}.kwp .note{display:block;margin:2px 0 8px}.amt{width:110px;text-align:right}th.srt{cursor:pointer;user-select:none}th.srt:hover,th.srt.on{color:var(--ink)}.cbar{height:4px;background:var(--neutralbg);border-radius:2px;margin-top:4px;width:90px}.cbar span{display:block;height:100%;background:var(--link);border-radius:2px}td.sc{white-space:nowrap}td.sc div{font-size:12px;margin-top:2px}td.sc.best{background:var(--bestbg)}.bt{font-size:11px;color:var(--best)}.stot{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:14px;margin-top:2px}.stot b{font-size:15px}.stot small{color:var(--mut);font-size:12px}
+.kwp{border:.5px solid var(--warn);border-radius:10px;padding:10px 12px;margin:0 0 12px}.kwp .note{display:block;margin:2px 0 8px}.amt{width:110px;text-align:right}.amt.man{border-color:var(--link)}.mantag{font-size:11px;color:var(--link);margin-left:4px;cursor:help}
+.bulk{border:.5px solid var(--line);border-radius:10px;padding:0 12px;margin:0 0 10px}.bulk summary{cursor:pointer;padding:9px 0;font-size:14px}.bulk summary small{color:var(--mut);margin-left:6px}.bulk .opt{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:6px 0;font-size:14px}.bulk .opt input[type=number]{width:130px;text-align:right}.bulk .pv{font-size:13px;color:var(--mut);margin:6px 0 10px}.bulk .pv b{color:var(--ink);font-weight:500}
+[hidden]{display:none!important}th.srt{cursor:pointer;user-select:none}th.srt:hover,th.srt.on{color:var(--ink)}.cbar{height:4px;background:var(--neutralbg);border-radius:2px;margin-top:4px;width:90px}.cbar span{display:block;height:100%;background:var(--link);border-radius:2px}td.sc{white-space:nowrap}td.sc div{font-size:12px;margin-top:2px}td.sc.best{background:var(--bestbg)}.bt{font-size:11px;color:var(--best)}.stot{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:14px;margin-top:2px}.stot b{font-size:15px}.stot small{color:var(--mut);font-size:12px}
 .sect i{display:inline-block;width:10px;height:10px;border-radius:2px}
 .kwt td input[type=text]{width:100%;min-width:140px}
 </style>
@@ -22,6 +24,13 @@
     <div class="card">
       <div class="row" style="margin-bottom:8px"><input id="addin" placeholder="티커 추가 (예: MU)" spellcheck="false" style="width:170px" aria-label="관심 종목 추가"><button type="button" id="addbtn">추가</button><span class="note" style="margin:0 0 0 auto">투자 금액은 칸에서 바로 고쳐요 · 제목을 누르면 정렬돼요 · 줄을 누르면 펼쳐져요</span></div>
       <div class="row" id="views" style="margin-bottom:8px;gap:6px"></div>
+      <details class="bulk" id="bulk"><summary>투자 금액 한꺼번에 정하기<small id="bsum"></small></summary>
+        <div class="opt"><label><input type="radio" name="bm" value="same" checked> 모두 같은 금액</label><label><input type="radio" name="bm" value="split"> 총액을 1/N로 나누기</label></div>
+        <div class="opt"><label id="blab" for="bval">종목당</label><input type="number" id="bval" min="1" aria-describedby="bpv"><span id="bcur" class="mut"></span>
+          <label id="bkeepw" style="font-size:13px"><input type="checkbox" id="bkeep" checked> 직접 바꾼 종목은 그대로 두고 나머지로 나누기</label></div>
+        <div class="pv" id="bpv"></div>
+        <div class="opt" style="margin-bottom:10px"><button type="button" id="bapply">적용</button><button type="button" id="bundo" hidden>되돌리기</button><span class="note" id="bmsg" style="margin:0"></span></div>
+      </details>
       <div class="scroll"><div id="tbl"></div></div>
       <div id="shelp"></div>
       <p class="err" id="err"></p>
@@ -91,8 +100,39 @@ function holdCells(r){const h=r.holding,act=(h?h.realized:0)+(r.unreal||0);
   const pq=P.reduce((a,x)=>a+x.qty,0),pp=P.reduce((a,x)=>a+pnlP(r,x),0),R=real();
   return[`<div><span class="mut" style="font-size:11px">실전</span> ${R[0]}</div><div><span class="mut" style="font-size:11px">모의</span> ${U.qty(pq)}</div>`,`<div><span class="mut" style="font-size:11px">실전</span> ${R[1]}</div><div><span class="mut" style="font-size:11px">모의</span> <span class="${U.cls(pp)}">${U.usdS(pp)}</span></div>`]}
 $('views').addEventListener('click',e=>{const b=e.target.closest('button[data-view]');if(!b)return;VIEW=b.dataset.view;try{localStorage.setItem('wl_view',VIEW)}catch(x){}render()});
+// ---------- 투자 금액 한꺼번에 ----------
+let UNDO=null;
+const bTargets=()=>D?D.rows.filter(r=>r.watched&&inView(r)):[];
+// 계산은 화면 통화(원 또는 달러)로 하고, 저장할 때만 달러로 바꿔요
+const K=()=>U.isKrw(),disp=v=>K()?v*U.FX.rate:v,toUsd=v=>K()?Math.round(v/U.FX.rate*100)/100:Math.round(v*100)/100,fromUsd=v=>K()?Math.round(v*U.FX.rate/10000)*10000:Math.round(v);
+const fm=v=>K()?U.krw(v):U.usdRaw(v,v%1?2:0),unit=v=>K()?Math.floor(v):Math.floor(v*100)/100;
+function bPlan(){
+  const T=bTargets(),mode=document.querySelector('input[name=bm]:checked').value,v=+$('bval').value||0;
+  if(!T.length||!(v>0))return{T,mode,list:[],why:!T.length?'지금 보기에 관심 종목이 없어요.':'금액을 넣어 주세요.'};
+  if(mode==='same'){const each=unit(v);return{T,mode,list:T.map(r=>({t:r.ticker,amount:toUsd(each),manual:false})),each,total:each*T.length}}
+  const keep=$('bkeep').checked?T.filter(r=>r.manual):[],rest=T.filter(r=>!keep.includes(r)),fixed=keep.reduce((a,r)=>a+disp(r.amount),0);
+  if(!rest.length)return{T,mode,list:[],why:'나눌 종목이 없어요. 모두 직접 바꾼 종목이에요.'};
+  const left=v-fixed;if(!(left>0))return{T,mode,list:[],why:`직접 바꾼 ${keep.length}종목 합계(${fm(fixed)})가 총액보다 커요.`};
+  const each=unit(left/rest.length);
+  return{T,mode,list:rest.map(r=>({t:r.ticker,amount:toUsd(each),manual:false})),each,keep,fixed,n:rest.length,total:v};
+}
+function drawBulk(){
+  if(!D)return;const T=bTargets(),man=T.filter(r=>r.manual),mode=document.querySelector('input[name=bm]:checked').value;
+  $('bsum').textContent=`지금 보기의 관심 종목 ${T.length}개 · 합계 ${U.usd0(T.reduce((a,r)=>a+r.amount,0))}${man.length?` · 직접 바꾼 종목 ${man.length}개`:''}`;
+  $('blab').textContent=mode==='same'?'종목당':'총 투자금';$('bcur').textContent=U.isKrw()?'원':'달러';$('bval').step=U.isKrw()?10000:100;
+  $('bkeepw').hidden=mode!=='split'||!man.length;
+  const p=bPlan();
+  $('bpv').innerHTML=p.why?esc(p.why):p.mode==='same'?`<b>${p.T.length}종목</b>을 모두 <b>${fm(p.each)}</b>로 바꿔요 · 합계 <b>${fm(p.total)}</b>. 직접 바꾼 표시는 지워져요.`
+    :`<b>${fm(p.total)}</b>${p.keep.length?`에서 직접 바꾼 ${p.keep.length}종목(${fm(p.fixed)})을 빼고`:'을'} <b>${p.n}종목</b>에 <b>${fm(p.each)}</b>씩 나눠요.${K()?' 달러로 저장해서 표에는 만 원 단위로 반올림해 보여요.':''}`;
+  $('bapply').disabled=!p.list.length;
+}
+['input','change'].forEach(ev=>$('bulk').addEventListener(ev,e=>{if(e.target.id==='bval'||e.target.name==='bm'||e.target.id==='bkeep'){if(e.target.name==='bm'&&!$('bval').value){const T=bTargets();if(T.length)$('bval').value=fromUsd(e.target.value==='same'?T[0].amount:T.reduce((a,r)=>a+r.amount,0))}drawBulk()}}));
+$('bapply').addEventListener('click',async()=>{const p=bPlan();if(!p.list.length)return;
+  const before=p.T.filter(r=>p.list.some(x=>x.t===r.ticker)).map(r=>({t:r.ticker,amount:r.amount,manual:!!r.manual}));
+  try{await window.api.wlAmounts(p.list);UNDO=before;$('bundo').hidden=false;$('bmsg').textContent=`${p.list.length}종목의 투자 금액을 바꿨어요.`;await load()}catch(x){$('err').textContent=U.clean(x)}});
+$('bundo').addEventListener('click',async()=>{if(!UNDO)return;try{await window.api.wlAmounts(UNDO);$('bmsg').textContent=`${UNDO.length}종목을 원래 금액으로 되돌렸어요.`;UNDO=null;$('bundo').hidden=true;await load()}catch(x){$('err').textContent=U.clean(x)}});
 function render(){
-  const P=D.prefs;drawViews();const R=sortRows(D.rows.filter(inView));
+  const P=D.prefs;drawViews();drawBulk();const R=sortRows(D.rows.filter(inView));
   // 요약
   const SK=['ma','rsi','bb','macd'],W0=R.filter(r=>r.watched&&r.expect);
   const STOT=Object.fromEntries(SK.map(k=>[k,W0.reduce((a,r)=>a+r.expect.all[k].pnl,0)])),expA=W0.reduce((a,r)=>a+r.amount,0);
@@ -113,7 +153,7 @@ function render(){
     const best=e?SK.reduce((b,x)=>e.all[x].pnl>e.all[b].pnl?x:b,'ma'):null;
     const row=`<tr class="rw" data-t="${esc(r.ticker)}"><td>${U.tk(r.ticker)}${r.watched?'':' <small class="mut">(보유만)</small>'}${acctTags(r)}${fromTag(r)?`<div class="mut" style="font-size:11px">${fromTag(r)}</div>`:''}</td><td>${secDot(r.sector)}${esc(r.industry||r.sector||'–')}</td>
       <td title="${r.last?'$'+r.last.close.toFixed(2):''}">${r.last?U.usd(r.last.close)+` <span class="${U.cls(r.chg)}">${U.chg(r.chg)}</span>`:'<span class="mut">데이터 없음</span>'}${r.late>=2?` <span class="st">· ${r.late}일 지남</span>`:''}</td>
-      <td><input class="amt" type="number" min="1" step="${U.isKrw()?10000:100}" value="${amtV(r)}" data-amt="${esc(r.ticker)}" aria-label="${esc(r.ticker)} 투자 금액"></td>
+      <td style="white-space:nowrap"><input class="amt${r.manual?' man':''}" type="number" min="1" step="${U.isKrw()?10000:100}" value="${amtV(r)}" data-amt="${esc(r.ticker)}" aria-label="${esc(r.ticker)} 투자 금액"${r.manual?' title="직접 바꾼 금액이에요"':''}>${r.manual?'<span class="mantag" title="직접 바꾼 금액이에요. 1/N로 나눌 때 그대로 둘 수 있어요">직접</span>':''}</td>
       ${SK.map(x=>{const a=e&&e.all[x];return`<td class="sc${e&&x===best&&a.pnl>0?' best':''}">${r.signals?U.sg(r.signals[x])+(x==='rsi'&&r.why?` <small>${r.why.rsi.toFixed(0)}</small>`:''):'–'}${e&&x===best&&a.pnl>0?' <span class="bt">최고</span>':''}${a?`<div class="${U.cls(a.ret)}" title="${esc(U.STN[x])} 최근 1년 · ${a.trades}번 거래">${U.pct(a.ret,0)} <span class="mut">${U.shortS(a.pnl)}</span></div>`:''}</td>`}).join('')}
       <td><b>${esc(U.sum(r.signals))}</b>${r.earn&&r.earn.soon?' <span class="c h">실적 '+esc(r.earn.date.slice(5))+'</span>':''}</td>
       <td>${critCell(r.ticker)}</td>
@@ -169,7 +209,7 @@ function drawKwa(){const k=D.kw||{},l=k.last;
 let MK=null;
 async function load(){try{D=await window.api.anWatch();render();if(!MK&&window.api.mkPeek){try{MK=await window.api.mkPeek();render()}catch(e){/* none */}}}catch(e){$('err').textContent=U.clean(e)}}
 $('tbl').addEventListener('change',async e=>{const a=e.target.closest('input[data-amt]'),s=e.target.closest('select[data-st]');
-  try{if(a){const v=+a.value;await window.api.wlItem(a.dataset.amt,{amount:U.isKrw()?Math.round(v/U.FX.rate*100)/100:v})}if(s)await window.api.wlItem(s.dataset.st,{strategy:s.value});await load()}catch(x){$('err').textContent=U.clean(x)}});
+  try{if(a){const v=+a.value;await window.api.wlItem(a.dataset.amt,{amount:U.isKrw()?Math.round(v/U.FX.rate*100)/100:v,manual:true})}if(s)await window.api.wlItem(s.dataset.st,{strategy:s.value});await load()}catch(x){$('err').textContent=U.clean(x)}});
 $('tbl').addEventListener('click',async e=>{const th=e.target.closest('th[data-sort]');if(th){const k=th.dataset.sort,txt=k==='tk'||k==='sec';if(!SORT||SORT.k!==k)SORT={k,d:txt?1:-1};else if(SORT.d===(txt?1:-1))SORT={k,d:-SORT.d};else SORT=null;try{localStorage.setItem('wl_sort',JSON.stringify(SORT))}catch(x){}render();return}
   const ds=e.target.closest('button[data-ds]');if(ds){const [t,x]=ds.dataset.ds.split('|');detS[t]=x;render();return}
   if(e.target.closest('input,select,a,button:not([data-rm])'))return;const rm=e.target.closest('button[data-rm]');
