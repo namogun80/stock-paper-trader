@@ -34,7 +34,8 @@ h2{font:600 22px/1.2 "Space Grotesk","Noto Sans KR",sans-serif;margin:0 0 10px}
 .cz h3{font:600 17px/1.3 "Space Grotesk","Noto Sans KR",sans-serif;margin:0 0 4px}
 .cz .tk{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 8px}
 .pill{font-size:13px;padding:2px 8px;border-radius:99px;border:1px solid var(--link);white-space:nowrap}
-a.pill{color:var(--ink);text-decoration:none}a.pill:hover{background:var(--linkbg);color:var(--link)}
+a.pill{color:var(--ink);text-decoration:none}
+.cz .cln{font-size:14px;line-height:1.55}.cln-cols{display:grid;grid-template-columns:1fr;gap:6px}.cln ul{margin:2px 0 0;padding-left:18px}.cln li{margin:2px 0}.cln li b{font-weight:600}.cln-h{font-size:12.5px;font-weight:600}.cln-dn .cln-h{color:var(--down)}.cln-up .cln-h{color:var(--up)}.cln-src{margin-top:8px;font-size:12.5px;color:var(--mut)}.cln-src a{color:var(--mut)}.cln .mut{color:var(--mut)}a.pill:hover{background:var(--linkbg);color:var(--link)}
 #tb small.usd{display:block;font-size:11px;color:var(--mut)}#tb tr[data-go]{cursor:pointer}#tb tr[data-go]:hover td{background:var(--neutralbg)}#tb td.nm a{color:inherit;text-decoration:none}#tb a.tk{color:var(--ink);text-decoration:none;font-weight:600;border-bottom:1px dashed var(--line)}#tb a.tk:hover{color:var(--link);border-bottom-color:var(--link)}
 .cz p{margin:0 0 8px;font-size:15px}
 .cz .src{font-size:12.5px;color:var(--mut)}
@@ -202,8 +203,16 @@ function header(){const L=MD[MODE].lab,ok=D.filter(x=>x.v!=='na'),up=D.filter(x=
   $('fnote').textContent=`가로축은 ${L} 수익률, 세로축은 그 기간 최고 종가 대비 현재 하락률이에요. 분홍 영역은 +${MD[MODE].up}% 이상 우상향인데 고점 대비 15% 넘게 떨어진 구간이에요.`;
   document.querySelectorAll('.modes .chip').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===MODE))}
 // causes
-function renderCauses(){const covered=new Set(C.flatMap(c=>c.t));const extra=D.filter(d=>d.v==='flag'&&!covered.has(d.t));
-$('causes').innerHTML=C.filter(c=>c.t.some(t=>(D.find(d=>d.t===t)||{}).v==='flag')).map(c=>`<div class="cz"><h3>${esc(c.h)}</h3><div class="tk">${c.t.map(t=>{const x=D.find(d=>d.t===t);return`<a class="pill" href="stock.html?t=${encodeURIComponent(t)}" title="${esc(t)} 상세 보기">${esc(t)} ${x?pct(x.r)+' / '+pct(x.d):''}</a>`}).join('')}</div><p>${esc(c.p)}</p><div class="src">출처: ${c.s.map(([n,u])=>`<a href="${esc(u)}">${esc(n)}</a>`).join(' · ')}</div></div>`).join('')+extra.map(d=>`<div class="cz"><h3>${esc(d.t)}: 원인 메모 없음</h3><div class="tk"><span class="pill">${esc(d.t)} ${pct(d.r)} / ${pct(d.d)}</span></div><p>다시 계산하면서 새로 표시된 종목이에요. 최근 뉴스에서 하락 원인을 확인해 보세요.</p><div class="src"><a href="https://finance.yahoo.com/quote/${encodeURIComponent(d.t.replace('.','-'))}/news">Yahoo Finance 뉴스</a></div></div>`).join('')}
+let NEWS=null;
+if(window.api&&window.api.clGet)window.api.clGet().then(r=>{NEWS=r;renderCauses()}).catch(()=>{});
+let flagT=null;function sendFlags(){if(!window.api||!window.api.clFlags)return;clearTimeout(flagT);flagT=setTimeout(()=>{const L=D.filter(d=>d.v==='flag').map(d=>({t:d.t,n:d.n,r:d.r,d:d.d,pk:d.pk}));window.api.clFlags(L,MODE).then(()=>window.api.clGet()).then(r=>{NEWS=r;renderCauses()}).catch(()=>{})},400)}
+const pillOf=d=>`<a class="pill" href="stock.html?t=${encodeURIComponent(d.t)}" title="${esc(d.t)} 상세 보기">${esc(d.t)} ${pct(d.r)} / ${pct(d.d)}</a>`;
+function renderCauses(){const NI=NEWS&&NEWS.items||{};const flagged=D.filter(d=>d.v==='flag');
+  const cl=flagged.filter(d=>NI[d.t]),clSet=new Set(cl.map(d=>d.t));
+  const covered=new Set(C.flatMap(c=>c.t).filter(t=>!clSet.has(t)));const extra=flagged.filter(d=>!clSet.has(d.t)&&!covered.has(d.t));
+  const clHtml=cl.map(d=>{const n=NI[d.t];return`<div class="cz"><h3>${esc(d.t)}: ${esc(n.summary||'뉴스 정리')}</h3><div class="tk">${pillOf(d)}</div>${U.clNews(n,{short:true,noSum:true})}</div>`}).join('');
+  const C2=C.map(c=>({...c,t:c.t.filter(t=>!clSet.has(t))})).filter(c=>c.t.length);
+$('causes').innerHTML=clHtml+C2.filter(c=>c.t.some(t=>(D.find(d=>d.t===t)||{}).v==='flag')).map(c=>`<div class="cz"><h3>${esc(c.h)}</h3><div class="tk">${c.t.map(t=>{const x=D.find(d=>d.t===t);return`<a class="pill" href="stock.html?t=${encodeURIComponent(t)}" title="${esc(t)} 상세 보기">${esc(t)} ${x?pct(x.r)+' / '+pct(x.d):''}</a>`}).join('')}</div><p>${esc(c.p)}</p><div class="src">출처: ${c.s.map(([n,u])=>`<a href="${esc(u)}">${esc(n)}</a>`).join(' · ')}</div></div>`).join('')+extra.map(d=>`<div class="cz"><h3>${esc(d.t)}: 원인 메모 없음</h3><div class="tk">${pillOf(d)}</div><p>다시 계산하면서 새로 걸린 종목이에요. ${NEWS&&NEWS.req&&NEWS.req.counts?'다음 Claude 예약 작업 때 악재·호재를 정리해 여기에 보여줘요.':'설정에서 Claude 뉴스 정리를 켜면 예약 작업이 악재·호재를 정리해 줘요.'}</p><div class="src"><a href="https://finance.yahoo.com/quote/${encodeURIComponent(d.t.replace('.','-'))}/news">Yahoo Finance 뉴스</a></div></div>`).join('')}
 renderCauses();
 
 
@@ -258,7 +267,7 @@ $('send').addEventListener('click',()=>{if(!sel.size){$('selc').textContent='먼
 // ---------- 보관함(CSV, 구글 드라이브 공유 가능) 연동 ----------
 const clean=e=>String(e&&e.message||e).replace(/^Error invoking remote method '[^']+': (Error: )?/,'');
 const tOf=sym=>sym.replace(/\.US$/,'').replace('-','.');
-function refresh(){recompute();header();renderCauses();chips();draw();render()}
+function refresh(){const n=recompute();header();renderCauses();chips();draw();render();if(n)sendFlags()}
 function absorb(res){let n=0;for(const r of res){if(r.rows&&r.rows.length){RAW.set(tOf(r.sym),r.rows);n++}}return n}
 let INFO=null;
 async function need(){INFO=await window.api.libInfo();const L=await window.api.libList();const have=new Map(L.map(x=>[tOf(x.sym),x]));

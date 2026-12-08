@@ -118,6 +118,17 @@ const PAGES = [['today', '오늘'], ['market', '시장'], ['watch', '관심'], [
     const start = () => { scan(document.body); new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach(scan))).observe(document.body, { childList: true, subtree: true }); };
     if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
   })();
+  // Claude 뉴스 정리: 악재(▼)·호재(▲)·앞으로 볼 일정·출처. 글자는 모두 esc로 넣어요
+  U.clNews = (n, o = {}) => {
+    if (!n) return '';
+    const E = U.esc, d5 = (s) => (s ? String(s).slice(5) : '');
+    const li = (a) => a.map((x) => `<li>${x.h ? `<b>${E(x.h)}</b>` : ''}${x.h && x.p ? ' — ' : ''}${E(x.p || '')}${x.d ? ` <span class="mut">(${E(d5(x.d))})</span>` : ''}</li>`).join('');
+    const col = (cls, t, a) => (a && a.length ? `<div class="cln-${cls}"><div class="cln-h">${t}</div><ul>${li(o.short ? a.slice(0, 2) : a)}</ul></div>` : '');
+    const hist = !o.short && n.history && n.history.length ? `<details class="cln-old"><summary>지난 정리 ${n.history.length}개</summary>${n.history.map((h) => `<div><span class="mut">${E(h.at)}</span> ${E(h.summary)}</div>`).join('')}</details>` : '';
+    return `<div class="cln">${n.summary && !o.noSum ? `<p class="cln-s">${E(n.summary)}</p>` : ''}<div class="cln-cols">${col('dn', '▼ 악재 · 내린 이유', n.down)}${col('up', '▲ 호재 · 오를 수 있는 이유', n.up)}</div>
+      ${!o.short && n.watch && n.watch.length ? `<div class="cln-w"><span class="cln-h">앞으로 볼 일정</span> ${n.watch.map((w) => `<span class="c h">${w.d ? E(d5(w.d)) + ' ' : ''}${E(w.h)}</span>`).join(' ')}</div>` : ''}
+      <div class="cln-src">${n.src && n.src.length ? '출처: ' + n.src.slice(0, o.short ? 3 : 8).map((s) => `<a href="#" data-ext="${E(s.u)}">${E(s.n)}</a>`).join(' · ') + ' · ' : ''}Claude 정리 ${E(d5(n.at))}${n.checked && n.checked !== n.at ? ` · 다시 확인 ${E(d5(n.checked))}` : ''}${n.note ? ` · ${E(n.note)}` : ''}</div>${hist}</div>`;
+  };
   U.krw = (v) => (v == null || !isFinite(v) ? '–' : (v < 0 ? '−₩' : '₩') + Math.round(Math.abs(v)).toLocaleString('ko-KR'));
   U.pct = (v, d = 1) => U.sgn(v, (x) => (x * 100).toFixed(d) + '%');
   // 등락 표시: ▲ 빨강(상승) · ▼ 파랑(하락), 색을 못 봐도 알 수 있게 기호를 같이 써요

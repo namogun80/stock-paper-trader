@@ -48,6 +48,11 @@ table.t tr.det>td{background:var(--neutralbg);white-space:normal;padding:12px}
 .c.buy,.c.b{background:var(--accbg);color:var(--buy)}.c.sell,.c.s{background:var(--dangerbg);color:var(--acc)}.c.hold,.c.h{background:var(--neutralbg);color:var(--ink)}.c.wait,.c.w{color:var(--mut)}
 .c.rec{background:var(--upbg);color:var(--up)}.c.watch{background:var(--linkbg);color:var(--link)}.c.best{background:var(--bestbg);color:var(--best)}.c.warn{background:light-dark(rgba(154,100,0,.12),rgba(232,176,74,.18));color:var(--warn)}
 .up,.g{color:var(--gain)}.dn,.r{color:var(--acc)}.st{color:var(--warn)}.mut{color:var(--mut)}
+/* Claude 뉴스 정리 */
+.cln{font-size:14px;line-height:1.6}.cln-s{margin:0 0 8px}.cln-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px 16px}
+.cln ul{margin:2px 0 0;padding-left:18px}.cln li{margin:2px 0}.cln li b{font-weight:500}.cln-h{font-size:12px;font-weight:500}
+.cln-dn .cln-h{color:var(--down)}.cln-up .cln-h{color:var(--up)}.cln-w{margin-top:8px;font-size:13px;display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.cln-src{margin-top:8px;font-size:12px;color:var(--mut)}.cln-src a{color:var(--mut)}.cln-old{margin-top:6px;font-size:12px;color:var(--mut)}.cln-old summary{cursor:pointer}
 a.tk{color:var(--ink);text-decoration:none;font-weight:500;border-bottom:.5px dashed var(--line2)}a.tk:hover{color:var(--link)}
 .fig{position:relative}.fig svg{display:block;width:100%;height:auto;overflow:visible}
 .tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--card);font-size:12px;padding:5px 8px;border-radius:8px;white-space:nowrap;display:none;z-index:3}

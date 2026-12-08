@@ -14,6 +14,7 @@ const sig = require('./lib/signals');
 const an = require('./lib/analysis');
 const kw = require('./lib/kiwoom');
 const companyLib = require('./lib/company');
+const clLib = require('./lib/claudeNews');
 const mk = require('./lib/market');
 const notesLib = require('./lib/notes');
 const rulesLib = require('./src/rules.js');
@@ -271,6 +272,7 @@ function writePrefs(o) {
   const cur = readPrefs(), nx = { ...cur };
   for (const k of Object.keys(an.PREF_DEF)) if (o && o[k] !== undefined) nx[k] = o[k];
   const p = an.prefs(nx);
+  if (p.clDays < 1 || p.clDays > 90 || p.clMovePct < 1 || p.clMovePct > 50 || p.clMax < 1 || p.clMax > 50) throw new Error('Claude 뉴스 정리 기준이 범위를 벗어났어요 (1~90일, 1~50%, 1~50종목)');
   if (p.feePct < 0 || p.feePct > 5 || p.stopPct <= 0 || p.stopPct > 50 || p.riskPct <= 0 || p.riskPct > 20 || p.taxRate < 0 || p.taxRate > 60 || p.amount <= 0) throw new Error('설정 값이 범위를 벗어났어요');
   atomicWrite(pfFile(), JSON.stringify(p, null, 2)); return p;
 }
@@ -339,7 +341,20 @@ ipcMain.handle('wl:amounts', (_e, list) => {
   writeWatch(w.tickers, w.items); return L.length;
 });
 ipcMain.handle('pf:get', () => ({ prefs: readPrefs(), defaults: an.PREF_DEF }));
-ipcMain.handle('pf:set', (_e, o) => writePrefs(o));
+ipcMain.handle('pf:set', (_e, o) => { const p = writePrefs(o); clWrite(); return p; });
+// ---------- Claude 뉴스 정리 (예약 작업과 파일로 주고받기) ----------
+function clWrite() {
+  try {
+    const dir = dataDir(), h = tradesLib.holdings(readTrades());
+    const holds = [...h.by.values()].filter((x) => x.qty > 1e-9).map((x) => x.ticker);
+    return clLib.buildRequest({ dir, prefs: readPrefs(), watch: readWatchAll().tickers, holds, atomicWrite, today: new Date().toISOString().slice(0, 10), nameOf: () => null,
+      priceOf: (t) => { const R = readRows(t); if (!R || !R.length) return null; const L = R[R.length - 1]; return { date: L.date, close: +(+L.close).toFixed(4) }; },
+      earnOf: (t) => { try { const p = company.peek(t); return (p && p.earnings && p.earnings.dates) || []; } catch (e) { return []; } } });
+  } catch (e) { return { error: String((e && e.message) || e) }; }
+}
+ipcMain.handle('cl:flags', (_e, list, mode) => { clLib.saveFlags(dataDir(), list, mode, atomicWrite); return clWrite(); });
+ipcMain.handle('cl:get', () => ({ ...clLib.readNews(dataDir()), ...clLib.status(dataDir()) }));
+ipcMain.handle('cl:refresh', () => clWrite());
 // acct: 'real'(기본, 키움 실전) 또는 모의 계좌 id
 ipcMain.handle('tr:list', (_e, acct) => acctState(acct, readTradesA(acct)));
 ipcMain.handle('tr:add', (_e, t, acct) => saveTradesA(acct, readTradesA(acct).concat([tradesLib.normalize(t)])));
@@ -866,6 +881,7 @@ async function autoRefresh(manual) {
     const targets = autoTargets(cfg);
     const stale = targets.filter((s) => { try { const r = store.read(dir, s); return !r || !r.length || r[r.length - 1].date < last; } catch (e) { return false; } });
     try { runBackup(false); } catch (e) { /* 백업 실패는 다음에 다시 */ }
+    clWrite();
     if (cfg.kwAuto !== false && readKw()) { try { await kwSync(false); } catch (e) { /* 다음에 다시 */ } }
     if (!stale.length) { checkData(targets); if (!readRec()) { try { computeRec('자동 새로고침'); } catch (x) { /* 다음에 */ } } setStatus({ state: 'fresh', session: last, count: targets.length }); return autoStatus; }
     // 다른 컴퓨터가 갱신 중이면 기다려요 (15분 넘은 표시는 무시)

@@ -125,6 +125,23 @@ input[type=checkbox],input[type=radio]{border:0!important;accent-color:var(--lin
       <label>실적 발표 <input type="number" id="p_earnWarnDays" min="0" max="20" step="1">거래일 전부터 주의 표시</label>
     </div>
   </div>
+  <div class="card" id="clc">
+    <h2>Claude 뉴스 정리 <span style="font-size:13px;font-weight:400;color:var(--mut)">예약 작업</span></h2>
+    <p class="note" style="margin-top:0">매일 아침 Claude 예약 작업이 아래 종목의 최근 뉴스를 찾아 악재(내린 이유)·호재(오를 수 있는 이유)·앞으로 볼 일정을 정리해요. 결과는 데이터 폴더의 claude-news.json에 들어오고 스크리너 원인 카드와 종목 상세 ‘뉴스 정리’에 보여요. Claude 구독 사용량으로 돌아가고, 앱에 키를 넣지 않아요.</p>
+    <div class="pf">
+      <span class="note" style="margin:10px 0 0">정리할 종목</span>
+      <label class="ck"><input type="checkbox" id="p_clDown"> 스크리너에서 ‘우상향인데 고점 대비 하락’으로 걸린 종목</label>
+      <label class="ck"><input type="checkbox" id="p_clHold"> 보유 종목</label>
+      <label class="ck"><input type="checkbox" id="p_clWatch"> 관심 종목</label>
+      <span class="note" style="margin:6px 0 0">이미 정리한 종목을 다시 확인하는 기준 (하나라도 맞으면 다시 확인)</span>
+      <label>정리한 지 <input type="number" id="p_clDays" min="1" max="90" step="1">일이 지나면</label>
+      <label>정리한 뒤 주가가 <input type="number" id="p_clMovePct" min="1" max="50" step="1">% 이상 움직이면</label>
+      <label class="ck"><input type="checkbox" id="p_clEarn"> 정리한 뒤 실적 발표가 있었으면</label>
+      <label>한 번에 최대 <input type="number" id="p_clMax" min="1" max="50" step="1">종목 (새로 걸린 종목부터, 남은 종목은 다음 날)</label>
+    </div>
+    <div class="row"><button type="button" class="pri" id="clsave">저장</button><button type="button" id="cldef">추천 기준으로</button></div>
+    <p class="note" id="clst"></p>
+  </div>
   <div class="card">
     <h2>증권사 · 키움증권</h2>
     <div class="pf">
@@ -254,6 +271,12 @@ if(window.api&&window.api.pfGet){
   const fill=p=>{for(const k in p){const el=g('p_'+k);if(!el)continue;if(el.type==='checkbox')el.checked=!!p[k];else el.value=p[k]}};
   const read=()=>{const o={};for(const k in DEF){const el=g('p_'+k);if(!el)continue;o[k]=el.type==='checkbox'?el.checked:el.type==='number'||el.tagName==='SELECT'&&/^\d+$/.test(el.value)?+el.value:el.value}return o};
   window.api.pfGet().then(r=>{DEF=r.defaults;fill(r.prefs)});
+  const CLK=['clDown','clWatch','clHold','clDays','clMovePct','clEarn','clMax'];
+  const clShow=async()=>{try{const r=await window.api.clGet(),q=r.req,c=q&&q.counts||{},n=Object.keys(r.items||{}).length;
+    g('clst').textContent=(q?`지금 정리할 종목 ${c.all||0}개 · 새로 ${c.new||0} · 다시 확인 ${(c.stale||0)+(c.moved||0)+(c.earnings||0)} · 최신 ${c.ok||0}`:'아직 요청 파일이 없어요')+` · Claude가 정리한 종목 ${n}개`+(r.run&&r.run.at?` · 마지막 정리 ${String(r.run.at).slice(0,16).replace('T',' ')}`:' · 아직 정리한 적 없어요')}catch(e){g('clst').textContent=clean(e)}};
+  g('clsave').addEventListener('click',async()=>{try{const o={};const all=read();CLK.forEach(k=>o[k]=all[k]);fill(await window.api.pfSet(o));await clShow();g('clst').textContent='저장했어요. '+g('clst').textContent}catch(e){g('clst').textContent=clean(e)}});
+  g('cldef').addEventListener('click',()=>{const o={};CLK.forEach(k=>o[k]=DEF[k]);fill(o);g('clst').textContent='추천 기준(7일 · 5% · 실적 발표 · 15종목)을 채웠어요. 저장을 눌러 주세요.'});
+  clShow();
   g('pfsave').addEventListener('click',async()=>{try{fill(await window.api.pfSet(read()));g('pfst').textContent='저장했어요. 보관함 폴더에 저장돼서 다른 컴퓨터에도 적용돼요.'}catch(e){g('pfst').textContent=clean(e)}});
   g('pfdef').addEventListener('click',()=>{fill(DEF);g('pfst').textContent='기본값을 채웠어요. ‘위 설정 저장’을 눌러야 적용돼요.'});
   const bk=async()=>{const L=await window.api.bkList();g('bklist').innerHTML=L.length?L.map(d=>`<option>${d}</option>`).join(''):'<option value="">백업 없음</option>'};bk();
