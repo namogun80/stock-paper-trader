@@ -118,7 +118,7 @@ input[type=checkbox],input[type=radio]{border:0!important;accent-color:var(--lin
       <label>고정 비율 <input type="number" id="p_stopPct" min="1" max="50" step="0.5">%</label>
       <label>ATR 배수 <input type="number" id="p_atrMult" min="0.5" max="10" step="0.5">배</label>
       <label>1회 손실 한도 <input type="number" id="p_riskPct" min="0.1" max="20" step="0.1">% (관심 투자 금액 합계 기준, 살 수량 계산에 써요)</label>
-      <label>관심 종목 기본 투자 금액 $<input type="number" id="p_amount" min="1" step="100"></label>
+      <label>관심 종목 기본 투자 금액 $<input type="number" id="p_amount" min="1" step="100" data-money></label>
       <label>기본 전략 <select id="p_strategy"><option value="ma">이동평균 교차</option><option value="rsi">RSI</option><option value="bb">볼린저 밴드</option><option value="macd">MACD</option></select></label>
       <label>전략 예상 기간 <select id="p_periodDays"><option value="182">최근 6개월</option><option value="365">최근 1년</option><option value="730">최근 2년</option><option value="1095">최근 3년</option></select></label>
       <label class="ck"><input type="checkbox" id="p_stopAlert"> 종가가 손절선 아래로 마감하면 Windows 알림</label>
@@ -159,7 +159,7 @@ input[type=checkbox],input[type=radio]{border:0!important;accent-color:var(--lin
     <div class="pf">
       <label>비교 기준 <input type="text" id="p_benchmark" maxlength="12" style="width:90px" spellcheck="false"></label>
       <label class="ck"><input type="checkbox" id="p_showKrw"> 원화 금액 함께 표시</label>
-      <label>세율 <input type="number" id="p_taxRate" min="0" max="60" step="0.1">% · 기본공제 <input type="number" id="p_taxDeduction" min="0" step="10000" style="width:130px">원</label>
+      <label>세율 <input type="number" id="p_taxRate" min="0" max="60" step="0.1">% · 기본공제 <input type="number" id="p_taxDeduction" min="0" step="10000" data-money style="width:130px">원</label>
     </div>
     <p class="note">해외주식 양도소득세: 1년 동안(결제일 기준) 실현한 이익에서 기본공제를 빼고 세율을 곱해요. 세법이 바뀌면 여기서 고쳐요. 추정치예요.</p>
   </div>

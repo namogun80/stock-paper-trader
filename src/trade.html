@@ -51,12 +51,12 @@ small.usd{display:block;font-size:11px;color:var(--mut);font-weight:400}
     <div class="fg" style="margin-top:10px">
       <label>체결일<input type="date" id="fdate"></label>
       <label>종목 (티커)<input id="ftk" list="tklist" placeholder="예: MU" autocomplete="off"><datalist id="tklist"></datalist></label>
-      <label id="famtw">금액($)으로 수량 계산<input type="number" id="famt" min="0" step="any" placeholder="예: 1000"></label>
+      <label id="famtw">금액($)으로 수량 계산<input type="number" id="famt" min="0" step="any" placeholder="예: 1000" data-money></label>
       <label>수량<input type="number" id="fqty" min="0" step="any"></label>
-      <label><span>체결가($) <a href="#" id="fclose" style="color:var(--link);text-decoration:none">종가로 채우기</a></span><input type="number" id="fpx" min="0" step="any"></label>
+      <label><span>체결가($) <a href="#" id="fclose" style="color:var(--link);text-decoration:none">종가로 채우기</a></span><input type="number" id="fpx" min="0" step="any" data-money></label>
       <label>수수료($) · 자동<input type="number" id="ffee" min="0" step="any"></label>
-      <label id="ffxw">체결 환율(원)<input type="number" id="ffx" min="0" step="any"></label>
-      <label id="fstopw">손절가($)<input type="number" id="fstop" min="0" step="any"></label>
+      <label id="ffxw">체결 환율(원)<input type="number" id="ffx" min="0" step="any" data-money></label>
+      <label id="fstopw">손절가($)<input type="number" id="fstop" min="0" step="any" data-money></label>
     </div>
     <div class="chips" id="freasons" style="margin-top:10px"><span class="mut" style="margin-right:4px">매매 이유</span></div>
     <input type="text" id="fmemo" placeholder="메모 (예: 실적 발표 전 일부만 매수)" maxlength="300" style="width:100%;margin-top:8px">
@@ -100,8 +100,8 @@ function drawAccts(){
 }
 function drawMng(kind){
   const a=ACCTS.find(x=>x.id===cur);const el=$('amng');el.hidden=false;
-  if(kind==='new')el.innerHTML=`<div class="am"><label>계좌 이름<input id="an" maxlength="30" placeholder="예: 미너비니 따라 하기"></label><label>시작 자금($)<input id="ac" type="number" min="1" step="any" value="10000"></label><label>시작일<input id="as" type="date" value="${today()}"></label><div class="row"><button type="button" id="aok" style="background:var(--ink);color:var(--card)">만들기</button><button type="button" id="ax">닫기</button></div></div><p class="err" id="aerr"></p>`;
-  else el.innerHTML=`<div class="am"><label>계좌 이름<input id="an" maxlength="30" value="${esc(a.name)}"></label><label>시작 자금($)<input id="ac" type="number" min="1" step="any" value="${a.cash}"></label><div class="row"><button type="button" id="aok" style="background:var(--ink);color:var(--card)">저장</button><button type="button" id="adel">계좌 지우기</button><button type="button" id="ax">닫기</button></div></div><p class="note">계좌를 지우면 매매 기록 파일은 데이터 폴더의 backup에 옮겨 둬요.</p><p class="err" id="aerr"></p>`;
+  if(kind==='new')el.innerHTML=`<div class="am"><label>계좌 이름<input id="an" maxlength="30" placeholder="예: 미너비니 따라 하기"></label><label>시작 자금($)<input id="ac" type="number" min="1" step="any" data-money value="10000"></label><label>시작일<input id="as" type="date" value="${today()}"></label><div class="row"><button type="button" id="aok" style="background:var(--ink);color:var(--card)">만들기</button><button type="button" id="ax">닫기</button></div></div><p class="err" id="aerr"></p>`;
+  else el.innerHTML=`<div class="am"><label>계좌 이름<input id="an" maxlength="30" value="${esc(a.name)}"></label><label>시작 자금($)<input id="ac" type="number" min="1" step="any" data-money value="${a.cash}"></label><div class="row"><button type="button" id="aok" style="background:var(--ink);color:var(--card)">저장</button><button type="button" id="adel">계좌 지우기</button><button type="button" id="ax">닫기</button></div></div><p class="note">계좌를 지우면 매매 기록 파일은 데이터 폴더의 backup에 옮겨 둬요.</p><p class="err" id="aerr"></p>`;
   $('ax').onclick=()=>{el.hidden=true};
   $('aok').onclick=async()=>{try{if(kind==='new'){const r=await window.api.acctCreate({name:$('an').value,cash:+$('ac').value,start:$('as').value});cur=r.id}else await window.api.acctUpdate(cur,{name:$('an').value,cash:+$('ac').value});el.hidden=true;await load()}catch(e){$('aerr').textContent=U.clean(e)}};
   if($('adel'))$('adel').onclick=async()=>{const b=$('adel');if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent='정말 지울까요?';b.style.color='var(--down)';return}try{await window.api.acctRemove(cur);cur='real';el.hidden=true;await load()}catch(e){$('aerr').textContent=U.clean(e)}};

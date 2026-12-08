@@ -93,6 +93,31 @@ const PAGES = [['today', '오늘'], ['market', '시장'], ['watch', '관심'], [
   U.sgn = (v, f) => (v == null || !isFinite(v) ? '–' : (v > 0 ? '+' : v < 0 ? '−' : '') + f(Math.abs(v)));
   U.usdS = (v, d = 0) => (U.isKrw() && v != null && isFinite(v) ? U.sgn(v * U.FX.rate, (x) => '₩' + Math.round(x).toLocaleString('ko-KR')) : U.sgn(v, (x) => '$' + x.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d })));
   U.shortS = (v) => (v == null || !isFinite(v) ? '–' : (v > 0 ? '+' : '') + U.short(v));
+  // 숫자를 3자리마다 콤마로 (소수 d자리)
+  U.num = (v, d = 0) => (v == null || !isFinite(v) ? '–' : (+v).toLocaleString('ko-KR', { minimumFractionDigits: d, maximumFractionDigits: d }));
+  // 금액 입력칸(data-money): 화면에는 1,000,000처럼 콤마를 넣고, 코드에서 읽는 .value는 콤마 없는 숫자로 돌려줘요
+  (() => {
+    const D = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+    const strip = (s) => String(s == null ? '' : s).replace(/,/g, '');
+    const fmt = (s) => { s = strip(s).replace(/[^\d.]/g, ''); const i = s.indexOf('.'); if (i >= 0) s = s.slice(0, i + 1) + s.slice(i + 1).replace(/\./g, ''); const [a, b] = s.split('.'); const ia = a.replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+(?!\d))/g, ','); return b != null ? ia + '.' + b : ia; };
+    const up = (el) => {
+      if (el.__money) return; el.__money = true;
+      el.type = 'text'; el.inputMode = 'decimal'; el.autocomplete = 'off'; el.spellcheck = false;
+      const raw = D.get.call(el);
+      Object.defineProperty(el, 'value', { configurable: true, get() { return strip(D.get.call(el)); }, set(v) { const t = v == null || v === '' ? '' : (typeof v === 'number' && isFinite(v) ? String(+v.toFixed(6)) : String(v)); D.set.call(el, fmt(t)); } });
+      el.value = raw;
+      el.addEventListener('input', () => {
+        const cur = D.get.call(el), pos = el.selectionStart == null ? cur.length : el.selectionStart, digits = cur.slice(0, pos).replace(/[^\d.]/g, '').length, nx = fmt(cur);
+        if (nx === cur) return; D.set.call(el, nx);
+        let k = 0, p = 0; while (p < nx.length && k < digits) { if (/[\d.]/.test(nx[p])) k++; p++; }
+        try { el.setSelectionRange(p, p); } catch (e) { /* 일부 입력칸은 커서 위치를 못 바꿔요 */ }
+      }, true);
+    };
+    const scan = (root) => { if (!root || !root.querySelectorAll) return; if (root.matches && root.matches('input[data-money]')) up(root); root.querySelectorAll('input[data-money]').forEach(up); };
+    U.moneyScan = scan;
+    const start = () => { scan(document.body); new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach(scan))).observe(document.body, { childList: true, subtree: true }); };
+    if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
+  })();
   U.krw = (v) => (v == null || !isFinite(v) ? '–' : (v < 0 ? '−₩' : '₩') + Math.round(Math.abs(v)).toLocaleString('ko-KR'));
   U.pct = (v, d = 1) => U.sgn(v, (x) => (x * 100).toFixed(d) + '%');
   // 등락 표시: ▲ 빨강(상승) · ▼ 파랑(하락), 색을 못 봐도 알 수 있게 기호를 같이 써요
