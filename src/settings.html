@@ -273,7 +273,7 @@ if(window.api&&window.api.pfGet){
   window.api.pfGet().then(r=>{DEF=r.defaults;fill(r.prefs)});
   const CLK=['clDown','clWatch','clHold','clDays','clMovePct','clEarn','clMax'];
   const clShow=async()=>{try{const r=await window.api.clGet(),q=r.req,c=q&&q.counts||{},n=Object.keys(r.items||{}).length;
-    g('clst').textContent=(q?`지금 정리할 종목 ${c.all||0}개 · 새로 ${c.new||0} · 다시 확인 ${(c.stale||0)+(c.moved||0)+(c.earnings||0)} · 최신 ${c.ok||0}`:'아직 요청 파일이 없어요')+` · Claude가 정리한 종목 ${n}개`+(r.run&&r.run.at?` · 마지막 정리 ${String(r.run.at).slice(0,16).replace('T',' ')}`:' · 아직 정리한 적 없어요')}catch(e){g('clst').textContent=clean(e)}};
+    g('clst').textContent=(q?`지금 정리할 종목 ${c.all||0}개 · 새로 ${c.new||0} · 다시 확인 ${(c.stale||0)+(c.moved||0)+(c.earnings||0)} · 최신 ${c.ok||0}`:'아직 요청 파일이 없어요')+` · Claude가 정리한 종목 ${n}개`+(r.run&&r.run.at?` · 마지막 정리 ${String(r.run.at).slice(0,16).replace('T',' ')}`:' · 아직 정리한 적 없어요')+(r.filled&&r.filled.length?` · ⚠ 최근 정리 파일에 빠진 ${r.filled.length}종목은 이전 파일에서 채워 보여줘요`:'')}catch(e){g('clst').textContent=clean(e)}};
   g('clsave').addEventListener('click',async()=>{try{const o={};const all=read();CLK.forEach(k=>o[k]=all[k]);fill(await window.api.pfSet(o));await clShow();g('clst').textContent='저장했어요. '+g('clst').textContent}catch(e){g('clst').textContent=clean(e)}});
   g('cldef').addEventListener('click',()=>{const o={};CLK.forEach(k=>o[k]=DEF[k]);fill(o);g('clst').textContent='추천 기준(7일 · 5% · 실적 발표 · 15종목)을 채웠어요. 저장을 눌러 주세요.'});
   clShow();

@@ -52,6 +52,11 @@ src/           backtester.html · screener.html · settings.html
 .github/workflows/release.yml   태그 푸시 시 Windows 빌드·릴리스
 ```
 
+## v0.2.31 · 뉴스 정리 안전장치
+
+- 가장 최근 뉴스 정리 파일에 빠진 종목이 있거나 파일이 깨졌으면, 이전 파일(최근 3개)에서 채워 보여줘요. 설정 화면에 채운 종목 수를 알려줘요.
+- 예약 작업도 이전 정리를 읽지 못하거나 종목 수가 줄면 저장하지 않고 멈춰요.
+
 ## v0.2.30 · 뉴스 정리 파일 읽기 보완
 
 - Claude 예약 작업이 실행할 때마다 claude-news-YYYYMMDD-HHMM.json을 새로 만들어요(드라이브 연결은 기존 파일 내용을 고칠 수 없어서). 앱은 가장 최근 파일을 읽어요.
