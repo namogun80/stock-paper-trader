@@ -34,6 +34,8 @@ h2{font:600 22px/1.2 "Space Grotesk","Noto Sans KR",sans-serif;margin:0 0 10px}
 .cz h3{font:600 17px/1.3 "Space Grotesk","Noto Sans KR",sans-serif;margin:0 0 4px}
 .cz .tk{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 8px}
 .pill{font-size:13px;padding:2px 8px;border-radius:99px;border:1px solid var(--link);white-space:nowrap}
+a.pill{color:var(--ink);text-decoration:none}a.pill:hover{background:var(--linkbg);color:var(--link)}
+#tb small.usd{display:block;font-size:11px;color:var(--mut)}#tb tr[data-go]{cursor:pointer}#tb tr[data-go]:hover td{background:var(--neutralbg)}#tb td.nm a{color:inherit;text-decoration:none}#tb a.tk{color:var(--ink);text-decoration:none;font-weight:600;border-bottom:1px dashed var(--line)}#tb a.tk:hover{color:var(--link);border-bottom-color:var(--link)}
 .cz p{margin:0 0 8px;font-size:15px}
 .cz .src{font-size:12.5px;color:var(--mut)}
 .cz .src a{color:var(--mut)}
@@ -153,9 +155,9 @@ input[type=checkbox],input[type=radio]{border:0!important;accent-color:var(--lin
       <select id="sect" aria-label="섹터"></select>
       <input type="search" id="q" placeholder="티커·기업명 검색" aria-label="검색">
     </div>
-    <div class="scroll"><table><thead><tr><th>선택</th><th>관심</th><th><button data-k="t">종목</button></th><th class="nm">기업명</th><th><button data-k="s">섹터</button></th><th class="n"><button data-k="p">종가($)</button></th><th class="n"><button data-k="r">1년 수익률</button></th><th class="n"><button data-k="d">고점 대비</button></th><th class="n"><button data-k="pk">고점 시점</button></th><th>판정</th></tr></thead><tbody id="tb"></tbody></table></div>
+    <div class="scroll"><table><thead><tr><th>선택</th><th>관심</th><th><button data-k="t">종목</button></th><th class="nm">기업명</th><th><button data-k="s">섹터</button></th><th class="n"><button data-k="p" id="pxh">종가($)</button></th><th class="n"><button data-k="r">1년 수익률</button></th><th class="n"><button data-k="d">고점 대비</button></th><th class="n"><button data-k="pk">고점 시점</button></th><th>판정</th></tr></thead><tbody id="tb"></tbody></table></div>
     <div class="sel" id="selbar"><span id="selc">선택한 종목 0개</span><code id="selt"></code><button type="button" id="send">백테스터로 보내기</button><button type="button" class="ghost" id="copy">티커 복사</button><button type="button" class="ghost" id="clr">선택 해제</button></div>
-    <p class="note">고른 종목을 백테스터로 보내면 보관함 CSV로 전략과 투자서 규칙을 분석해요. 보관함에 없는 종목은 그때 받아요.</p>
+    <p class="note">종목(줄)을 누르면 종목 상세 화면으로 가요. 상세에서 ‘← 뒤로’를 누르면 이 화면으로 돌아와요. 고른 종목을 백테스터로 보내면 보관함 CSV로 전략과 투자서 규칙을 분석해요. 보관함에 없는 종목은 그때 받아요.</p>
   </div>
   <details class="sec"><summary>데이터와 계산 방법</summary>
     <p class="note">대상: stockanalysis.com의 S&amp;P 500 비중 상위 100개(알파벳 GOOG·GOOGL 중복을 빼서 99개 기업). 시세: EODHD(무료 플랜, 수정주가). 1년 수익률: 2025년 12월 첫 주 대비 2026년 12월 1일 종가. 고점: 지난 1년의 주간 종가(31개 종목) 또는 월간 종가(68개 종목) 중 최고값. 월간 종가로 계산한 종목은 한 달 안의 고점을 놓칠 수 있어서 실제 하락률이 표시값보다 클 수 있어요. 액면분할(BKNG, CRWD, KLAC, APH 등)은 수정주가로 반영했어요. 이 표는 학습과 종목 선별을 돕기 위한 것이고 투자 권유가 아니에요.</p>
@@ -201,7 +203,7 @@ function header(){const L=MD[MODE].lab,ok=D.filter(x=>x.v!=='na'),up=D.filter(x=
   document.querySelectorAll('.modes .chip').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===MODE))}
 // causes
 function renderCauses(){const covered=new Set(C.flatMap(c=>c.t));const extra=D.filter(d=>d.v==='flag'&&!covered.has(d.t));
-$('causes').innerHTML=C.filter(c=>c.t.some(t=>(D.find(d=>d.t===t)||{}).v==='flag')).map(c=>`<div class="cz"><h3>${esc(c.h)}</h3><div class="tk">${c.t.map(t=>{const x=D.find(d=>d.t===t);return`<span class="pill">${esc(t)} ${x?pct(x.r)+' / '+pct(x.d):''}</span>`}).join('')}</div><p>${esc(c.p)}</p><div class="src">출처: ${c.s.map(([n,u])=>`<a href="${esc(u)}">${esc(n)}</a>`).join(' · ')}</div></div>`).join('')+extra.map(d=>`<div class="cz"><h3>${esc(d.t)}: 원인 메모 없음</h3><div class="tk"><span class="pill">${esc(d.t)} ${pct(d.r)} / ${pct(d.d)}</span></div><p>다시 계산하면서 새로 표시된 종목이에요. 최근 뉴스에서 하락 원인을 확인해 보세요.</p><div class="src"><a href="https://finance.yahoo.com/quote/${encodeURIComponent(d.t.replace('.','-'))}/news">Yahoo Finance 뉴스</a></div></div>`).join('')}
+$('causes').innerHTML=C.filter(c=>c.t.some(t=>(D.find(d=>d.t===t)||{}).v==='flag')).map(c=>`<div class="cz"><h3>${esc(c.h)}</h3><div class="tk">${c.t.map(t=>{const x=D.find(d=>d.t===t);return`<a class="pill" href="stock.html?t=${encodeURIComponent(t)}" title="${esc(t)} 상세 보기">${esc(t)} ${x?pct(x.r)+' / '+pct(x.d):''}</a>`}).join('')}</div><p>${esc(c.p)}</p><div class="src">출처: ${c.s.map(([n,u])=>`<a href="${esc(u)}">${esc(n)}</a>`).join(' · ')}</div></div>`).join('')+extra.map(d=>`<div class="cz"><h3>${esc(d.t)}: 원인 메모 없음</h3><div class="tk"><span class="pill">${esc(d.t)} ${pct(d.r)} / ${pct(d.d)}</span></div><p>다시 계산하면서 새로 표시된 종목이에요. 최근 뉴스에서 하락 원인을 확인해 보세요.</p><div class="src"><a href="https://finance.yahoo.com/quote/${encodeURIComponent(d.t.replace('.','-'))}/news">Yahoo Finance 뉴스</a></div></div>`).join('')}
 renderCauses();
 
 
@@ -234,19 +236,21 @@ const VC=[['all','전체'],['upall','우상향 전체'],['flag','우상향·급�
 function chips(){$('vchips').innerHTML=VC.filter(([k])=>k!=='na'||D.some(x=>x.v==='na')).map(([k,l])=>`<button type="button" class="chip" data-v="${k}" aria-pressed="${k===fv}">${l} (${k==='all'?D.length:k==='upall'?D.filter(x=>x.v==='up'||x.v==='flag').length:D.filter(x=>x.v===k).length})</button>`).join('')}
 chips();
 const secs=[...new Set(D.map(d=>d.s))].sort();$('sect').innerHTML='<option value="">모든 섹터</option>'+secs.map(s=>`<option>${esc(s)}</option>`).join('');
-function render(){const q=$('q').value.trim().toLowerCase(),s=$('sect').value;
+function render(){$('pxh').textContent=U.isKrw()?'종가(₩)':'종가($)';$('pxh').title=U.isKrw()?`최신 환율 ${U.num(U.FX.rate,1)}원/$로 환산 · 아래 작은 글씨는 달러`:'';const q=$('q').value.trim().toLowerCase(),s=$('sect').value;
   try{localStorage.setItem('scr_cache',JSON.stringify({at:new Date().toISOString(),mode:MODE,v:Object.fromEntries(D.map(d=>[d.t.replace(/\./g,'-'),d.v]))}))}catch(e){}
   let rows=D.filter(d=>(fv==='all'||(fv==='upall'?(d.v==='up'||d.v==='flag'):d.v===fv))&&(!s||d.s===s)&&(!q||d.t.toLowerCase().includes(q)||d.n.toLowerCase().includes(q)));
   rows.sort((a,b)=>{const A=a[sk]??-1e9,B=b[sk]??-1e9;return (A<B?-1:A>B?1:0)*sd});
-  $('tb').innerHTML=rows.map(d=>`<tr><td><input type="checkbox" data-t="${esc(d.t)}" ${sel.has(d.t)?'checked':''} aria-label="${esc(d.t)} 선택"></td><td><button type="button" class="star${WL.includes(d.t)?' on':''}" data-star="${esc(d.t)}" aria-label="${esc(d.t)} 관심 종목" title="관심 종목">${WL.includes(d.t)?'★':'☆'}</button></td><td><b>${esc(d.t)}</b></td><td class="nm">${esc(d.n)}</td><td>${esc(d.s)}</td><td class="n">${d.p.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}</td><td class="n${d.r<0?' neg':''}">${pct(d.r)}</td><td class="n${d.d!=null&&d.d<=-15?' neg':''}">${pct(d.d)}</td><td class="n">${esc(d.pk)}</td><td><span class="vd ${d.v}">${VL[d.v]}</span></td></tr>`).join('')||'<tr><td colspan="10">조건에 맞는 종목이 없어요.</td></tr>';
+  $('tb').innerHTML=rows.map(d=>`<tr data-go="${esc(d.t)}" title="${esc(d.t)} 상세 보기"><td><input type="checkbox" data-t="${esc(d.t)}" ${sel.has(d.t)?'checked':''} aria-label="${esc(d.t)} 선택"></td><td><button type="button" class="star${WL.includes(d.t)?' on':''}" data-star="${esc(d.t)}" aria-label="${esc(d.t)} 관심 종목" title="관심 종목">${WL.includes(d.t)?'★':'☆'}</button></td><td>${U.tk(d.t)}</td><td class="nm"><a href="stock.html?t=${encodeURIComponent(d.t)}" tabindex="-1">${esc(d.n)}</a></td><td>${esc(d.s)}</td><td class="n">${U.isKrw()?`${U.krw(d.p*U.FX.rate)}<small class="usd">${U.usdRaw(d.p)}</small>`:d.p.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}</td><td class="n${d.r<0?' neg':''}">${pct(d.r)}</td><td class="n${d.d!=null&&d.d<=-15?' neg':''}">${pct(d.d)}</td><td class="n">${esc(d.pk)}</td><td><span class="vd ${d.v}">${VL[d.v]}</span></td></tr>`).join('')||'<tr><td colspan="10">조건에 맞는 종목이 없어요.</td></tr>';
   upd()}
 function upd(){$('selc').textContent=`선택한 종목 ${sel.size}개`;$('selt').textContent=[...sel].join(', ');try{localStorage.setItem('sp_sel',JSON.stringify([...sel]))}catch(e){}}
 $('vchips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;fv=b.dataset.v;document.querySelectorAll('#vchips .chip').forEach(c=>c.setAttribute('aria-pressed',c===b));render()});
 $('sect').addEventListener('change',render);$('q').addEventListener('input',render);
 document.querySelector('thead').addEventListener('click',e=>{const b=e.target.closest('button[data-k]');if(!b)return;const k=b.dataset.k;sd=sk===k?-sd:(k==='t'||k==='s'||k==='pk'?1:-1);sk=k;render()});
 let WL=[];
+$('tb').addEventListener('click',e=>{if(e.target.closest('input,button,a,label'))return;const tr=e.target.closest('tr[data-go]');if(!tr)return;location.href='stock.html?t='+encodeURIComponent(tr.dataset.go)});
 $('tb').addEventListener('click',async e=>{const b=e.target.closest('button[data-star]');if(!b||!window.api)return;const t=b.dataset.star;try{WL=await window.api.wlSet(WL.includes(t)?WL.filter(x=>x!==t):WL.concat(t))}catch(x){}render()});
 if(window.api&&window.api.wlGet)window.api.wlGet().then(w=>{WL=w;render()}).catch(()=>{});
+document.addEventListener('ccychange',()=>{try{render()}catch(e){}});
 $('tb').addEventListener('change',e=>{const t=e.target.dataset.t;if(!t)return;e.target.checked?sel.add(t):sel.delete(t);upd()});
 $('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText([...sel].join(', '));$('copy').textContent='복사했어요'}catch(e){$('copy').textContent='복사가 막혔어요 — 옆 글자를 직접 선택하세요'}setTimeout(()=>$('copy').textContent='티커 복사',2500)});
 $('clr').addEventListener('click',()=>{sel.clear();render()});
