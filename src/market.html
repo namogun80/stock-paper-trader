@@ -32,6 +32,16 @@ tr.best{background:var(--bestbg)}
 .htip{position:absolute;top:6px;pointer-events:none;background:var(--card);border:.5px solid var(--line2);border-radius:6px;padding:4px 8px;font-size:12px;display:none;white-space:nowrap}
 tr.cur td{background:var(--linkbg)}
 .lgd{display:inline-block;width:14px;vertical-align:middle;margin-right:2px}
+/* 영역 색: 빨강·파랑(상승·하락)과 겹치지 않는 색 */
+.gp-trend{--g:#46a05f}.gp-rate{--g:#1f9e94}.gp-econ{--g:#c98a1b}.gp-risk{--g:#9067c6}.gp-ref{--g:var(--line2)}
+.ic.gp{border-top:3px solid var(--g)}
+.gh{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin:8px 0 -2px;font-size:14px}.gh:first-child{margin-top:0}
+.gdot{display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--g);vertical-align:-1px;margin-right:2px}
+.gname{font-weight:500}.gh .gd{font-size:12px;color:var(--mut)}.gh .gs{margin-left:auto;font-size:12px;color:var(--mut)}
+.gtag{font-size:11px;padding:1px 6px;border-radius:99px;border:.5px solid var(--g);color:var(--ink);white-space:nowrap}
+.grows{display:grid;grid-template-columns:auto 1fr auto;gap:6px 10px;align-items:center;max-width:460px;font-size:13px;margin-top:8px}
+.gbar{position:relative;height:10px;background:var(--neutralbg);border-radius:4px}.gbar i{position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:var(--line2)}.gbar b{position:absolute;top:1px;bottom:1px;border-radius:3px}
+.hgrid .gl{grid-column:1/-1;font-size:11px;color:var(--mut);margin-top:4px}
 </style>
 </head>
 <body>
@@ -56,7 +66,7 @@ tr.cur td{background:var(--linkbg)}
   <div class="styl" id="style" style="margin-top:12px"></div>
   <div class="card" style="margin-top:12px"><h3 style="margin:0 0 6px">내 관심·보유 종목과 흐름</h3><div id="mine"></div></div>
   <div class="card" style="margin-top:12px"><div class="row" style="align-items:baseline"><h3 style="margin:0">경기 국면 추정</h3><span class="mut" style="font-size:12px">1개월 기준 SPY보다 강한 섹터와 가장 많이 겹치는 국면 · 참고용</span></div><div class="scroll"><div id="phase" style="margin-top:6px"></div></div></div>
-  <p class="note">지표는 Yahoo 일별 종가로 받아 데이터 폴더의 가격 보관함에 저장해요. 자동 새로고침 때 같이 갱신돼요. 위험 선호/회피 판단은 지표 8개(원/달러·금 제외)의 단순 규칙을 합친 참고용이에요. 매매 신호가 아니에요.</p>
+  <p class="note">지표는 Yahoo 일별 종가로 받아 데이터 폴더의 가격 보관함에 저장해요. 자동 새로고침 때 같이 갱신돼요. 위험 선호/회피 판단은 지표 10개를 4개 영역(시장 추세·폭, 금리, 달러·원자재, 위험 심리)으로 묶어 영역마다 1표씩 합친 참고용이에요. 원/달러·금은 점수에 넣지 않아요. 매매 신호가 아니에요.</p>
 </div>
 <script>
 {
@@ -98,13 +108,13 @@ function drawHist(){
   const ds=H.dates.slice(k0),sc=H.score.slice(k0),sp=H.spy.slice(k0);
   const W=Math.max(320,el.clientWidth-36||900),Ht=220,L=34,R=44,T=10,B=22,mid=T+(Ht-T-B)/2,hh=(Ht-T-B)/2,X=i=>L+i*(W-L-R)/Math.max(1,ds.length-1),bw=Math.max(1,(W-L-R)/ds.length*0.8);
   const smin=Math.min(...sp),smax=Math.max(...sp),Y2=v=>T+(Ht-T-B)*(1-(v-smin)/((smax-smin)||1));
-  const bars=sc.map((v,i)=>v==null||v===0?'':`<rect x="${(X(i)-bw/2).toFixed(1)}" y="${(v>0?mid-v/8*hh:mid).toFixed(1)}" width="${bw.toFixed(1)}" height="${(Math.abs(v)/8*hh).toFixed(1)}" fill="${v>0?'var(--up)':'var(--down)'}" opacity="${Math.abs(v)>=2?0.85:0.35}"/>`).join('');
+  const bars=sc.map((v,i)=>v==null||v===0?'':`<rect x="${(X(i)-bw/2).toFixed(1)}" y="${(v>0?mid-v/4*hh:mid).toFixed(1)}" width="${bw.toFixed(1)}" height="${(Math.abs(v)/8*hh).toFixed(1)}" fill="${v>0?'var(--up)':'var(--down)'}" opacity="${Math.abs(v)>=1?0.85:0.35}"/>`).join('');
   const spl=sp.map((v,i)=>(i?'L':'M')+X(i).toFixed(1)+','+Y2(v).toFixed(1)).join('');
   const nT=6,xt=[...Array(nT)].map((_,j)=>Math.round(j*(ds.length-1)/(nT-1)));
   const lab=i=>HPER==='5y'?ds[i].slice(0,7):ds[i].slice(5);
   const svg=`<svg viewBox="0 0 ${W} ${Ht}" width="100%" role="img" aria-label="시장 분위기 추이와 S&P 500">
     <line x1="${L}" x2="${W-R}" y1="${mid}" y2="${mid}" stroke="var(--line2)" stroke-width=".8"/>
-    ${[8,4,-4,-8].map(v=>`<line x1="${L}" x2="${W-R}" y1="${mid-v/8*hh}" y2="${mid-v/8*hh}" stroke="var(--line)" stroke-width=".5"/><text x="${L-6}" y="${mid-v/8*hh+4}" text-anchor="end" font-size="11" fill="var(--mut)">${v>0?'+':''}${v}</text>`).join('')}
+    ${[8,4,-4,-8].map(v=>`<line x1="${L}" x2="${W-R}" y1="${mid-v/4*hh}" y2="${mid-v/4*hh}" stroke="var(--line)" stroke-width=".5"/><text x="${L-6}" y="${mid-v/4*hh+4}" text-anchor="end" font-size="11" fill="var(--mut)">${v>0?'+':''}${v}</text>`).join('')}
     <text x="${L-6}" y="${mid+4}" text-anchor="end" font-size="11" fill="var(--mut)">0</text>
     ${bars}<path d="${spl}" fill="none" stroke="var(--ink)" stroke-width="1.4"/>
     <text x="${W-R+6}" y="${Y2(sp[sp.length-1])+4}" font-size="11" fill="var(--ink)">SPY</text>
@@ -113,23 +123,31 @@ function drawHist(){
   // 지표별 기록 (최근 60거래일)
   const K=Math.max(0,N-60),cols=H.dates.slice(K);
   const grid=`<div class="hgrid" style="grid-template-columns:150px repeat(${cols.length},1fr)"><div></div>${cols.map((d,i)=>`<div class="hd">${i%10===0||i===cols.length-1?esc(d.slice(5)):''}</div>`).join('')}
-    ${H.ids.map(id=>{const nm=(D.ind.find(x=>x.id===id)||{}).name||id;return`<div class="nm">${esc(nm)}</div>`+H.states[id].slice(K).map((v,i)=>`<div class="cell ${stCls(v)}" title="${esc(nm)} · ${esc(cols[i])} · ${v==null?'데이터 없음':v>0?'선호':v<0?'회피':'중립'}"></div>`).join('')}).join('')}
-    <div class="nm"><b style="font-weight:500">종합</b></div>${H.score.slice(K).map((v,i)=>`<div class="cell ${v==null?'na':v>=2?'on':v<=-2?'off':'mid'}" title="${esc(cols[i])} · ${v==null?'–':MOODN[v>=2?'on':v<=-2?'off':'mid']+' ('+(v>0?'+':'')+v+')'}"></div>`).join('')}</div>`;
+    ${(D.groups||[]).filter(g=>g.id!=='ref').map(g=>`<div class="gl gp-${g.id}"><span class="gdot"></span>${esc(g.name)}</div>`+H.ids.filter(id=>(D.ind.find(x=>x.id===id)||{}).grp===g.id).map(id=>{const nm=(D.ind.find(x=>x.id===id)||{}).name||id;return`<div class="nm">${esc(nm)}</div>`+H.states[id].slice(K).map((v,i)=>`<div class="cell ${stCls(v)}" title="${esc(nm)} · ${esc(cols[i])} · ${v==null?'데이터 없음':v>0?'선호':v<0?'회피':'중립'}"></div>`).join('')}).join('')).join('')}
+    <div class="nm"><b style="font-weight:500">종합</b></div>${H.score.slice(K).map((v,i)=>`<div class="cell ${v==null?'na':v>=1?'on':v<=-1?'off':'mid'}" title="${esc(cols[i])} · ${v==null?'–':MOODN[v>=1?'on':v<=-1?'off':'mid']+' ('+(v>0?'+':'')+v.toFixed(2)+')'}"></div>`).join('')}</div>`;
   const c=H.check,row=(k,l)=>`<tr${D.mood===k?' class="cur"':''}><td>${l}${D.mood===k?' <span class="mut" style="font-size:11px">· 지금</span>':''}</td><td class="n">${c[k].n}일</td><td class="n ${U.cls(c[k].avg)}">${c[k].avg==null?'–':U.chg(c[k].avg,2)}</td><td class="n">${c[k].win==null?'–':Math.round(c[k].win*100)+'%'}</td></tr>`;
   const diff=c.on.avg!=null&&c.off.avg!=null?c.on.avg-c.off.avg:null;
   const verdict=diff==null?'':Math.abs(diff)<0.004?'세 경우의 차이가 작아서, 이 판단만으로 다음 한 달을 맞히기는 어려웠어요.':diff>0?'위험 선호였던 날이 회피였던 날보다 그 뒤 한 달 성과가 좋았어요.':'오히려 위험 회피였던 날 뒤의 성과가 더 좋았어요 (급락 뒤 반등이 섞인 영향일 수 있어요).';
-  el.innerHTML=`<div class="row" style="align-items:baseline"><h3 style="margin:0">분위기 추이</h3><span class="mut" style="font-size:12px">막대: 그날의 선호 수 − 회피 수 (위 빨강 = 위험 선호, 아래 파랑 = 위험 회피, ±2 이상 진하게) · 선: S&amp;P 500(SPY)</span><span class="seg" style="margin-left:auto">${[['3m','3개월'],['1y','1년'],['5y','5년']].map(([k,l])=>`<button type="button" class="sm" data-hp="${k}" aria-pressed="${HPER===k}">${l}</button>`).join('')}</span></div>
+  el.innerHTML=`<div class="row" style="align-items:baseline"><h3 style="margin:0">분위기 추이</h3><span class="mut" style="font-size:12px">막대: 그날의 영역 점수 합계 −4~+4 (위 빨강 = 위험 선호, 아래 파랑 = 위험 회피, ±1 이상 진하게) · 선: S&amp;P 500(SPY)</span><span class="seg" style="margin-left:auto">${[['3m','3개월'],['1y','1년'],['5y','5년']].map(([k,l])=>`<button type="button" class="sm" data-hp="${k}" aria-pressed="${HPER===k}">${l}</button>`).join('')}</span></div>
     <div id="hchart" style="position:relative;margin-top:6px">${svg}<div id="htip" class="htip"></div></div>
     <details style="margin-top:10px"><summary style="cursor:pointer;font-size:14px">지표별 기록 · 최근 60거래일 <span class="mut" style="font-size:12px">(빨강 선호 · 회색 중립 · 파랑 회피)</span></summary><div class="scroll" style="margin-top:8px">${grid}</div></details>
     <details style="margin-top:6px"><summary style="cursor:pointer;font-size:14px">이 판단은 잘 맞았나 · ${esc(c.from)} ~ ${esc(c.to||'')}</summary>
       <div class="scroll"><table class="t" style="margin-top:8px;max-width:620px"><thead><tr><th>그날 분위기</th><th class="n">날 수</th><th class="n">그 뒤 1개월 SPY 평균</th><th class="n">오른 비율</th></tr></thead><tbody>${row('on','위험 선호')}${row('mid','중립')}${row('off','위험 회피')}<tr><td class="mut">모든 날 (비교 기준)</td><td class="n mut">${c.all.n}일</td><td class="n mut">${c.all.avg==null?'–':U.chg(c.all.avg,2)}</td><td class="n mut">${c.all.win==null?'–':Math.round(c.all.win*100)+'%'}</td></tr></tbody></table></div>
-      <p class="note">${verdict} 과거에 맞았다고 앞으로도 맞는다는 보장은 없어요. 판단 규칙은 지금과 똑같이 적용했어요.</p></details>`;
+      <p class="note">${verdict} 과거에 맞았다고 앞으로도 맞는다는 보장은 없어요. 판단 규칙은 지금과 똑같이 적용했어요.</p>${ckTable()}</details>`;
   const sv=el.querySelector('#hchart svg'),tp=$('htip');
   sv.addEventListener('mousemove',e=>{const r=sv.getBoundingClientRect(),px=(e.clientX-r.left)*W/r.width,i=Math.max(0,Math.min(ds.length-1,Math.round((px-L)/(W-L-R)*(ds.length-1))));const v=sc[i],k=k0+i;
     const hl=sv.querySelector('#hhl');hl.setAttribute('x1',X(i));hl.setAttribute('x2',X(i));hl.setAttribute('visibility','visible');
-    tp.innerHTML=`${esc(ds[i])} · ${v==null?'데이터 부족':`<b style="font-weight:500">${MOODN[v>=2?'on':v<=-2?'off':'mid']}</b> (선호 ${H.on[k]} · 회피 ${H.off[k]})`}<br><span class="mut">SPY ${U.usdRaw(sp[i])}</span>`;tp.style.display='block';const lx=X(i)/W*r.width;tp.style.left=(lx>r.width/2?lx-tp.offsetWidth-10:lx+10)+'px'});
+    tp.innerHTML=`${esc(ds[i])} · ${v==null?'데이터 부족':`<b style="font-weight:500">${MOODN[v>=1?'on':v<=-1?'off':'mid']}</b> 점수 ${v>0?'+':''}${v.toFixed(2)} (선호 ${H.on[k]} · 회피 ${H.off[k]})`}<br><span class="mut">SPY ${U.usdRaw(sp[i])}</span>`;tp.style.display='block';const lx=X(i)/W*r.width;tp.style.left=(lx>r.width/2?lx-tp.offsetWidth-10:lx+10)+'px'});
   sv.addEventListener('mouseleave',()=>{tp.style.display='none';sv.querySelector('#hhl').setAttribute('visibility','hidden')});
 }
+// 영역·지표별 점검: 선호였던 날 뒤 vs 회피였던 날 뒤 1개월 SPY 평균
+function ckTable(){const H=D.hist;if(!H||!H.indCheck)return'';
+  const vd=d=>d==null?'<span class="mut">판단 부족</span>':Math.abs(d)<0.004?'<span class="mut">차이 작음</span>':d>0?'<span class="up">맞는 쪽</span>':'<span class="dn">반대로</span>';
+  const av=(o)=>o.avg==null?'–':`<span class="${U.cls(o.avg)}">${U.chg(o.avg,2)}</span> <span class="mut" style="font-size:11px">${o.n}일</span>`;
+  const row=(x,nm,cls)=>`<tr${cls?` class="${cls}"`:''}><td>${nm}</td><td class="n">${av(x.on)}</td><td class="n">${av(x.off)}</td><td class="n ${U.cls(x.diff)}">${x.diff==null?'–':U.chg(x.diff,2)}</td><td>${vd(x.diff)}</td></tr>`;
+  const body=H.grpCheck.map(g=>row(g,`<span class="gp-${g.id}"><span class="gdot"></span><b style="font-weight:500">${esc(g.name)}</b></span> <span class="mut" style="font-size:11px">영역</span>`)+H.indCheck.filter(x=>x.grp===g.id).map(x=>row(x,`<span style="padding-left:16px">${esc(x.name)}</span>`)).join('')).join('');
+  return`<h4 style="margin:14px 0 4px;font-size:14px;font-weight:500">영역·지표별로 보면</h4><div class="scroll"><table class="t" style="max-width:760px"><thead><tr><th>영역 · 지표</th><th class="n">선호였던 날 뒤 1개월</th><th class="n">회피였던 날 뒤 1개월</th><th class="n">차이</th><th>판단</th></tr></thead><tbody>${body}</tbody></table></div>
+  <p class="note">‘맞는 쪽’은 선호였던 날 뒤가 회피였던 날 뒤보다 SPY 성과가 좋았다는 뜻이에요. ‘반대로’가 많은 지표는 점수에서 빼거나 기준을 바꿔 볼 만해요. 날 수가 적으면 우연일 수 있어요.</p>`}
 // 지금 분위기 카드 안: 며칠째인지, 1주 전, 최근 바뀐 지표
 function changeLine(){const H=D.hist;if(!H||!H.change||!H.change.mood)return'';const c=H.change,sn=v=>v>0?'선호':v<0?'회피':'중립';
   return`<div style="font-size:13px;margin-top:8px;line-height:1.7"><b style="font-weight:500">${MOODN[c.mood]} ${c.streak}거래일째</b>${c.before?` <span class="mut">(그 전 ${esc(MOODN[c.before.mood])}, ${esc(c.before.date.slice(5))}까지)</span>`:''}${c.week?` · 1주 전 ${esc(MOODN[c.week.mood])} (선호 ${c.week.on}·회피 ${c.week.off}) → 지금 ${esc(MOODN[c.mood])} (선호 ${D.count.on}·회피 ${D.count.off})`:''}
@@ -139,16 +157,18 @@ function render(){
   const n=D.count,tot=n.on+n.mid+n.off,mood=D.mood;
   const macroN=NT.find(x=>x.id==='default-macro');
   $('moodc').innerHTML=!mood?`<div class="empty">아직 지표 데이터가 없어요. ‘지표 다시 받기’를 눌러 주세요 (약 30개, 1분 안쪽).</div>`:`<div style="display:flex;flex-wrap:wrap;gap:14px 24px;align-items:center">
-    <div style="flex:1 1 260px"><div class="mut" style="font-size:12px">지금 시장 분위기 · ${esc(D.asof||'')} 종가 기준</div><div style="font-size:22px;font-weight:500">${{on:'위험 선호 쪽',off:'위험 회피 쪽',mid:'중립'}[mood]} <span class="mut" style="font-size:14px;font-weight:400">· 지표 ${tot}개 중 선호 ${n.on} · 중립 ${n.mid} · 회피 ${n.off}</span></div>
-      <div class="gauge" role="img" aria-label="선호 ${n.on}, 중립 ${n.mid}, 회피 ${n.off}"><span style="flex:${n.on};background:var(--buy)"></span><span style="flex:${n.mid};background:var(--line2)"></span><span style="flex:${n.off};background:var(--acc)"></span></div>
-      <div class="mut" style="font-size:12px;display:flex;justify-content:space-between;max-width:420px"><span>위험 선호</span><span>위험 회피</span></div></div>
+    <div style="flex:1 1 260px"><div class="mut" style="font-size:12px">지금 시장 분위기 · ${esc(D.asof||'')} 종가 기준</div><div style="font-size:22px;font-weight:500">${{on:'위험 선호 쪽',off:'위험 회피 쪽',mid:'중립'}[mood]} <span class="mut" style="font-size:14px;font-weight:400">· 지표 ${tot}개 중 선호 ${n.on} · 중립 ${n.mid} · 회피 ${n.off} (4개 영역)</span></div>
+      <div class="grows" role="img" aria-label="영역별 점수">${(D.groups||[]).filter(g=>g.id!=='ref').map(g=>{const v=g.score,w=v==null?0:Math.abs(v)*50;return`<span class="gp-${g.id}"><span class="gdot"></span>${esc(g.name)}</span><div class="gbar"><i></i>${v==null?'':`<b style="${v>=0?'left:50%':`left:${50-w}%`};width:${Math.max(w,v===0?0:2)}%;background:${v>0?'var(--up)':'var(--down)'}"></b>`}</div><span style="min-width:64px">${v==null?'<span class="mut">없음</span>':`${tag(g.lean)} <span class="mut">${v>0?'+':''}${v.toFixed(1)}</span>`}</span>`}).join('')}</div>
+      <div class="mut" style="font-size:12px;margin-top:4px">영역마다 1표(−1~+1) · 합계 <b style="font-weight:500;color:var(--ink)">${D.score>0?'+':''}${D.score==null?'–':D.score.toFixed(2)}</b> / ±4 · +1 이상 위험 선호, −1 이하 위험 회피</div></div>
     <div style="flex:1 1 280px;font-size:14px;line-height:1.6">${esc(D.text)}${macroN?` <a href="notes.html?id=${macroN.id}" style="color:var(--link);text-decoration:none">관련 노트: ${esc(macroN.title)} ›</a>`:''}</div>
     <div style="flex-basis:100%">${changeLine()}</div><div class="mut" style="font-size:12px;flex-basis:100%">참고용 판단이에요. 매매 신호가 아니에요.${D.missing.length?` 받지 못한 지표: ${esc(D.missing.join(', '))}`:''}</div></div>`;
-  $('ind').innerHTML=D.ind.map(x=>{if(x.missing)return`<div class="ic" style="cursor:default"><div class="hd"><span>${esc(x.name)}</span></div><div class="ds" style="margin-top:6px">데이터 없음</div></div>`;
+  const card=x=>{if(x.missing)return`<div class="ic gp gp-${x.grp}" style="cursor:default"><div class="hd"><span>${esc(x.name)}</span></div><div class="ds" style="margin-top:6px">데이터 없음</div></div>`;
     const nn=nfor(x).length;x=view(x).x;const cv=chgV(x),u=x.krw?'won':x.unit;
-    return`<button type="button" class="ic" data-id="${x.id}" aria-pressed="${sel===x.id}"><div class="hd"><span>${esc(x.name)}</span>${tag(x.state)}</div>
+    return`<button type="button" class="ic gp gp-${x.grp}" data-id="${x.id}" aria-pressed="${sel===x.id}"><div class="hd"><span>${esc(x.name)}</span>${tag(x.state)}</div>
       <div class="v">${x.unit==='ratio'?`<span class="${U.cls(cv)}">${chgTxt(x)}</span> <small class="mut">1개월</small>`:`${fmt(u,x.last)} <small class="${U.cls(cv)}">${chgTxt(x)}</small>`}</div>${spark(x.id)}
-      <div class="ds">${esc(x.why)}</div><div class="ft">${nn?`<b>노트 ${nn}</b>`:'<span>노트 없음</span>'}<span>${sel===x.id?'접기 ‹':'누르면 자세히 ›'}</span></div></button>`}).join('');
+      <div class="ds">${esc(x.why)}</div><div class="ft">${nn?`<b>노트 ${nn}</b>`:'<span>노트 없음</span>'}<span>${sel===x.id?'접기 ‹':'누르면 자세히 ›'}</span></div></button>`};
+  $('ind').innerHTML=(D.groups||[]).map(g=>{const xs=D.ind.filter(x=>x.grp===g.id);if(!xs.length)return'';
+    return`<div class="gh gp-${g.id}"><span class="gname"><span class="gdot"></span>${esc(g.name)}</span><span class="gd">${esc(g.desc)}</span>${g.id==='ref'?'<span class="gs">점수에 넣지 않아요</span>':g.score==null?'<span class="gs">데이터 없음</span>':`<span class="gs">영역 점수 ${g.score>0?'+':''}${g.score.toFixed(2)} · ${tag(g.lean)}</span>`}</div>`+xs.map(card).join('')}).join('');
   drawDet();drawHist();
   // 섹터
   const S=D.sectors.slice().sort((a,b)=>(b[sortK]??-9)-(a[sortK]??-9));
