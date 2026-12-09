@@ -7,7 +7,10 @@
 <title>시장 · 모의투자 백테스터</title>
 <link rel="stylesheet" href="common.css">
 <style>
-.ind{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+.ind{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;align-items:start}@media (max-width:1000px){.ind{grid-template-columns:repeat(2,minmax(0,1fr))}}@media (max-width:560px){.ind{grid-template-columns:1fr}}
+.gbox{border:.5px solid var(--line);border-top:3px solid var(--g);border-radius:12px;padding:8px;display:grid;gap:8px;background:var(--bg2,transparent)}
+.gbox .ic{border-radius:9px}
+.gbox.gp-ref{grid-column:1/-1;border-top-width:1px;grid-template-columns:repeat(4,minmax(0,1fr));align-items:start}@media (max-width:1000px){.gbox.gp-ref{grid-template-columns:repeat(2,minmax(0,1fr))}}.gbox.gp-ref .gh,.gbox.gp-ref .gdesc{grid-column:1/-1}.gbox.gp-ref .gdesc{margin-top:-6px}
 .ic{background:var(--card);border:.5px solid var(--line);border-radius:12px;padding:10px 12px;text-align:left;cursor:pointer;font:inherit;color:var(--ink);min-height:auto;display:block;width:100%}
 .ic:hover{border-color:var(--line2)}.ic[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 .5px var(--ink);background:var(--card);color:var(--ink)}
 .ic .hd{display:flex;justify-content:space-between;gap:6px;font-size:12px;color:var(--mut)}
@@ -34,8 +37,9 @@ tr.cur td{background:var(--linkbg)}
 .lgd{display:inline-block;width:14px;vertical-align:middle;margin-right:2px}
 /* 영역 색: 빨강·파랑(상승·하락)과 겹치지 않는 색 */
 .gp-trend{--g:#46a05f}.gp-rate{--g:#1f9e94}.gp-econ{--g:#c98a1b}.gp-risk{--g:#9067c6}.gp-ref{--g:var(--line2)}
-.ic.gp{border-top:3px solid var(--g)}
-.gh{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin:8px 0 -2px;font-size:14px}.gh:first-child{margin-top:0}
+.ic.gp{border-top:.5px solid var(--line)}
+.gh{display:flex;align-items:center;gap:6px;font-size:14px;padding:0 2px;min-height:26px}.gh .gs2{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mut);white-space:nowrap}.gh .gs2 b{font-weight:500;color:var(--ink);font-size:14px}
+.gdesc{font-size:12px;color:var(--mut);margin:-4px 2px 0;line-height:1.4}
 .gdot{display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--g);vertical-align:-1px;margin-right:2px}
 .gname{font-weight:500}.gh .gd{font-size:12px;color:var(--mut)}.gh .gs{margin-left:auto;font-size:12px;color:var(--mut)}
 .gtag{font-size:11px;padding:1px 6px;border-radius:99px;border:.5px solid var(--g);color:var(--ink);white-space:nowrap}
@@ -168,7 +172,8 @@ function render(){
       <div class="v">${x.unit==='ratio'?`<span class="${U.cls(cv)}">${chgTxt(x)}</span> <small class="mut">1개월</small>`:`${fmt(u,x.last)} <small class="${U.cls(cv)}">${chgTxt(x)}</small>`}</div>${spark(x.id)}
       <div class="ds">${esc(x.why)}</div><div class="ft">${nn?`<b>노트 ${nn}</b>`:'<span>노트 없음</span>'}<span>${sel===x.id?'접기 ‹':'누르면 자세히 ›'}</span></div></button>`};
   $('ind').innerHTML=(D.groups||[]).map(g=>{const xs=D.ind.filter(x=>x.grp===g.id);if(!xs.length)return'';
-    return`<div class="gh gp-${g.id}"><span class="gname"><span class="gdot"></span>${esc(g.name)}</span><span class="gd">${esc(g.desc)}</span>${g.id==='ref'?'<span class="gs">점수에 넣지 않아요</span>':g.score==null?'<span class="gs">데이터 없음</span>':`<span class="gs">영역 점수 ${g.score>0?'+':''}${g.score.toFixed(2)} · ${tag(g.lean)}</span>`}</div>`+xs.map(card).join('')}).join('');
+    const sc=g.id==='ref'?'<span class="gs2">점수 제외</span>':g.score==null?'<span class="gs2">데이터 없음</span>':`<span class="gs2" title="영역 점수 = (선호 − 회피) ÷ 지표 수"><b class="${U.cls(g.score)}">${g.score>0?'+':''}${g.score.toFixed(2)}</b>${tag(g.lean)}</span>`;
+    return`<section class="gbox gp-${g.id}" aria-label="${esc(g.name)}"><div class="gh"><span class="gname"><span class="gdot"></span>${esc(g.name)}</span>${sc}</div><div class="gdesc">${esc(g.desc)}</div>${xs.map(card).join('')}</section>`}).join('');
   drawDet();drawHist();
   // 섹터
   const S=D.sectors.slice().sort((a,b)=>(b[sortK]??-9)-(a[sortK]??-9));
