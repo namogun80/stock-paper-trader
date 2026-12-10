@@ -6,6 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>오늘 · 모의투자 백테스터</title>
 <link rel="stylesheet" href="common.css">
+<style>.tsec+.tsec{margin-top:18px;padding-top:14px;border-top:.5px solid var(--line)}.tsh{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin-bottom:6px}.tsh h3{margin:0;font-size:16px;font-weight:500}.tsh .mut{font-size:12px}.tsh .tsc{margin-left:auto;font-size:13px}</style>
 </head>
 <body>
 <nav class="appnav" id="appnav" aria-label="화면 전환"></nav>
@@ -30,28 +31,33 @@ function actions(){
   const P=D.prefs,A=[];
   for(const r of D.rows){
     const s=r.signals||{},held=r.holding&&r.holding.qty>0;
-    if(!r.hasData){A.push({k:'none',t:r.ticker,tag:'<span class="c w">데이터</span>',txt:'아직 시세 CSV가 없어요',btn:`<button type="button" class="sm" data-get="${esc(r.ticker)}">데이터 받기</button>`});continue}
-    if(r.below)A.push({k:'stop',t:r.ticker,tag:'<span class="c warn">⚠ 손절</span>',txt:`종가 ${U.usd(r.last.close)}가 손절선 ${U.usd(r.stop.price)} 아래로 마감 (평균 단가 ${U.pct(r.last.close/r.holding.avg-1)}) · ${U.qty(r.holding.qty)} 보유`});
+    if(!r.hasData){A.push({sec:'common',k:'none',t:r.ticker,tag:'<span class="c w">데이터</span>',txt:'아직 시세 CSV가 없어요',btn:`<button type="button" class="sm" data-get="${esc(r.ticker)}">데이터 받기</button>`});continue}
+    const pp=(r.paper||[]).filter(x=>x.qty>0),inPaper=pp.length>0,where=held&&inPaper?['real','paper']:held?['real']:inPaper?['paper']:['common'];
+    if(r.below)A.push({sec:'real',k:'stop',t:r.ticker,tag:'<span class="c warn">⚠ 손절</span>',txt:`종가 ${U.usd(r.last.close)}가 손절선 ${U.usd(r.stop.price)} 아래로 마감 (평균 단가 ${U.pct(r.last.close/r.holding.avg-1)}) · ${U.qty(r.holding.qty)} 보유`});
     const buys=Object.keys(s).filter(k=>s[k]==='buy'),sells=Object.keys(s).filter(k=>s[k]==='sell');
-    if(held&&sells.length)A.push({k:'sell',t:r.ticker,tag:'<span class="c s">매도 신호</span>',txt:`${sells.map(k=>U.STN[k]).join('·')} 매도 · ${U.qty(r.holding.qty)} 보유, 평가손익 <span class="${U.cls(r.unreal)}">${U.usdS(r.unreal)}</span>`});
+    // 모의 계좌 보유: 손절선(평균 단가 −설정%)과 매도 신호
+    for(const x of pp){const sp=x.avg*(1-P.stopPct/100),acc=`<span class="mut">${esc(x.name)}</span> · `;
+      if(r.last&&r.last.close<sp)A.push({sec:'paper',k:'stop',t:r.ticker,tag:'<span class="c warn">⚠ 손절</span>',txt:`${acc}종가 ${U.usd(r.last.close)}가 손절선 ${U.usd(sp)} 아래 (평균 단가 ${U.pct(r.last.close/x.avg-1)}, −${P.stopPct}% 기준) · ${U.qty(x.qty)} 보유`});
+      if(sells.length&&r.last)A.push({sec:'paper',k:'sell',t:r.ticker,tag:'<span class="c s">매도 신호</span>',txt:`${acc}${sells.map(k=>U.STN[k]).join('·')} 매도 · ${U.qty(x.qty)} 보유, 평가손익 <span class="${U.cls(r.last.close-x.avg)}">${U.usdS((r.last.close-x.avg)*x.qty)}</span>`})}
+    if(held&&sells.length)A.push({sec:'real',k:'sell',t:r.ticker,tag:'<span class="c s">매도 신호</span>',txt:`${sells.map(k=>U.STN[k]).join('·')} 매도 · ${U.qty(r.holding.qty)} 보유, 평가손익 <span class="${U.cls(r.unreal)}">${U.usdS(r.unreal)}</span>`});
     if(buys.length&&r.watched){const nb=r.newBuy,sz=nb&&nb.size;
-      const info=nb&&sz&&sz.qty>0?`살 수량 ${sz.qty}주, 지정가 ${U.usdRaw(nb.entry)}, 손절 ${U.usdRaw(nb.stop.price)} · 손절 시 ${U.usdS(-sz.loss)}`:nb&&sz?'손실 한도 안에서 살 수 있는 수량이 0주예요 (한도·손절 방식을 설정에서 확인)':'';
-      A.push({k:'buy',t:r.ticker,tag:'<span class="c b">매수 신호</span>',txt:`${buys.map(k=>U.STN[k]).join('·')} 매수${held?' (이미 보유 중)':''} · ${info}`,btn:sz&&sz.qty>0?`<button type="button" class="sm" data-copy="${esc(r.ticker)}">키움 주문 정보 복사</button>`:''})}
-    if(r.earn&&r.earn.soon)A.push({k:'earn',t:r.ticker,tag:'<span class="c h">실적</span>',txt:`${r.earn.date}${r.earn.estimate?' (예정)':''} 실적 발표 · ${r.earn.days===0?'오늘':r.earn.days+'거래일 뒤'} · 발표 전후로 신호가 흔들릴 수 있어요`});
-    if(r.late>=2)A.push({k:'data',t:r.ticker,tag:'<span class="c w">데이터</span>',txt:`<span class="st">마지막 데이터 ${r.last.date} · ${r.late}거래일 지남</span>`,btn:`<button type="button" class="sm" data-get="${esc(r.ticker)}">다시 받기</button>`});
-    for(const i of (r.issues||[]).slice(-2))A.push({k:'data',t:r.ticker,tag:'<span class="c w">데이터</span>',txt:`<span class="st">${i.type==='jump'?`${i.date} 하루 ${U.pct(i.change,0)} 변동 · 분할 미반영 의심, 다시 받기 권장`:`${i.from} ~ ${i.date} 사이 ${i.days}거래일 빠짐`}</span>`,btn:`<button type="button" class="sm" data-get="${esc(r.ticker)}" data-force="1">다시 받기</button>`});
+      const info=nb&&sz&&sz.qty>0?`살 수량 ${sz.qty}주, 지정가 ${U.px(nb.entry)}, 손절 ${U.px(nb.stop.price)} · 손절 시 ${U.usdS(-sz.loss)}`:nb&&sz?'손실 한도 안에서 살 수 있는 수량이 0주예요 (한도·손절 방식을 설정에서 확인)':'';
+      const bsec=held?'real':inPaper?'paper':'common';A.push({sec:bsec,k:'buy',t:r.ticker,tag:'<span class="c b">매수 신호</span>',txt:`${buys.map(k=>U.STN[k]).join('·')} 매수${held?' (이미 보유 중)':inPaper?` (${pp.map(x=>esc(x.name)).join('·')}에서 보유 중)`:''} · ${info}`,btn:sz&&sz.qty>0?`<button type="button" class="sm" data-copy="${esc(r.ticker)}">키움 주문 정보 복사</button>`:''})}
+    if(r.earn&&r.earn.soon)for(const w of where)A.push({sec:w,k:'earn',t:r.ticker,tag:'<span class="c h">실적</span>',txt:`${r.earn.date}${r.earn.estimate?' (예정)':''} 실적 발표 · ${r.earn.days===0?'오늘':r.earn.days+'거래일 뒤'} · 발표 전후로 신호가 흔들릴 수 있어요`});
+    if(r.late>=2)A.push({sec:'common',k:'data',t:r.ticker,tag:'<span class="c w">데이터</span>',txt:`<span class="st">마지막 데이터 ${r.last.date} · ${r.late}거래일 지남</span>`,btn:`<button type="button" class="sm" data-get="${esc(r.ticker)}">다시 받기</button>`});
+    for(const i of (r.issues||[]).slice(-2))A.push({sec:'common',k:'data',t:r.ticker,tag:'<span class="c w">데이터</span>',txt:`<span class="st">${i.type==='jump'?`${i.date} 하루 ${U.pct(i.change,0)} 변동 · 분할 미반영 의심, 다시 받기 권장`:`${i.from} ~ ${i.date} 사이 ${i.days}거래일 빠짐`}</span>`,btn:`<button type="button" class="sm" data-get="${esc(r.ticker)}" data-force="1">다시 받기</button>`});
   }
-  const l=D.kw&&D.kw.last;if(l&&l.mismatch)for(const m of l.mismatch)A.push({k:'data',t:m.ticker,tag:'<span class="c w">키움</span>',txt:`키움 잔고 ${U.qty(m.kiwoom)}가 앱 기록(${U.qty(m.app)})과 달라요`,btn:'<a href="watch.html#kwa"><button type="button" class="sm">관심 탭에서 맞추기</button></a>'});
-  if(l&&l.added&&Date.now()-Date.parse(l.time)<86400000)A.push({k:'data',t:'키움',tag:'<span class="c watch">키움</span>',txt:`새 체결 ${l.added}건을 매매 기록에 자동으로 더했어요 (${l.time.slice(5,16).replace('T',' ')})`,btn:'<a href="watch.html#kwa"><button type="button" class="sm">보기</button></a>'});
+  const l=D.kw&&D.kw.last;if(l&&l.mismatch)for(const m of l.mismatch)A.push({sec:'real',k:'data',t:m.ticker,tag:'<span class="c w">키움</span>',txt:`키움 잔고 ${U.qty(m.kiwoom)}가 앱 기록(${U.qty(m.app)})과 달라요`,btn:'<a href="watch.html#kwa"><button type="button" class="sm">관심 탭에서 맞추기</button></a>'});
+  if(l&&l.added&&Date.now()-Date.parse(l.time)<86400000)A.push({sec:'real',k:'data',t:'키움',tag:'<span class="c watch">키움</span>',txt:`새 체결 ${l.added}건을 매매 기록에 자동으로 더했어요 (${l.time.slice(5,16).replace('T',' ')})`,btn:'<a href="watch.html#kwa"><button type="button" class="sm">보기</button></a>'});
   return A.sort((a,b)=>ORD[a.k]-ORD[b.k]||(a.t<b.t?-1:1));
 }
 function render(){
   const A=actions(),P=D.prefs,w=D.twr,tx=D.tax;
-  const n=k=>new Set(A.filter(a=>a.k===k).map(a=>a.t)).size;
+  const n=k=>new Set(A.filter(a=>a.k===k).map(a=>a.t)).size,ns=(k,sec)=>new Set(A.filter(a=>a.k===k&&a.sec===sec).map(a=>a.t)).size;
   const sb=D.rows.filter(r=>r.signals&&Object.values(r.signals).includes('buy')).length,ss=D.rows.filter(r=>r.signals&&Object.values(r.signals).includes('sell')).length;
   $('kpi').innerHTML=[
-    ['손절선 아래',`<b class="${n('stop')?'dn':''}">${n('stop')}종목</b>`],
-    ['새 신호',`<b>매수 ${sb} · 매도 ${ss}</b>`],
+    ['손절선 아래',`<b class="${n('stop')?'dn':''}">${n('stop')}종목</b><small>실전 ${ns('stop','real')} · 모의 ${ns('stop','paper')}</small>`],
+    ['새 신호',`<b>매수 ${sb} · 매도 ${ss}</b><small>보유 종목 매도: 실전 ${ns('sell','real')} · 모의 ${ns('sell','paper')}</small>`],
     ['실적 발표 임박',`<b>${n('earn')}종목</b>`],
     [`내 계좌 vs ${esc(P.benchmark)}`,w?`<b class="${U.cls(w.mine-w.bench)}">${U.sgn(w.mine-w.bench,x=>(x*100).toFixed(1)+'%p')}</b><small>${U.pct(w.mine)} vs ${U.pct(w.bench)}</small>`:'<b>–</b><small>실제 매매 기록이 생기면 계산해요</small>'],
     [`${tx.year}년 예상 세금`,`<b>${U.krw(tx.tax)}</b><small>${tx.missingFx?'환율 없는 매도 '+tx.missingFx+'건 제외':'공제까지 '+U.krw(tx.left)+' 남음'}</small>`]
@@ -59,7 +65,12 @@ function render(){
   const last=D.rows.reduce((m,r)=>r.last&&r.last.date>m?r.last.date:m,'');
   $('sub').textContent=`${last?last+' 종가 기준 · ':''}관심·보유 ${D.rows.length}종목${D.backupAt?' · 백업 '+D.backupAt.time.slice(5,16).replace('T',' '):''}`;
   if(!D.rows.length){$('acts').innerHTML='<div class="empty">관심 종목이 아직 없어요. <a href="watch.html">관심 탭</a>에서 종목을 추가하거나, 추천·스크리너의 ☆를 눌러 주세요.</div>';return}
-  $('acts').innerHTML=A.length?`<table class="t"><thead><tr><th>종목</th><th>무엇</th><th>내용</th><th></th></tr></thead><tbody>${A.map(a=>`<tr><td>${a.t==='키움'?'–':U.tk(a.t)}</td><td>${a.tag}</td><td class="w">${a.txt}</td><td class="n">${a.btn||`<a href="stock.html?t=${encodeURIComponent(a.t)}"><button type="button" class="sm">상세 ↗</button></a>`}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">오늘은 손절·신호·실적·데이터 문제가 없어요.</div>';
+  const SEC=[['real','실전 매매 · 키움','키움 계좌에 실제로 가진 종목과 키움 동기화'],['paper','모의 매매','모의 계좌에서 가진 종목 (계좌 이름 표시)'],['common','새 매수 후보 · 공통','아직 어느 계좌에도 없는 관심 종목의 매수 신호, 데이터 상태']];
+  const row=a=>`<tr><td>${a.t==='키움'?'–':U.tk(a.t)}</td><td>${a.tag}</td><td class="w">${a.txt}</td><td class="n">${a.btn||`<a href="stock.html?t=${encodeURIComponent(a.t)}"><button type="button" class="sm">상세 ↗</button></a>`}</td></tr>`;
+  const hasPaper=D.rows.some(r=>(r.paper||[]).some(x=>x.qty>0))||(D.accounts||[]).length>0;
+  $('acts').innerHTML=SEC.filter(([k])=>k!=='paper'||hasPaper).map(([k,t,d])=>{const L=A.filter(a=>a.sec===k),c=x=>new Set(L.filter(a=>a.k===x).map(a=>a.t)).size;
+    const sm=[c('stop')?`<span class="dn">손절 ${c('stop')}</span>`:'',c('sell')?`매도 ${c('sell')}`:'',c('buy')?`매수 ${c('buy')}`:'',c('earn')?`실적 ${c('earn')}`:''].filter(Boolean).join(' · ');
+    return`<section class="tsec"><div class="tsh"><h3>${t}</h3><span class="mut">${d}</span><span class="tsc">${L.length?sm||`${L.length}건`:'할 일 없음'}</span></div>${L.length?`<table class="t"><thead><tr><th>종목</th><th>무엇</th><th>내용</th><th></th></tr></thead><tbody>${L.map(row).join('')}</tbody></table>`:`<p class="mut" style="margin:6px 0 0;font-size:13px">${k==='real'?'실전 계좌는 오늘 손절·매도 신호·실적 발표가 없어요.':k==='paper'?'모의 계좌는 오늘 손절·매도 신호·실적 발표가 없어요.':'새 매수 신호나 데이터 문제가 없어요.'}</p>`}</section>`}).join('');
 }
 async function load(){try{D=await window.api.anWatch();render()}catch(e){$('err').textContent=U.clean(e)}}
 $('acts').addEventListener('click',async e=>{

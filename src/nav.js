@@ -88,7 +88,7 @@ const PAGES = [['today', '오늘'], ['market', '시장'], ['watch', '관심'], [
   // 선택한 통화로 (KRW면 최신 환율로 환산)
   U.usd = (v, d = 2) => (U.isKrw() && v != null && isFinite(v) ? U.krw(v * U.FX.rate) : U.usdRaw(v, d));
   U.usd0 = (v) => U.usd(v, 0);
-  U.short = (v) => { if (v == null || !isFinite(v)) return '–'; if (!U.isKrw()) return U.usdRaw(v, 0); const k = v * U.FX.rate, a = Math.abs(k), sg = k < 0 ? '−' : ''; return a >= 1e8 ? sg + '₩' + (a / 1e8).toFixed(2) + '억' : a >= 1e4 ? sg + '₩' + (a / 1e4).toFixed(a >= 1e6 ? 0 : 1) + '만' : U.krw(k); };
+  U.short = (v) => { if (v == null || !isFinite(v)) return '–'; if (!U.isKrw()) return U.usdRaw(v, 0); const k = v * U.FX.rate, a = Math.abs(k), sg = k < 0 ? '−' : ''; return a >= 1e12 ? sg + '₩' + (a / 1e12).toFixed(2) + '조' : a >= 1e8 ? sg + '₩' + (a / 1e8).toFixed(2) + '억' : a >= 1e4 ? sg + '₩' + (a / 1e4).toFixed(a >= 1e6 ? 0 : 1) + '만' : U.krw(k); };
   U.cur = () => (U.isKrw() ? '₩' : '$');
   U.sgn = (v, f) => (v == null || !isFinite(v) ? '–' : (v > 0 ? '+' : v < 0 ? '−' : '') + f(Math.abs(v)));
   U.usdS = (v, d = 0) => (U.isKrw() && v != null && isFinite(v) ? U.sgn(v * U.FX.rate, (x) => '₩' + Math.round(x).toLocaleString('ko-KR')) : U.sgn(v, (x) => '$' + x.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d })));
@@ -130,6 +130,22 @@ const PAGES = [['today', '오늘'], ['market', '시장'], ['watch', '관심'], [
       <div class="cln-src">${n.src && n.src.length ? '출처: ' + n.src.slice(0, o.short ? 3 : 8).map((s) => `<a href="#" data-ext="${E(s.u)}">${E(s.n)}</a>`).join(' · ') + ' · ' : ''}Claude 정리 ${E(d5(n.at))}${n.checked && n.checked !== n.at ? ` · 다시 확인 ${E(d5(n.checked))}` : ''}${n.note ? ` · ${E(n.note)}` : ''}</div>${hist}</div>`;
   };
   U.krw = (v) => (v == null || !isFinite(v) ? '–' : (v < 0 ? '−₩' : '₩') + Math.round(Math.abs(v)).toLocaleString('ko-KR'));
+  // 날짜별 환율: 지난 기록은 그날 환율로. U.fxLoad(날짜들)로 받아 두면 U.usdAt이 써요
+  U.fxd = U.fxd || {};
+  U.fxLoad = async (dates) => {
+    const need = [...new Set((dates || []).filter((d) => d && !(d in U.fxd)))];
+    if (!need.length || !window.api || !window.api.trPrices) return false;
+    try { const r = await window.api.trPrices([], null, need); need.forEach((d) => { U.fxd[d] = (r && r.fxd && r.fxd[d]) || null; }); return true; } catch (e) { return false; }
+  };
+  U.rateAt = (d, fx) => fx || (d && U.fxd[d]) || (U.FX && U.FX.rate) || null;
+  // 지난 금액: 원화면 ‘₩ (작게 $)’, 달러면 $
+  U.usdAt = (v, d, fx, dg = 2) => { if (v == null || !isFinite(v)) return '–'; const r = U.rateAt(d, fx); return U.isKrw() && r ? `${U.krw(v * r)} <span class="mut" style="font-size:.85em">(${U.usdRaw(v, dg)})</span>` : U.usdRaw(v, dg); };
+  // 지금 금액(최신 환율)인데 달러도 함께 보여 줄 때
+  U.usdNow = (v, dg = 2) => U.usdAt(v, null, null, dg);
+  // 키움에 그대로 넣는 가격(지정가·손절가): 달러 그대로, 원화면 옆에 ≈₩
+  U.px = (v, dg = 2) => (v == null || !isFinite(v) ? '–' : U.isKrw() && U.FX && U.FX.rate ? `${U.usdRaw(v, dg)} <span class="mut" style="font-size:.85em">(≈${U.krw(v * U.FX.rate)})</span>` : U.usdRaw(v, dg));
+  // 큰 금액(매출·이익): 원화면 조·억, 달러면 B·M
+  U.big = (v) => { if (v == null || !isFinite(v)) return '–'; const sg = v < 0 ? '−' : ''; if (U.isKrw() && U.FX && U.FX.rate) { const k = Math.abs(v) * U.FX.rate; return sg + '₩' + (k >= 1e12 ? (k / 1e12).toFixed(1) + '조' : k >= 1e8 ? Math.round(k / 1e8).toLocaleString('ko-KR') + '억' : Math.round(k / 1e4).toLocaleString('ko-KR') + '만'); } const a = Math.abs(v); return sg + '$' + (a >= 1e9 ? (a / 1e9).toFixed(1) + 'B' : (a / 1e6).toFixed(0) + 'M'); };
   U.pct = (v, d = 1) => U.sgn(v, (x) => (x * 100).toFixed(d) + '%');
   // 등락 표시: ▲ 빨강(상승) · ▼ 파랑(하락), 색을 못 봐도 알 수 있게 기호를 같이 써요
   U.chg = (v, d = 1) => (v == null || !isFinite(v) ? '–' : (v > 0 ? '▲ ' : v < 0 ? '▼ ' : '') + (Math.abs(v) * 100).toFixed(d) + '%');

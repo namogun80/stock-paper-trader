@@ -748,7 +748,7 @@ $('trimp').addEventListener('click',async()=>{try{const r=await window.api.trImp
 try{const o=JSON.parse(localStorage.getItem('bt_pxopt')||'null');if(o){$('tgMine').checked=o.m!==false;$('tgStrat').checked=o.s!==false;$('tgAvg').checked=o.a!==false}}catch(e){}
 ['tgMine','tgStrat','tgAvg'].forEach(id=>$(id).addEventListener('change',()=>{try{localStorage.setItem('bt_pxopt',JSON.stringify({m:$('tgMine').checked,s:$('tgStrat').checked,a:$('tgAvg').checked}))}catch(e){}drawPx()}));
 $('px').addEventListener('mousemove',e=>{const g=e.target.closest('g[data-k]'),tp=$('ptip');if(!g){tp.style.display='none';return}const t=PXM[+g.dataset.k];if(!t)return;
-  tp.textContent=`${t.date} · 내 ${t.side==='buy'?'매수':'매도'} ${+t.qty.toFixed(4)}주 @ ${money(t.price)}${t.fee?` (수수료 ${money(t.fee)})`:''}${t.memo?' · '+t.memo:''}`;tp.style.display='block';
+  const kx=krwMode()?(t.fx||fxAt(t.date)||1):1;tp.textContent=`${t.date} · 내 ${t.side==='buy'?'매수':'매도'} ${+t.qty.toFixed(4)}주 @ ${money(t.price*kx)}${kx!==1?` ($${t.price.toFixed(2)})`:''}${t.fee?` (수수료 ${money(t.fee*kx)})`:''}${t.memo?' · '+t.memo:''}`;tp.style.display='block';
   const r=$('px').getBoundingClientRect(),tw=tp.offsetWidth;tp.style.left=Math.max(0,Math.min(r.width-tw,e.clientX-r.left-tw/2))+'px';tp.style.top=Math.max(0,e.clientY-r.top-40)+'px'});
 $('px').addEventListener('mouseleave',()=>$('ptip').style.display='none');
 

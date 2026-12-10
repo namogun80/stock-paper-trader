@@ -74,7 +74,7 @@ async function load(){
   try{D=await window.api.anStock(T);await loadAcct();
     if(!D.hasData){$('err').textContent=T+' 시세를 받는 중…';await window.api.anEnsure(T);D=await window.api.anStock(T);$('err').textContent=''}
   }catch(e){$('err').textContent=U.clean(e);return}
-  render();loadCo(false)}
+  render();loadCo(false);fxFill()}
 function render(){
   const P=D.prefs,l=D.last,h=D.holding,held=h&&h.qty>0;
   $('tkr').textContent=T;$('nm').textContent=CO?CO.name:'';
@@ -141,7 +141,7 @@ function bt(){const e=D.expect;$('bth').textContent=`전략 백테스트 · ${e?
   if(!e){$('bt').innerHTML='<p class="note">80거래일 이상 데이터가 있어야 계산해요.</p>';return}
   $('bt').innerHTML=`<table class="t"><thead><tr><th>전략</th><th class="n">예상</th><th class="n">최대 낙폭</th><th class="n">승률</th><th>오늘</th></tr></thead><tbody>${['ma','rsi','bb','macd'].map(k=>{const s=e.all[k];return`<tr${k===D.strategy?' style="background:var(--bg)"':''}><td>${U.STN[k]}${k===D.strategy?' <small class="mut"></small>':''}</td><td class="n ${U.cls(s.ret)}">${U.pct(s.ret,0)}</td><td class="n dn">${U.pct(s.mdd,0)}</td><td class="n">${s.win==null?'–':Math.round(s.win*100)+'%'}</td><td>${U.sg(D.signals?D.signals[k]:s.state)}</td></tr>`}).join('')}<tr><td class="mut">보유만</td><td class="n ${U.cls(e.hold.ret)}">${U.pct(e.hold.ret,0)}</td><td class="n dn">${U.pct(e.hold.mdd,0)}</td><td></td><td></td></tr></tbody></table><p class="note">키움 수수료 ${D.prefs.feePct}%·SEC Fee·슬리피지를 넣고 다음 날 시가에 체결해요.</p>`}
 // ---------- 회사 ----------
-const big=v=>v==null?'–':(v<0?'−':'')+'$'+(Math.abs(v)>=1e9?(Math.abs(v)/1e9).toFixed(1)+'B':(Math.abs(v)/1e6).toFixed(0)+'M');
+const big=v=>U.big(v);
 let NTS=null;
 async function drawNotes(){try{if(!NTS)NTS=await window.api.ntList()}catch(e){NTS=[]}const sec=CO&&CO.sector,etf=sec&&U.SECTOR_ETF[sec],L=U.notesFor(NTS,[T,T.replace(/\.US$/,''),etf,sec]);const el=$('nts');el.hidden=false;el.innerHTML=`<div class="row" style="align-items:baseline;font-size:14px"><b style="font-weight:500">관련 노트</b><span class="mut" style="font-size:12px">이 종목${sec?`이나 섹터(${esc(sec)}${etf?' · '+etf:''})`:''}에 연결된 노트</span><a href="notes.html?new=1&link=${encodeURIComponent(T)}&tag=${encodeURIComponent(sec||'')}" style="margin-left:auto"><button type="button" class="sm">+ 이 종목으로 노트 쓰기</button></a></div><div style="margin-top:6px;font-size:14px">${L.length?L.map(n=>`<a href="notes.html?id=${encodeURIComponent(n.id)}" style="color:var(--link);text-decoration:none;margin-right:14px">${esc(n.title)} ›</a>`).join(''):'<span class="mut">아직 없어요</span>'}</div>`}
 async function loadCo(force){try{CO=await window.api.coGet(T,force);drawCo();render();drawNotes()}catch(e){$('co').innerHTML=`<h3>회사</h3><p class="err">${esc(U.clean(e))}</p>`}}
@@ -191,7 +191,7 @@ function trades(){const P=D.prefs,h=curHold(),l=D.last;
     sm.value=P.stopMethod==='atr'&&D.atr?'atr':'pct';
     $('fdate').value=U.today();if(l)$('fpx').value=l.close.toFixed(2);$('ffx').value=D.fx?D.fx.toFixed(2):'';$('fside').value='buy';tagsDraw(U.autoReasons(T,D.signals));sideChange()}
   const L=curTrades().slice().sort((a,b)=>a.date<b.date?1:-1);
-  $('list').innerHTML=L.length?`<table class="t"><thead><tr><th>체결일</th><th>결제일</th><th>구분</th><th class="n">수량</th><th class="n">체결가</th><th class="n">수수료</th><th class="n">환율</th><th class="n">손절가</th><th>이유·메모</th><th></th></tr></thead><tbody>${L.map(t=>`<tr><td>${esc(t.date)}</td><td>${esc(t.settle||'')}</td><td>${U.sg(t.side)}</td><td class="n">${+t.qty.toFixed(4)}</td><td class="n">${U.usdRaw(t.price)}</td><td class="n">${U.usdRaw(t.fee)}</td><td class="n">${t.fx?U.num(t.fx,1):'–'}</td><td class="n">${t.stop?U.usdRaw(t.stop):'–'}</td><td class="w">${esc((t.reasons||[]).join(', '))}${t.memo?' <span class="mut">'+esc(t.memo)+'</span>':''}${t.src==='kiwoom'?' <small class="mut">키움 파일</small>':''}</td><td class="n"><button type="button" class="sm" data-ed="${esc(t.id)}">수정</button> <button type="button" class="sm" data-del="${esc(t.id)}">삭제</button></td></tr>`).join('')}</tbody></table>`:''}
+  $('list').innerHTML=L.length?`<table class="t"><thead><tr><th>체결일</th><th>결제일</th><th>구분</th><th class="n">수량</th><th class="n">체결가</th><th class="n">수수료</th><th class="n">환율</th><th class="n">손절가</th><th>이유·메모</th><th></th></tr></thead><tbody>${L.map(t=>`<tr><td>${esc(t.date)}</td><td>${esc(t.settle||'')}</td><td>${U.sg(t.side)}</td><td class="n">${+t.qty.toFixed(4)}</td><td class="n">${U.usdAt(t.price,t.date,t.fx)}</td><td class="n">${U.usdAt(t.fee,t.date,t.fx)}</td><td class="n">${t.fx?U.num(t.fx,1):'–'}</td><td class="n">${t.stop?U.px(t.stop):'–'}</td><td class="w">${esc((t.reasons||[]).join(', '))}${t.memo?' <span class="mut">'+esc(t.memo)+'</span>':''}${t.src==='kiwoom'?' <small class="mut">키움 파일</small>':''}</td><td class="n"><button type="button" class="sm" data-ed="${esc(t.id)}">수정</button> <button type="button" class="sm" data-del="${esc(t.id)}">삭제</button></td></tr>`).join('')}</tbody></table>`:''}
 function tagsDraw(on){$('tags').innerHTML='<span class="mut" style="margin-right:4px">매매 이유</span>'+U.REASONS.map(r=>`<label><input type="checkbox" value="${esc(r)}"${on.includes(r)?' checked':''}> ${esc(r)}</label>`).join('')}
 function stopPrice(){const P=D.prefs,px=+$('fpx').value,m=$('fstopm').value;if(m==='manual')return+$('fstop').value||null;if(!(px>0))return null;if(m==='atr'&&D.atr)return px-D.atr*P.atrMult;return px*(1-P.stopPct/100)}
 function sizeCalc(){const P=D.prefs,px=+$('fpx').value,sp=stopPrice();if(!(px>0)||!(sp>0)||sp>=px)return null;const fb=P.feePct/100,fs=(P.feePct+P.secFeePct)/100,per=(px-sp)+px*fb+sp*fs;
@@ -207,12 +207,12 @@ function hint(){if($('fside').value!=='buy')return;const s=sizeCalc(),P=D.prefs;
   if(!feeTouched)$('ffee').value=feeCalc().toFixed(2);
   const q=+$('fqty').value||0,loss=q*s.per;
   const px=+$('fpx').value,M=s.M,cap=s.maxQ!=null&&s.maxQ<s.riskQ,over=s.maxQ!=null&&q>s.maxQ;
-  $('hint').innerHTML=`손절가 <b>${U.usdRaw(s.sp)}</b> · 살 수량 추천 <b>${s.q}주 (${U.usd0(s.q*px)})</b> — 손절되면 키움 수수료·SEC Fee 포함 ${U.usdS(-s.q*s.per)}, ${M?`계좌 자산 ${U.usd0(M.equity)}`:'관심 투자 금액 합계'}의 ${P.riskPct}%(${U.usd0(s.budget)}) 이내`
-    +(M?`<div style="margin-top:4px">살 수 있는 최대 <b>${s.maxQ}주</b> · ${esc(M.src)} <b>${U.usdRaw(M.cash)}</b>${cap?` <span style="color:var(--warn)">· 예수금 한도로 ${s.riskQ}주 → ${s.q}주로 줄였어요</span>`:''}</div>`:(ACCT==='real'?'<div class="mut" style="margin-top:4px">키움 잔고를 아직 받지 않아서 예수금 한도는 빼고 계산했어요 (매매 탭 ‘잔고 새로고침’).</div>':''))
+  $('hint').innerHTML=`손절가 <b>${U.px(s.sp)}</b> · 살 수량 추천 <b>${s.q}주 (${U.usd0(s.q*px)})</b> — 손절되면 키움 수수료·SEC Fee 포함 ${U.usdS(-s.q*s.per)}, ${M?`계좌 자산 ${U.usd0(M.equity)}`:'관심 투자 금액 합계'}의 ${P.riskPct}%(${U.usd0(s.budget)}) 이내`
+    +(M?`<div style="margin-top:4px">살 수 있는 최대 <b>${s.maxQ}주</b> · ${esc(M.src)} <b>${U.usdNow(M.cash)}</b>${cap?` <span style="color:var(--warn)">· 예수금 한도로 ${s.riskQ}주 → ${s.q}주로 줄였어요</span>`:''}</div>`:(ACCT==='real'?'<div class="mut" style="margin-top:4px">키움 잔고를 아직 받지 않아서 예수금 한도는 빼고 계산했어요 (매매 탭 ‘잔고 새로고침’).</div>':''))
     +(q&&q!==s.q?`<div style="margin-top:4px">입력한 ${q}주면 손절 시 <span class="${loss>s.budget?'dn':''}">${U.usdS(-loss)}</span>${loss>s.budget?' (위험 한도 초과)':''}${over?` · <span style="color:var(--warn)">⚠ 예수금보다 많아요 (최대 ${s.maxQ}주)</span>`:''}</div>`:'')}
 function sideChange(){const b=$('fside').value==='buy';document.querySelectorAll('.buyonly').forEach(x=>x.hidden=!b);if(b)$('fstopw').hidden=$('fstopm').value!=='manual';
   const ch=curHold();if(!b&&!edit&&ch&&ch.qty>0&&!qtyTouched)$('fqty').value=+ch.qty.toFixed(4);
-  if(!b){const nm=ACCT==='real'?'실전 · 키움':'모의 · '+((ACCTS.find(a=>a.id===ACCT)||{}).name||'');$('hint').innerHTML=ch&&ch.qty>0?`${esc(nm)} 계좌 보유 <b>${U.qty(ch.qty)}</b> · 평균 ${U.usdRaw(ch.avg)}`:`${esc(nm)} 계좌에 ${esc(T)} 보유가 없어요`;$('hint').hidden=false}
+  if(!b){const nm=ACCT==='real'?'실전 · 키움':'모의 · '+((ACCTS.find(a=>a.id===ACCT)||{}).name||'');$('hint').innerHTML=ch&&ch.qty>0?`${esc(nm)} 계좌 보유 <b>${U.qty(ch.qty)}</b> · 평균 ${U.usdNow(ch.avg)}`:`${esc(nm)} 계좌에 ${esc(T)} 보유가 없어요`;$('hint').hidden=false}
   if(!feeTouched)$('ffee').value=feeCalc().toFixed(2);$('ffeel').textContent=`수수료($) · 키움 ${D.prefs.feePct}%${b?'':' + SEC'}`;hint()}
 $('fside').addEventListener('change',()=>{qtyTouched=false;sideChange()});
 ['fpx','fstopm','fstop'].forEach(id=>$(id).addEventListener('input',hint));$('fstopm').addEventListener('change',hint);
@@ -235,6 +235,8 @@ $('fcopy').addEventListener('click',async()=>{const b=$('fside').value==='buy',s
 $('star').addEventListener('click',async()=>{const W=await window.api.wlGet();await window.api.wlSet(D.watched?W.filter(x=>x!==T):W.concat(T));load()});
 if(window.api){load().then(()=>{if(location.hash==='#trade')$('trade').scrollIntoView({block:'start'})});window.api.onLibChanged(load)}
 document.addEventListener('ccychange',()=>{if(D){try{render()}catch(e){}}});
+async function fxFill(){if(!U.isKrw())return;let L=[];try{L=curTrades()}catch(e){}if(await U.fxLoad(L.map(t=>t.date))&&D){try{render()}catch(e){}}}
+document.addEventListener('ccychange',()=>fxFill());
 document.addEventListener('recready',()=>{if(D){try{render();rules()}catch(e){}}});
 }
 </script>

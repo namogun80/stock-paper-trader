@@ -141,7 +141,7 @@ function drawHist(){
   const sv=el.querySelector('#hchart svg'),tp=$('htip');
   sv.addEventListener('mousemove',e=>{const r=sv.getBoundingClientRect(),px=(e.clientX-r.left)*W/r.width,i=Math.max(0,Math.min(ds.length-1,Math.round((px-L)/(W-L-R)*(ds.length-1))));const v=sc[i],k=k0+i;
     const hl=sv.querySelector('#hhl');hl.setAttribute('x1',X(i));hl.setAttribute('x2',X(i));hl.setAttribute('visibility','visible');
-    tp.innerHTML=`${esc(ds[i])} · ${v==null?'데이터 부족':`<b style="font-weight:500">${MOODN[v>=1?'on':v<=-1?'off':'mid']}</b> 점수 ${v>0?'+':''}${v.toFixed(2)} (선호 ${H.on[k]} · 회피 ${H.off[k]})`}<br><span class="mut">SPY ${U.usdRaw(sp[i])}</span>`;tp.style.display='block';const lx=X(i)/W*r.width;tp.style.left=(lx>r.width/2?lx-tp.offsetWidth-10:lx+10)+'px'});
+    tp.innerHTML=`${esc(ds[i])} · ${v==null?'데이터 부족':`<b style="font-weight:500">${MOODN[v>=1?'on':v<=-1?'off':'mid']}</b> 점수 ${v>0?'+':''}${v.toFixed(2)} (선호 ${H.on[k]} · 회피 ${H.off[k]})`}<br><span class="mut">SPY ${U.usdAt(sp[i],ds[i])}</span>`;tp.style.display='block';const lx=X(i)/W*r.width;tp.style.left=(lx>r.width/2?lx-tp.offsetWidth-10:lx+10)+'px'});
   sv.addEventListener('mouseleave',()=>{tp.style.display='none';sv.querySelector('#hhl').setAttribute('visibility','hidden')});
 }
 // 영역·지표별 점검: 선호였던 날 뒤 vs 회피였던 날 뒤 1개월 SPY 평균

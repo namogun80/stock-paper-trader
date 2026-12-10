@@ -94,7 +94,7 @@ const acctBadge=id=>id==='real'?'<span class="bd k">실전 · 키움</span>':`<s
 // ---------- 계좌 ----------
 function drawAccts(){
   const btn=(id,title,sub)=>`<button type="button" data-acct="${esc(id)}" aria-pressed="${cur===id}"><b>${esc(title)}</b><small>${esc(sub)}</small></button>`;
-  $('accts').innerHTML=btn('real','실전 · 키움','키움에서 가져온 매매와 직접 적은 실전 매매')+ACCTS.map(a=>btn(a.id,'모의 · '+a.name,`시작 $${(+a.cash).toLocaleString('en-US')} · 보유 ${a.held}종목`)).join('')
+  $('accts').innerHTML=btn('real','실전 · 키움','키움에서 가져온 매매와 직접 적은 실전 매매')+ACCTS.map(a=>btn(a.id,'모의 · '+a.name,`시작 ${U.usd0(+a.cash)} · 보유 ${a.held}종목`)).join('')
     +(ACCTS.length?btn('all','모든 계좌','기록을 계좌 구분해서 함께 보기'):'')+'<button type="button" class="add" data-new="1">+ 모의 계좌 만들기</button>'
     +(isPaper(cur)?'<button type="button" class="add" data-edit="1">이 모의 계좌 바꾸기·지우기</button>':'');
 }
