@@ -42,7 +42,17 @@ a.pill{color:var(--ink);text-decoration:none}
 .cz .src a{color:var(--mut)}
 .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
 .chip{min-height:40px;padding:6px 12px;border-radius:99px;border:1px solid var(--line);background:var(--bg);font:inherit;font-size:14px;color:var(--ink);cursor:pointer}
-.modes{display:inline-flex;gap:4px;margin-right:6px}.vd.na{color:var(--mut);font-weight:400}
+.modes{display:inline-flex;gap:4px;margin-right:6px}.scopes{display:inline-flex;gap:4px;margin-right:12px}
+table.scope-top .sx{display:none}td.sx.up{color:var(--up)}
+.secs{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.sk{border:.5px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--bg);cursor:pointer;text-align:left}
+.sk:hover{border-color:var(--line2)}.sk[aria-pressed=true]{outline:2px solid var(--ink)}
+.sk .sh{display:flex;align-items:baseline;gap:6px}.sk .sh b{font-size:15px}.sk .sh .et{margin-left:auto;font-size:12px;color:var(--mut);white-space:nowrap}
+.sk .ss{font-size:12px;color:var(--mut);margin:2px 0 6px}
+.sk ol{list-style:none;margin:0;padding:0;font-size:13px;font-variant-numeric:tabular-nums}
+.sk li{display:grid;grid-template-columns:16px 66px 1fr 58px 56px;gap:4px;align-items:center;padding:1px 0;white-space:nowrap}
+.sk li .i{color:var(--mut);font-size:11px}.sk li .r,.sk li .x{text-align:right}.sk li .dt{width:7px;height:7px;border-radius:50%;display:inline-block;margin-right:4px;vertical-align:1px}
+.sk li .tkn{font-weight:500}.vd.na{color:var(--mut);font-weight:400}
 .star{background:none;border:0;min-height:32px;min-width:32px;padding:0;font-size:17px;color:var(--mut);cursor:pointer}.star.on{color:#d4920a}
 .chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 select,input[type=search]{min-height:40px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font:inherit;font-size:16px;color:var(--ink)}
@@ -131,7 +141,7 @@ input[type=checkbox],input[type=radio]{border:0!important;accent-color:var(--lin
     <div class="kpi hot"><b id="k3"></b><span>그중 고점 대비 −15% 이하</span></div>
     <div class="kpi"><b id="k4"></b><span id="k4l"></span></div>
   </div>
-  <div class="card" style="margin-bottom:14px"><div class="bar" style="margin:0"><span class="modes" role="group" aria-label="우상향 기간"><button type="button" class="chip" data-m="50m">50개월</button><button type="button" class="chip" data-m="50w">50주</button></span><span id="basis"></span><button type="button" class="chip" id="recalc">보관함 확인 중…</button><span class="note" id="rst" style="margin:0"></span></div></div>
+  <div class="card" style="margin-bottom:14px"><div class="bar" style="margin:0"><span class="scopes" role="group" aria-label="범위"><button type="button" class="chip" data-sc="top">상위 100</button><button type="button" class="chip" data-sc="sector">섹터별 상위 10</button></span><span class="modes" role="group" aria-label="우상향 기간"><button type="button" class="chip" data-m="50m">50개월</button><button type="button" class="chip" data-m="50w">50주</button></span><span id="basis"></span><button type="button" class="chip" id="recalc">보관함 확인 중…</button><span class="note" id="rst" style="margin:0"></span></div></div>
   <div class="card">
     <div class="legend"><span><i style="background:var(--acc)"></i>우상향 + 고점 대비 급락</span><span><i style="background:var(--up)"></i>우상향</span><span><i style="background:var(--fl)"></i>약한 상승·하락</span><span id="nalg"></span></div>
     <div class="fig" id="ff"><svg id="sc" role="img" aria-label="1년 수익률과 고점 대비 하락률 산점도"></svg><div class="tip" id="tip"></div></div>
@@ -139,6 +149,13 @@ input[type=checkbox],input[type=radio]{border:0!important;accent-color:var(--lin
   </div>
 </div>
 
+<div class="band" style="padding-top:0" id="secband" hidden>
+  <div class="card">
+    <div class="bar" style="margin-bottom:6px"><h2 style="margin:0">섹터별 상위 10</h2><span class="note" style="margin:0" id="secnote"></span><label style="margin-left:auto;font-size:14px">정렬 <select id="secsort" aria-label="섹터 정렬"><option value="etf">섹터 ETF 수익률</option><option value="up">우상향 수</option><option value="rel">ETF보다 강한 종목 수</option><option value="name">이름</option></select></label></div>
+    <div class="secs" id="secs"></div>
+    <p class="note">섹터마다 S&amp;P 500 안에서 지수 비중(시가총액)이 큰 10개예요. ‘ETF 대비’는 같은 기간 섹터 ETF(XLK·XLV 등) 수익률과의 차이라서, 유틸리티처럼 덜 오르는 섹터에서도 그 안의 주도주를 찾을 수 있어요. 카드를 누르면 아래 표가 그 섹터로 바뀌어요.</p>
+  </div>
+</div>
 <div class="band" style="padding-top:0">
   <div class="card">
     <h2>고점 대비 크게 떨어진 이유</h2>
@@ -156,12 +173,12 @@ input[type=checkbox],input[type=radio]{border:0!important;accent-color:var(--lin
       <select id="sect" aria-label="섹터"></select>
       <input type="search" id="q" placeholder="티커·기업명 검색" aria-label="검색">
     </div>
-    <div class="scroll"><table><thead><tr><th>선택</th><th>관심</th><th><button data-k="t">종목</button></th><th class="nm">기업명</th><th><button data-k="s">섹터</button></th><th class="n"><button data-k="p" id="pxh">종가($)</button></th><th class="n"><button data-k="r">1년 수익률</button></th><th class="n"><button data-k="d">고점 대비</button></th><th class="n"><button data-k="pk">고점 시점</button></th><th>판정</th></tr></thead><tbody id="tb"></tbody></table></div>
+    <div class="scroll"><table><thead><tr><th>선택</th><th>관심</th><th><button data-k="t">종목</button></th><th class="nm">기업명</th><th><button data-k="s">섹터</button></th><th class="n sx"><button data-k="sr" title="섹터 안 시가총액 순위">섹터 순위</button></th><th class="n sx"><button data-k="rel" title="같은 기간 섹터 ETF 수익률과의 차이">섹터 ETF 대비</button></th><th class="n"><button data-k="p" id="pxh">종가($)</button></th><th class="n"><button data-k="r">1년 수익률</button></th><th class="n"><button data-k="d">고점 대비</button></th><th class="n"><button data-k="pk">고점 시점</button></th><th>판정</th></tr></thead><tbody id="tb"></tbody></table></div>
     <div class="sel" id="selbar"><span id="selc">선택한 종목 0개</span><code id="selt"></code><button type="button" id="send">백테스터로 보내기</button><button type="button" class="ghost" id="copy">티커 복사</button><button type="button" class="ghost" id="clr">선택 해제</button></div>
     <p class="note">종목(줄)을 누르면 종목 상세 화면으로 가요. 상세에서 ‘← 뒤로’를 누르면 이 화면으로 돌아와요. 고른 종목을 백테스터로 보내면 보관함 CSV로 전략과 투자서 규칙을 분석해요. 보관함에 없는 종목은 그때 받아요.</p>
   </div>
   <details class="sec"><summary>데이터와 계산 방법</summary>
-    <p class="note">대상: stockanalysis.com의 S&amp;P 500 비중 상위 100개(알파벳 GOOG·GOOGL 중복을 빼서 99개 기업). 시세: EODHD(무료 플랜, 수정주가). 1년 수익률: 2025년 12월 첫 주 대비 2026년 12월 1일 종가. 고점: 지난 1년의 주간 종가(31개 종목) 또는 월간 종가(68개 종목) 중 최고값. 월간 종가로 계산한 종목은 한 달 안의 고점을 놓칠 수 있어서 실제 하락률이 표시값보다 클 수 있어요. 액면분할(BKNG, CRWD, KLAC, APH 등)은 수정주가로 반영했어요. 이 표는 학습과 종목 선별을 돕기 위한 것이고 투자 권유가 아니에요.</p>
+    <p class="note">대상: ‘상위 100’은 stockanalysis.com의 S&amp;P 500 비중 상위 100개(알파벳 GOOG·GOOGL 중복을 빼서 99개 기업). ‘섹터별 상위 10’은 11개 GICS 섹터마다 S&amp;P 500 지수 비중 상위 10개(2026-12-11 slickcharts.com 기준, 합쳐서 140개)이고 섹터 ETF 11개와 비교해요. 구성은 앱 업데이트 때 함께 바꿔요. 시세: EODHD(무료 플랜, 수정주가). 1년 수익률: 2025년 12월 첫 주 대비 2026년 12월 1일 종가. 고점: 지난 1년의 주간 종가(31개 종목) 또는 월간 종가(68개 종목) 중 최고값. 월간 종가로 계산한 종목은 한 달 안의 고점을 놓칠 수 있어서 실제 하락률이 표시값보다 클 수 있어요. 액면분할(BKNG, CRWD, KLAC, APH 등)은 수정주가로 반영했어요. 이 표는 학습과 종목 선별을 돕기 위한 것이고 투자 권유가 아니에요.</p>
   </details>
 </div>
 <script>
@@ -173,7 +190,16 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const VL={flag:'우상향·급락',up:'우상향',flat:'약한 상승',down:'하락',na:'데이터 부족'};
 const pct=v=>v==null||!isFinite(v)?'–':(v>0?'+':'')+v.toFixed(1)+'%';
-const D0=D.map(d=>Object.assign({},d));
+const D0=D.map(d=>Object.assign({},d,{top:1}));
+// 섹터별 상위 10: S&P 500 지수 비중(시가총액) 순위 기준, 2026-12-11 (slickcharts.com)
+const SEC_DATE="2026-12-11";
+const SEC={"IT": ["AAPL", "MSFT", "NVDA", "AVGO", "MU", "AMD", "CSCO", "PLTR", "PANW", "ORCL"], "커뮤니케이션": ["GOOGL", "META", "NFLX", "DIS", "VZ", "TMUS", "T", "CMCSA", "LYV", "TTWO"], "경기소비재": ["AMZN", "TSLA", "HD", "MCD", "TJX", "LOW", "SBUX", "BKNG", "MAR", "ABNB"], "금융": ["BRK.B", "JPM", "V", "MA", "BAC", "MS", "WFC", "GS", "AXP", "C"], "헬스케어": ["LLY", "JNJ", "ABBV", "MRK", "UNH", "AMGN", "TMO", "GILD", "ABT", "PFE"], "필수소비재": ["WMT", "COST", "KO", "PG", "PM", "PEP", "MO", "MNST", "MDLZ", "CL"], "에너지": ["XOM", "CVX", "COP", "MPC", "VLO", "PSX", "WMB", "EOG", "KMI", "SLB"], "산업재": ["GE", "RTX", "CAT", "GEV", "DE", "UNP", "LMT", "BA", "ADP", "ETN"], "소재": ["LIN", "NEM", "ECL", "SHW", "FCX", "APD", "CRH", "NUE", "MLM", "VMC"], "유틸리티": ["NEE", "SO", "DUK", "CEG", "AEP", "D", "SRE", "XEL", "ETR", "EXC"], "부동산": ["WELL", "PLD", "EQIX", "AMT", "SPG", "PSA", "DLR", "O", "VMRK", "VTR"]};
+const SXN={"TMUS": "T-Mobile US", "CMCSA": "Comcast", "LYV": "Live Nation Entertainment", "TTWO": "Take-Two Interactive", "MAR": "Marriott International", "ABNB": "Airbnb", "MNST": "Monster Beverage", "MDLZ": "Mondelez International", "CL": "Colgate-Palmolive", "MPC": "Marathon Petroleum", "VLO": "Valero Energy", "PSX": "Phillips 66", "WMB": "Williams Companies", "EOG": "EOG Resources", "KMI": "Kinder Morgan", "SLB": "SLB", "ECL": "Ecolab", "SHW": "Sherwin-Williams", "FCX": "Freeport-McMoRan", "APD": "Air Products & Chemicals", "CRH": "CRH", "NUE": "Nucor", "MLM": "Martin Marietta Materials", "VMC": "Vulcan Materials", "SO": "Southern Company", "DUK": "Duke Energy", "CEG": "Constellation Energy", "AEP": "American Electric Power", "D": "Dominion Energy", "SRE": "Sempra", "XEL": "Xcel Energy", "ETR": "Entergy", "EXC": "Exelon", "EQIX": "Equinix", "AMT": "American Tower", "SPG": "Simon Property Group", "PSA": "Public Storage", "DLR": "Digital Realty Trust", "O": "Realty Income", "VMRK": "Vivmark Residential", "VTR": "Ventas"};
+const ETF={"IT": "XLK", "커뮤니케이션": "XLC", "경기소비재": "XLY", "금융": "XLF", "헬스케어": "XLV", "필수소비재": "XLP", "에너지": "XLE", "산업재": "XLI", "소재": "XLB", "유틸리티": "XLU", "부동산": "XLRE"};
+for(const [s,L] of Object.entries(SEC))L.forEach((t,i)=>{let d=D0.find(x=>x.t===t);if(!d){d={t,n:SXN[t]||t,s,p:null,r:null,d:null,pk:'',src:'',v:'na',mc:null,top:0};D0.push(d)}d.s=s;d.sr=i+1});
+let SCOPE='top';try{if(localStorage.getItem('sp_scope')==='sector')SCOPE='sector'}catch(e){}
+const inScope=d=>SCOPE==='top'?d.top:d.sr;const V=()=>D.filter(inScope);
+let EX={};
 let MODE='50m';try{const m=localStorage.getItem('sp_mode');if(m==='50w'||m==='50m')MODE=m}catch(e){}
 const MD={'50m':{lab:'50개월',up:20,days:Math.round(50*30.437)},'50w':{lab:'50주',up:10,days:350}};
 let RAW=new Map(),basisDate=SNAP_DATE;
@@ -192,22 +218,26 @@ function recompute(){let n=0,lastDate='';
   D=D0.map(d=>{const rows=RAW.get(d.t),x=calc(rows,MODE);if(x){n++;if(x.last>lastDate)lastDate=x.last;return Object.assign({},d,x)}
     if(MODE==='50w')return Object.assign({},d);
     return Object.assign({},d,{r:null,d:null,pk:'',v:'na',p:rows&&rows.length?+rows[rows.length-1].c.toFixed(2):d.p})});
-  basisDate=n?lastDate+` (보관함 CSV ${n}개${n<D.length?(MODE==='50w'?', 나머지는 스냅샷':', 나머지는 데이터 부족'):''})`:(MODE==='50w'?SNAP_DATE:'–');
+  EX=Object.fromEntries(Object.entries(ETF).map(([s,e])=>[s,calc(RAW.get(e),MODE)]));
+  for(const d of D){const e=EX[d.s];d.rel=d.r!=null&&e?+(d.r-e.r).toFixed(1):null}
+  for(const s of Object.keys(SEC)){const L=D.filter(d=>d.sr&&d.s===s&&d.r!=null).sort((a,b)=>b.r-a.r);L.forEach((d,i)=>d.pos=i+1)}
+  basisDate=n?lastDate+` (보관함 CSV ${n}개${n<D0.length?(MODE==='50w'?', 나머지는 스냅샷':', 나머지는 데이터 부족'):''})`:(MODE==='50w'?SNAP_DATE:'–');
   return n}
-function header(){const L=MD[MODE].lab,ok=D.filter(x=>x.v!=='na'),up=D.filter(x=>x.v==='up'||x.v==='flag').length,fl=D.filter(x=>x.v==='flag').length,na=D.length-ok.length;
-  $('h1').textContent=ok.length?`S&P 500 시가총액 상위 ${D.length}개 기업 중 ${up}개가 지난 ${L} 우상향, 그중 ${fl}개는 고점 대비 15% 넘게 빠졌어요`:`${L} 우상향을 판정하려면 5년 치 데이터가 필요해요`;
+function header(){const D=V(),L=MD[MODE].lab,ok=D.filter(x=>x.v!=='na'),up=D.filter(x=>x.v==='up'||x.v==='flag').length,fl=D.filter(x=>x.v==='flag').length,na=D.length-ok.length;
+  $('h1').textContent=ok.length?`${SCOPE==='top'?`S&P 500 시가총액 상위 ${D.length}개`:`S&P 500 11개 섹터 상위 10개씩 ${D.length}개`} 기업 중 ${up}개가 지난 ${L} 우상향, 그중 ${fl}개는 고점 대비 15% 넘게 빠졌어요`:`${L} 우상향을 판정하려면 5년 치 데이터가 필요해요`;
   $('lead').textContent=MODE==='50m'?`우상향은 50개월 전 대비 +20% 이상이면서 주가가 50개월 평균선 위에 있고 그 평균선이 오르는 종목이에요. 고점 대비 하락률은 50개월 중 가장 높았던 종가와 비교해요.${na?` 5년 치 CSV가 없는 ${na}개는 ‘데이터 부족’이에요.`:''}`:`우상향은 50주(약 1년) 전 대비 +10% 이상인 종목이에요. 고점 대비 하락률은 그 기간 중 가장 높았던 종가와 비교해요.`;
   $('basis').textContent=`기준: ${basisDate}${basisDate===SNAP_DATE?' (앱에 들어 있는 스냅샷)':''}`;
   $('k1').textContent=D.length;$('k2').textContent=up;$('k3').textContent=fl;$('k4').textContent=MODE==='50m'&&na?na:D.filter(x=>x.v==='down').length;
   $('k2l').textContent=`${L} 수익률 +${MD[MODE].up}% 이상(우상향)`;$('k4l').textContent=MODE==='50m'&&na?'데이터 부족(5년 치 필요)':`${L} 수익률 마이너스`;
   $('fnote').textContent=`가로축은 ${L} 수익률, 세로축은 그 기간 최고 종가 대비 현재 하락률이에요. 분홍 영역은 +${MD[MODE].up}% 이상 우상향인데 고점 대비 15% 넘게 떨어진 구간이에요.`;
-  document.querySelectorAll('.modes .chip').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===MODE))}
+  document.querySelectorAll('.modes .chip').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===MODE));document.querySelectorAll('.scopes .chip').forEach(b=>b.setAttribute('aria-pressed',b.dataset.sc===SCOPE));
+  $('secband').hidden=SCOPE!=='sector';document.querySelector('#tb').closest('table').classList.toggle('scope-top',SCOPE==='top')}
 // causes
 let NEWS=null;
 if(window.api&&window.api.clGet)window.api.clGet().then(r=>{NEWS=r;renderCauses()}).catch(()=>{});
 let flagT=null;function sendFlags(){if(!window.api||!window.api.clFlags)return;clearTimeout(flagT);flagT=setTimeout(()=>{const L=D.filter(d=>d.v==='flag').map(d=>({t:d.t,n:d.n,r:d.r,d:d.d,pk:d.pk}));window.api.clFlags(L,MODE).then(()=>window.api.clGet()).then(r=>{NEWS=r;renderCauses()}).catch(()=>{})},400)}
 const pillOf=d=>`<a class="pill" href="stock.html?t=${encodeURIComponent(d.t)}" title="${esc(d.t)} 상세 보기">${esc(d.t)} ${pct(d.r)} / ${pct(d.d)}</a>`;
-function renderCauses(){const NI=NEWS&&NEWS.items||{};const flagged=D.filter(d=>d.v==='flag');
+function renderCauses(){const NI=NEWS&&NEWS.items||{};const flagged=V().filter(d=>d.v==='flag');
   const cl=flagged.filter(d=>NI[d.t]),clSet=new Set(cl.map(d=>d.t));
   const covered=new Set(C.flatMap(c=>c.t).filter(t=>!clSet.has(t)));const extra=flagged.filter(d=>!clSet.has(d.t)&&!covered.has(d.t));
   const clHtml=cl.map(d=>{const n=NI[d.t];return`<div class="cz"><h3>${esc(d.t)}: ${esc(n.summary||'뉴스 정리')}</h3><div class="tk">${pillOf(d)}</div>${U.clNews(n,{short:true,noSum:true})}</div>`}).join('');
@@ -219,7 +249,7 @@ renderCauses();
 // scatter
 const sc=$('sc'),tip=$('tip');
 function niceStep(span){const raw=span/5,p=10**Math.floor(Math.log10(raw)),f=raw/p;return(f<1.5?1:f<3.5?2:f<7.5?5:10)*p}
-function draw(){const W=sc.clientWidth,H=sc.clientHeight,nar=W<520,L=nar?30:48,R=12,T=12,B=34,pts=D.filter(d=>d.v!=='na'&&d.r!=null);
+function draw(){const D=V(),W=sc.clientWidth,H=sc.clientHeight,nar=W<520,L=nar?30:48,R=12,T=12,B=34,pts=D.filter(d=>d.v!=='na'&&d.r!=null);
   if(!pts.length){sc.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" font-size="14" fill="var(--mut)">5년 치 CSV가 있는 종목이 아직 없어요</text>`;return}
   const thr=MD[MODE].up,rs=pts.map(d=>d.r).sort((a,b)=>a-b),hi=rs[Math.floor(rs.length*.97)]??rs[rs.length-1];
   const x0=Math.min(-50,Math.floor(rs[0]/10)*10),x1=Math.max(100,Math.ceil(hi*1.08/10)*10),dmin=Math.min(-60,Math.floor(Math.min(...pts.map(d=>d.d))/15)*15);
@@ -234,7 +264,7 @@ function draw(){const W=sc.clientWidth,H=sc.clientHeight,nar=W<520,L=nar?30:48,R
   if(!nar)g+=D.filter(d=>d.v==='flag').map(d=>`<text x="${X(d.r)+8}" y="${Y(d.d)+4}" font-size="12" font-weight="600" fill="var(--ink)">${esc(d.t)}</text>`).join('');
   sc.innerHTML=g;
   const na=D.filter(d=>d.v==='na').length;$('nalg').textContent=na?`그래프에서 뺀 데이터 부족 ${na}개`:''}
-sc.addEventListener('mousemove',e=>{const c=e.target.closest('circle');if(!c){tip.style.display='none';return}const d=D[+c.dataset.i];tip.textContent=`${d.t} · ${MD[MODE].lab} ${pct(d.r)} · 고점 대비 ${pct(d.d)}`;tip.style.display='block';const r=sc.getBoundingClientRect(),x=e.clientX-r.left,tw=tip.offsetWidth;tip.style.left=Math.max(0,Math.min(r.width-tw,x-tw/2))+'px';tip.style.top=Math.max(0,e.clientY-r.top-36)+'px'});
+sc.addEventListener('mousemove',e=>{const c=e.target.closest('circle');if(!c){tip.style.display='none';return}const d=V()[+c.dataset.i];tip.textContent=`${d.t} · ${MD[MODE].lab} ${pct(d.r)} · 고점 대비 ${pct(d.d)}`;tip.style.display='block';const r=sc.getBoundingClientRect(),x=e.clientX-r.left,tw=tip.offsetWidth;tip.style.left=Math.max(0,Math.min(r.width-tw,x-tw/2))+'px';tip.style.top=Math.max(0,e.clientY-r.top-36)+'px'});
 sc.addEventListener('mouseleave',()=>tip.style.display='none');
 const ro=new ResizeObserver(draw);ro.observe(sc);
 
@@ -242,14 +272,14 @@ const ro=new ResizeObserver(draw);ro.observe(sc);
 let fv='all',sk='mc',sd=-1,sel=new Set();
 try{(JSON.parse(localStorage.getItem('sp_sel')||'[]')).forEach(t=>sel.add(t))}catch(e){}
 const VC=[['all','전체'],['upall','우상향 전체'],['flag','우상향·급락'],['up','우상향(급락 제외)'],['flat','약한 상승'],['down','하락'],['na','데이터 부족']];
-function chips(){$('vchips').innerHTML=VC.filter(([k])=>k!=='na'||D.some(x=>x.v==='na')).map(([k,l])=>`<button type="button" class="chip" data-v="${k}" aria-pressed="${k===fv}">${l} (${k==='all'?D.length:k==='upall'?D.filter(x=>x.v==='up'||x.v==='flag').length:D.filter(x=>x.v===k).length})</button>`).join('')}
+function chips(){const D=V();$('vchips').innerHTML=VC.filter(([k])=>k!=='na'||D.some(x=>x.v==='na')).map(([k,l])=>`<button type="button" class="chip" data-v="${k}" aria-pressed="${k===fv}">${l} (${k==='all'?D.length:k==='upall'?D.filter(x=>x.v==='up'||x.v==='flag').length:D.filter(x=>x.v===k).length})</button>`).join('')}
 chips();
-const secs=[...new Set(D.map(d=>d.s))].sort();$('sect').innerHTML='<option value="">모든 섹터</option>'+secs.map(s=>`<option>${esc(s)}</option>`).join('');
+const secs=Object.keys(SEC);$('sect').innerHTML='<option value="">모든 섹터</option>'+secs.map(s=>`<option>${esc(s)}</option>`).join('');
 function render(){$('pxh').textContent=U.isKrw()?'종가(₩)':'종가($)';$('pxh').title=U.isKrw()?`최신 환율 ${U.num(U.FX.rate,1)}원/$로 환산 · 아래 작은 글씨는 달러`:'';const q=$('q').value.trim().toLowerCase(),s=$('sect').value;
   try{localStorage.setItem('scr_cache',JSON.stringify({at:new Date().toISOString(),mode:MODE,v:Object.fromEntries(D.map(d=>[d.t.replace(/\./g,'-'),d.v]))}))}catch(e){}
-  let rows=D.filter(d=>(fv==='all'||(fv==='upall'?(d.v==='up'||d.v==='flag'):d.v===fv))&&(!s||d.s===s)&&(!q||d.t.toLowerCase().includes(q)||d.n.toLowerCase().includes(q)));
+  let rows=V().filter(d=>(fv==='all'||(fv==='upall'?(d.v==='up'||d.v==='flag'):d.v===fv))&&(!s||d.s===s)&&(!q||d.t.toLowerCase().includes(q)||d.n.toLowerCase().includes(q)));
   rows.sort((a,b)=>{const A=a[sk]??-1e9,B=b[sk]??-1e9;return (A<B?-1:A>B?1:0)*sd});
-  $('tb').innerHTML=rows.map(d=>`<tr data-go="${esc(d.t)}" title="${esc(d.t)} 상세 보기"><td><input type="checkbox" data-t="${esc(d.t)}" ${sel.has(d.t)?'checked':''} aria-label="${esc(d.t)} 선택"></td><td><button type="button" class="star${WL.includes(d.t)?' on':''}" data-star="${esc(d.t)}" aria-label="${esc(d.t)} 관심 종목" title="관심 종목">${WL.includes(d.t)?'★':'☆'}</button></td><td>${U.tk(d.t)}</td><td class="nm"><a href="stock.html?t=${encodeURIComponent(d.t)}" tabindex="-1">${esc(d.n)}</a></td><td>${esc(d.s)}</td><td class="n">${U.isKrw()?`${U.krw(d.p*U.FX.rate)}<small class="usd">${U.usdRaw(d.p)}</small>`:d.p.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}</td><td class="n${d.r<0?' neg':''}">${pct(d.r)}</td><td class="n${d.d!=null&&d.d<=-15?' neg':''}">${pct(d.d)}</td><td class="n">${esc(d.pk)}</td><td><span class="vd ${d.v}">${VL[d.v]}</span></td></tr>`).join('')||'<tr><td colspan="10">조건에 맞는 종목이 없어요.</td></tr>';
+  $('tb').innerHTML=rows.map(d=>`<tr data-go="${esc(d.t)}" title="${esc(d.t)} 상세 보기"><td><input type="checkbox" data-t="${esc(d.t)}" ${sel.has(d.t)?'checked':''} aria-label="${esc(d.t)} 선택"></td><td><button type="button" class="star${WL.includes(d.t)?' on':''}" data-star="${esc(d.t)}" aria-label="${esc(d.t)} 관심 종목" title="관심 종목">${WL.includes(d.t)?'★':'☆'}</button></td><td>${U.tk(d.t)}</td><td class="nm"><a href="stock.html?t=${encodeURIComponent(d.t)}" tabindex="-1">${esc(d.n)}</a></td><td>${esc(d.s)}</td><td class="n sx">${d.sr?d.sr+'위':'–'}${d.pos?`<small class="usd">수익률 ${d.pos}위</small>`:''}</td><td class="n sx ${d.rel==null?'':d.rel>0?'up':'neg'}">${d.rel==null?'–':(d.rel>0?'+':'')+d.rel.toFixed(1)+'%p'}</td><td class="n">${d.p==null?'–':U.isKrw()?`${U.krw(d.p*U.FX.rate)}<small class="usd">${U.usdRaw(d.p)}</small>`:d.p.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}</td><td class="n${d.r<0?' neg':''}">${pct(d.r)}</td><td class="n${d.d!=null&&d.d<=-15?' neg':''}">${pct(d.d)}</td><td class="n">${esc(d.pk)}</td><td><span class="vd ${d.v}">${VL[d.v]}</span></td></tr>`).join('')||'<tr><td colspan="12">조건에 맞는 종목이 없어요.</td></tr>';
   upd()}
 function upd(){$('selc').textContent=`선택한 종목 ${sel.size}개`;$('selt').textContent=[...sel].join(', ');try{localStorage.setItem('sp_sel',JSON.stringify([...sel]))}catch(e){}}
 $('vchips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;fv=b.dataset.v;document.querySelectorAll('#vchips .chip').forEach(c=>c.setAttribute('aria-pressed',c===b));render()});
@@ -267,12 +297,27 @@ $('send').addEventListener('click',()=>{if(!sel.size){$('selc').textContent='먼
 // ---------- 보관함(CSV, 구글 드라이브 공유 가능) 연동 ----------
 const clean=e=>String(e&&e.message||e).replace(/^Error invoking remote method '[^']+': (Error: )?/,'');
 const tOf=sym=>sym.replace(/\.US$/,'').replace('-','.');
-function refresh(){const n=recompute();header();renderCauses();chips();draw();render();if(n)sendFlags()}
+const VCOL={flag:'var(--acc)',up:'var(--up)',flat:'var(--fl)',down:'var(--fl)',na:'transparent'};
+let secPick='';
+function drawSecs(){if(SCOPE!=='sector')return;const L=MD[MODE].lab,srt=$('secsort').value;
+  const cards=Object.keys(SEC).map(s=>{const xs=D.filter(d=>d.sr&&d.s===s).sort((a,b)=>a.sr-b.sr),e=EX[s],ok=xs.filter(d=>d.r!=null);
+    return{s,xs,e,up:xs.filter(d=>d.v==='up'||d.v==='flag').length,fl:xs.filter(d=>d.v==='flag').length,strong:ok.filter(d=>d.rel>0).length,avg:ok.length?ok.reduce((a,d)=>a+d.r,0)/ok.length:null,ok:ok.length}});
+  cards.sort((a,b)=>srt==='name'?a.s.localeCompare(b.s,'ko'):srt==='up'?b.up-a.up:srt==='rel'?b.strong-a.strong:((b.e?b.e.r:-1e9)-(a.e?a.e.r:-1e9)));
+  $('secnote').textContent=`${L} 기준 · 구성 ${SEC_DATE} · 섹터 ETF 대비는 %p`;
+  $('secs').innerHTML=cards.map(c=>`<div class="sk" role="button" tabindex="0" data-sec="${esc(c.s)}" aria-pressed="${secPick===c.s}"><div class="sh"><b>${esc(c.s)}</b><span class="et">${ETF[c.s]} ${c.e?pct(c.e.r):'데이터 없음'}</span></div>
+    <div class="ss">우상향 ${c.up}/10${c.fl?` · <span style="color:var(--acc)">급락 ${c.fl}</span>`:''} · 평균 ${c.avg==null?'–':pct(c.avg)} · ETF보다 강함 ${c.strong}/${c.ok||10}</div>
+    <ol>${c.xs.map(d=>`<li><span class="i">${d.sr}</span><a class="tkn" href="stock.html?t=${encodeURIComponent(d.t)}" style="color:var(--ink);text-decoration:none"><span class="dt" style="background:${VCOL[d.v]};${d.v==='na'?'border:1px solid var(--mut)':''}"></span>${esc(d.t)}</a><span class="vd ${d.v}" style="font-size:12px">${d.v==='na'?'데이터 부족':VL[d.v]}</span><span class="r${d.r<0?' neg':''}">${pct(d.r)}</span><span class="x" style="color:${d.rel==null?'var(--mut)':d.rel>0?'var(--up)':'var(--down)'}">${d.rel==null?'–':(d.rel>0?'+':'')+d.rel.toFixed(0)+'%p'}</span></li>`).join('')}</ol></div>`).join('')}
+$('secs').addEventListener('click',e=>{if(e.target.closest('a'))return;const c=e.target.closest('[data-sec]');if(!c)return;secPick=secPick===c.dataset.sec?'':c.dataset.sec;$('sect').value=secPick;sk=secPick?'sr':sk;sd=secPick?1:sd;drawSecs();render();if(secPick)document.querySelector('#tb').closest('.card').scrollIntoView({behavior:'smooth',block:'start'})});
+$('secs').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){const c=e.target.closest('[data-sec]');if(c){e.preventDefault();c.click()}}});
+$('secsort').addEventListener('change',drawSecs);
+document.querySelector('.scopes').addEventListener('click',e=>{const b=e.target.closest('button[data-sc]');if(!b||b.dataset.sc===SCOPE)return;SCOPE=b.dataset.sc;try{localStorage.setItem('sp_scope',SCOPE)}catch(x){}secPick='';$('sect').value='';fv='all';refresh()});
+function refresh(){const n=recompute();header();drawSecs();renderCauses();chips();draw();render();if(n)sendFlags()}
 function absorb(res){let n=0;for(const r of res){if(r.rows&&r.rows.length){RAW.set(tOf(r.sym),r.rows);n++}}return n}
 let INFO=null;
 async function need(){INFO=await window.api.libInfo();const L=await window.api.libList();const have=new Map(L.map(x=>[tOf(x.sym),x]));
   const lim=isoMinus(INFO.minFrom,-30);
-  return D0.filter(d=>{const x=have.get(d.t);if(!x||!x.last||x.last<INFO.lastSession)return true;return MODE==='50m'&&x.first>lim}).map(d=>d.t)}
+  const old=t=>{const x=have.get(t);if(!x||!x.last||x.last<INFO.lastSession)return true;return MODE==='50m'&&x.first>lim};
+  return D0.map(d=>d.t).concat(Object.values(ETF)).filter(old)}
 async function setRecalcLabel(){try{const n=(await need()).length;const b=$('recalc');b.dataset.n=n;
   b.textContent=n?`${MODE==='50m'?'5년 치가 없거나 ':'보관함에 없거나 '}오래된 ${n}개 받기 (종목당 1회)`:'보관함이 모두 최신이에요';b.disabled=!n}catch(e){$('rst').textContent=clean(e)}}
 $('recalc').addEventListener('click',async()=>{
@@ -289,7 +334,7 @@ function confirmBox(){const b=$('recalc'),n=+b.dataset.n||D.length;if(b.dataset.
 document.querySelector('.modes').addEventListener('click',e=>{const b=e.target.closest('button[data-m]');if(!b||b.dataset.m===MODE)return;MODE=b.dataset.m;try{localStorage.setItem('sp_mode',MODE)}catch(x){}refresh();if(window.api)setRecalcLabel()});
 refresh();
 // 시작할 때: 보관함 CSV로 바로 계산 (요청 없음)
-(async()=>{if(!window.api){$('rst').textContent='데스크톱 앱에서는 보관함 CSV로 계산해요.';return}try{const res=await window.api.libLoad(D0.map(d=>d.t),{cacheOnly:true});const n=absorb(res);refresh();
+(async()=>{if(!window.api){$('rst').textContent='데스크톱 앱에서는 보관함 CSV로 계산해요.';return}try{const res=await window.api.libLoad(D0.map(d=>d.t).concat(Object.values(ETF)),{cacheOnly:true});const n=absorb(res);refresh();
   $('rst').textContent=n?`보관함 CSV ${n}개를 읽었어요.`:'보관함에 이 종목들의 CSV가 아직 없어요. 오른쪽 버튼으로 받아 주세요.';setRecalcLabel()}catch(e){$('rst').textContent=clean(e)}})();
 }
 </script>
