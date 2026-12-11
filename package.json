@@ -1,7 +1,7 @@
 {
   "name": "stock-paper-trader",
   "productName": "모의투자 백테스터",
-  "version": "0.2.36",
+  "version": "0.2.37",
   "description": "투자서 규칙 기반 종목 추천, S&P 500 우상향 스크리너, 모의투자 백테스터 (Windows 데스크톱 앱)",
   "main": "main.js",
   "author": "namogun80",

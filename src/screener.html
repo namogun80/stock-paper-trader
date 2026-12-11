@@ -44,13 +44,14 @@ a.pill{color:var(--ink);text-decoration:none}
 .chip{min-height:40px;padding:6px 12px;border-radius:99px;border:1px solid var(--line);background:var(--bg);font:inherit;font-size:14px;color:var(--ink);cursor:pointer}
 .modes{display:inline-flex;gap:4px;margin-right:6px}.scopes{display:inline-flex;gap:4px;margin-right:12px}
 table.scope-top .sx{display:none}td.sx.up{color:var(--up)}
-.secs{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.secs{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px}
 .sk{border:.5px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--bg);cursor:pointer;text-align:left}
 .sk:hover{border-color:var(--line2)}.sk[aria-pressed=true]{outline:2px solid var(--ink)}
 .sk .sh{display:flex;align-items:baseline;gap:6px}.sk .sh b{font-size:15px}.sk .sh .et{margin-left:auto;font-size:12px;color:var(--mut);white-space:nowrap}
 .sk .ss{font-size:12px;color:var(--mut);margin:2px 0 6px}
 .sk ol{list-style:none;margin:0;padding:0;font-size:13px;font-variant-numeric:tabular-nums}
-.sk li{display:grid;grid-template-columns:16px 66px 1fr 58px 56px;gap:4px;align-items:center;padding:1px 0;white-space:nowrap}
+.sk li{display:grid;grid-template-columns:16px 64px minmax(0,1fr) auto auto;column-gap:8px;align-items:center;padding:1px 0;white-space:nowrap}
+.sk li .vd{overflow:hidden;text-overflow:ellipsis;min-width:0}.sk li .x{min-width:48px}
 .sk li .i{color:var(--mut);font-size:11px}.sk li .r,.sk li .x{text-align:right}.sk li .dt{width:7px;height:7px;border-radius:50%;display:inline-block;margin-right:4px;vertical-align:1px}
 .sk li .tkn{font-weight:500}.vd.na{color:var(--mut);font-weight:400}
 .star{background:none;border:0;min-height:32px;min-width:32px;padding:0;font-size:17px;color:var(--mut);cursor:pointer}.star.on{color:#d4920a}
@@ -297,6 +298,8 @@ $('send').addEventListener('click',()=>{if(!sel.size){$('selc').textContent='먼
 // ---------- 보관함(CSV, 구글 드라이브 공유 가능) 연동 ----------
 const clean=e=>String(e&&e.message||e).replace(/^Error invoking remote method '[^']+': (Error: )?/,'');
 const tOf=sym=>sym.replace(/\.US$/,'').replace('-','.');
+const VS={up:'우상향',flag:'급락',flat:'약한 상승',down:'하락',na:'데이터 부족'};
+const cp=v=>v==null||!isFinite(v)?'–':(v>0?'+':'')+(Math.abs(v)>=100?Math.round(v).toLocaleString('en-US'):v.toFixed(1))+'%';
 const VCOL={flag:'var(--acc)',up:'var(--up)',flat:'var(--fl)',down:'var(--fl)',na:'transparent'};
 let secPick='';
 function drawSecs(){if(SCOPE!=='sector')return;const L=MD[MODE].lab,srt=$('secsort').value;
@@ -306,7 +309,7 @@ function drawSecs(){if(SCOPE!=='sector')return;const L=MD[MODE].lab,srt=$('secso
   $('secnote').textContent=`${L} 기준 · 구성 ${SEC_DATE} · 섹터 ETF 대비는 %p`;
   $('secs').innerHTML=cards.map(c=>`<div class="sk" role="button" tabindex="0" data-sec="${esc(c.s)}" aria-pressed="${secPick===c.s}"><div class="sh"><b>${esc(c.s)}</b><span class="et">${ETF[c.s]} ${c.e?pct(c.e.r):'데이터 없음'}</span></div>
     <div class="ss">우상향 ${c.up}/10${c.fl?` · <span style="color:var(--acc)">급락 ${c.fl}</span>`:''} · 평균 ${c.avg==null?'–':pct(c.avg)} · ETF보다 강함 ${c.strong}/${c.ok||10}</div>
-    <ol>${c.xs.map(d=>`<li><span class="i">${d.sr}</span><a class="tkn" href="stock.html?t=${encodeURIComponent(d.t)}" style="color:var(--ink);text-decoration:none"><span class="dt" style="background:${VCOL[d.v]};${d.v==='na'?'border:1px solid var(--mut)':''}"></span>${esc(d.t)}</a><span class="vd ${d.v}" style="font-size:12px">${d.v==='na'?'데이터 부족':VL[d.v]}</span><span class="r${d.r<0?' neg':''}">${pct(d.r)}</span><span class="x" style="color:${d.rel==null?'var(--mut)':d.rel>0?'var(--up)':'var(--down)'}">${d.rel==null?'–':(d.rel>0?'+':'')+d.rel.toFixed(0)+'%p'}</span></li>`).join('')}</ol></div>`).join('')}
+    <ol>${c.xs.map(d=>`<li><span class="i">${d.sr}</span><a class="tkn" href="stock.html?t=${encodeURIComponent(d.t)}" style="color:var(--ink);text-decoration:none"><span class="dt" style="background:${VCOL[d.v]};${d.v==='na'?'border:1px solid var(--mut)':''}"></span>${esc(d.t)}</a><span class="vd ${d.v}" style="font-size:12px" title="${esc(d.v==='na'?'데이터 부족':VL[d.v])}">${VS[d.v]||VL[d.v]}</span><span class="r${d.r<0?' neg':''}" title="${MD[MODE].lab} 수익률">${cp(d.r)}</span><span class="x" title="섹터 ETF 대비" style="color:${d.rel==null?'var(--mut)':d.rel>0?'var(--up)':'var(--down)'}">${d.rel==null?'–':(d.rel>0?'+':'')+Math.round(d.rel).toLocaleString('en-US')+'%p'}</span></li>`).join('')}</ol></div>`).join('')}
 $('secs').addEventListener('click',e=>{if(e.target.closest('a'))return;const c=e.target.closest('[data-sec]');if(!c)return;secPick=secPick===c.dataset.sec?'':c.dataset.sec;$('sect').value=secPick;sk=secPick?'sr':sk;sd=secPick?1:sd;drawSecs();render();if(secPick)document.querySelector('#tb').closest('.card').scrollIntoView({behavior:'smooth',block:'start'})});
 $('secs').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){const c=e.target.closest('[data-sec]');if(c){e.preventDefault();c.click()}}});
 $('secsort').addEventListener('change',drawSecs);
