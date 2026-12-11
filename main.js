@@ -501,6 +501,7 @@ function watchData() {
     const ex = R && R.length > 80 ? an.expect(R, P, st, amount) : null;
     const s = R && R.length >= 70 ? sig.signals(R.map((r) => ({ c: r.adj }))) : null;
     const why = s ? whyOf(R) : null;
+    const rb = R && R.length >= 70 ? sig.recent(R.map((r) => ({ c: r.adj })), P.sigDays || 3).map((x) => ({ st: x.st, ago: x.ago, date: R[x.i].date, close: R[x.i].close, next: R[x.i + 1] ? { date: R[x.i + 1].date, open: R[x.i + 1].open } : null })) : [];
     const h = H.by.get(t) || null, peek = company.peek(t);
     const stop = h && h.qty > 0 ? (h.stop ? { price: h.stop, method: 'manual' } : an.stopFor(h.avg, P, R)) : null;
     // 새로 산다면: 지금 종가 기준 손절선과 살 수량
@@ -511,7 +512,7 @@ function watchData() {
       paper: PA.map(({ a, h }) => { const x = h.get(t); return x ? { id: a.id, name: a.name, qty: x.qty, avg: x.avg, realized: x.realized, n: x.n } : null; }).filter(Boolean), chg: last && prev ? last.close / prev.close - 1 : null,
       late: last ? an.bizDaysBetween(last.date, store.lastSessionDate()) : null,
       expect: ex ? { from: ex.from, to: ex.to, strat: strip(ex[st]), hold: ex.hold, all: Object.fromEntries(['ma', 'rsi', 'bb', 'macd'].map((k) => [k, strip(ex[k])])) } : null,
-      signals: s, why, holding: h ? { qty: h.qty, avg: h.avg, realized: h.realized, n: h.n, reasons: h.reasons, since: h.since } : null,
+      signals: s, recentBuy: rb, why, holding: h ? { qty: h.qty, avg: h.avg, realized: h.realized, n: h.n, reasons: h.reasons, since: h.since } : null,
       unreal: h && h.qty > 0 && last ? (last.close - h.avg) * h.qty : null, stop, below: !!(stop && last && last.close < stop.price),
       sector: peek.sector, industry: peek.industry, line: peek.line, earn: earnSoon(peek, P), newBuy: nst ? { entry, stop: nst, size } : null,
       issues: R ? an.checkRows(R) : [], hasData: !!R

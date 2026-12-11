@@ -698,7 +698,16 @@ function boardRow(d){const R0=d.rows,n=R0.length;if(n<70)return null;const kx=kr
   const why={ma:`20일선 ${money(s20)} ${s20>s60?'>':'<'} 60일선 ${money(s60)}`,rsi:`RSI ${rv.toFixed(1)} (30 아래 매수, 70 위 매도)`,bb:`종가 ${money(c[n-1])} · 하단 ${money(bb.lo[n-1])} · 중심 ${money(bb.m[n-1])} · 상단 ${money(bb.u[n-1])}`,macd:`MACD ${mc[n-1].toFixed(2)} ${mc[n-1]>g[n-1]?'>':'<'} 시그널 ${g[n-1].toFixed(2)}`};
   const late=INFO&&R[n-1].d<INFO.lastSession?bizDays(R[n-1].d,INFO.lastSession):0;
   return{t:d.t,last:R[n-1],chg:c[n-1]/c[n-2]-1,sg,nb,ns,nh,sum,why,rsi:rv,late}}
-function drawBoard(){if(!data.length){$('sigs').innerHTML='';return}
+// 오늘 탭에 넘길 신호: 분석 대상 전체, 4개 전략(기본값) + 지금 고른 전략(내 설정값이 다를 때). 오늘 매수와 최근 3거래일 매수(아직 보유 중)
+function recentOf(T,days){if(!T.length||!T[T.length-1])return null;for(let k=1;k<=days;k++){const n=T.length-k;if(n<2)break;if(stateOf(T.slice(0,n))==='buy')return{i:n-1,ago:k}}return null}
+function saveSig(){try{const st=$('strat').value,P=params(),own=JSON.stringify(P)!==JSON.stringify(DEFP[st]),items=[];let last='';
+  for(const d of data){const R=d.rows,n=R.length;if(n<70)continue;if(R[n-1].d>last)last=R[n-1].d;
+    const runs=['ma','rsi','bb','macd'].map(k=>[k,DEFP[k],false]);if(own)runs.push([st,P,true]);
+    for(const [k,p,mine] of runs){const T=targets(R,k,p).T,s=stateOf(T);
+      if(s==='buy')items.push({t:d.t,st:k,mine,ago:0,date:R[n-1].d,close:R[n-1].c,last:R[n-1].c});
+      else{const x=recentOf(T,3);if(x)items.push({t:d.t,st:k,mine,ago:x.ago,date:R[x.i].d,close:R[x.i].c,next:R[x.i+1]?{date:R[x.i+1].d,open:R[x.i+1].o}:null,last:R[n-1].c})}}}
+  localStorage.setItem('bt_sig',JSON.stringify({at:new Date().toISOString(),last,scope:srcScope||'분석 대상',n:data.length,strat:st,own,items}))}catch(e){}}
+function drawBoard(){if(!data.length){$('sigs').innerHTML='';return}saveSig();
   const recV=new Map((REC.out||[]).map(o=>[o.x.t,o.v])),H=new Map((TR.holdings||[]).map(h=>[h.ticker,h]));
   const rows=data.map(boardRow).filter(Boolean).sort((a,b)=>(b.nb>0)-(a.nb>0)||(b.ns>0)-(a.ns>0)||(b.nh>0)-(a.nh>0)||(a.t<b.t?-1:1));
   const cb=rows.filter(r=>r.nb).length,cs=rows.filter(r=>r.ns).length,ch=rows.filter(r=>!r.nb&&!r.ns&&r.nh).length;
