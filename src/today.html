@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>오늘 · 모의투자 백테스터</title>
 <link rel="stylesheet" href="common.css">
-<style>.c.rb{color:var(--up);background:transparent;border:.5px solid var(--up)}.tsec+.tsec{margin-top:18px;padding-top:14px;border-top:.5px solid var(--line)}.tsh{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin-bottom:6px}.tsh h3{margin:0;font-size:16px;font-weight:500}.tsh .mut{font-size:12px}.tsh .tsc{margin-left:auto;font-size:13px}</style>
+<style>.c.ws{color:var(--down);background:transparent;border:.5px dashed var(--down)}.c.rb{color:var(--up);background:transparent;border:.5px solid var(--up)}.tsec+.tsec{margin-top:18px;padding-top:14px;border-top:.5px solid var(--line)}.tsh{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin-bottom:6px}.tsh h3{margin:0;font-size:16px;font-weight:500}.tsh .mut{font-size:12px}.tsh .tsc{margin-left:auto;font-size:13px}</style>
 </head>
 <body>
 <nav class="appnav" id="appnav" aria-label="화면 전환"></nav>
@@ -26,7 +26,7 @@
 {
 const U=window.U,$=id=>document.getElementById(id),esc=U.esc;
 let D=null;
-const ORD={stop:0,sell:1,buy:2,rbuy:3,earn:4,data:5,none:6};
+const ORD={stop:0,sell:1,buy:2,rbuy:3,wsell:4,earn:5,data:6,none:7};
 const BS=(()=>{try{return JSON.parse(localStorage.getItem('bt_sig')||'null')}catch(e){return null}})();
 const md=d=>d?d.slice(5).replace('-','/'):'';
 function actions(){
@@ -53,6 +53,8 @@ function actions(){
     if(r.late>=2)A.push({sec:'common',k:'data',t:r.ticker,tag:'<span class="c w">데이터</span>',txt:`<span class="st">마지막 데이터 ${r.last.date} · ${r.late}거래일 지남</span>`,btn:`<button type="button" class="sm" data-get="${esc(r.ticker)}">다시 받기</button>`});
     for(const i of (r.issues||[]).slice(-2))A.push({sec:'common',k:'data',t:r.ticker,tag:'<span class="c w">데이터</span>',txt:`<span class="st">${i.type==='jump'?`${i.date} 하루 ${U.pct(i.change,0)} 변동 · 분할 미반영 의심, 다시 받기 권장`:`${i.from} ~ ${i.date} 사이 ${i.days}거래일 빠짐`}</span>`,btn:`<button type="button" class="sm" data-get="${esc(r.ticker)}" data-force="1">다시 받기</button>`});
   }
+  {const WS=D.rows.filter(r=>r.watched&&r.signals&&!(r.holding&&r.holding.qty>0)&&!(r.paper||[]).some(x=>x.qty>0)).map(r=>({t:r.ticker,s:Object.entries(r.signals).filter(([,v])=>v==='sell').map(([k])=>U.STN[k])})).filter(x=>x.s.length);
+    if(WS.length)A.push({sec:'common',k:'wsell',t:'',n:WS.length,tag:'<span class="c ws">매도 신호 · 참고</span>',txt:`보유하지 않은 관심 종목 ${WS.length}개: ${WS.map(x=>`${U.tk(x.t)} <span class="mut">(${x.s.join('·')})</span>`).join(', ')} · 갖고 있지 않아서 할 일은 없어요. 이 종목을 사려던 참이었다면 전략은 지금 빠지라는 쪽이라 미루는 게 맞아요.`,btn:' '})}
   const l=D.kw&&D.kw.last;if(l&&l.mismatch)for(const m of l.mismatch)A.push({sec:'real',k:'data',t:m.ticker,tag:'<span class="c w">키움</span>',txt:`키움 잔고 ${U.qty(m.kiwoom)}가 앱 기록(${U.qty(m.app)})과 달라요`,btn:'<a href="watch.html#kwa"><button type="button" class="sm">관심 탭에서 맞추기</button></a>'});
   if(l&&l.added&&Date.now()-Date.parse(l.time)<86400000)A.push({sec:'real',k:'data',t:'키움',tag:'<span class="c watch">키움</span>',txt:`새 체결 ${l.added}건을 매매 기록에 자동으로 더했어요 (${l.time.slice(5,16).replace('T',' ')})`,btn:'<a href="watch.html#kwa"><button type="button" class="sm">보기</button></a>'});
   if(BS&&BS.items){const mine=new Set(D.rows.map(r=>r.ticker)),by=new Map();
@@ -66,10 +68,10 @@ function actions(){
 function render(){
   const A=actions(),P=D.prefs,w=D.twr,tx=D.tax;
   const n=k=>new Set(A.filter(a=>a.k===k).map(a=>a.t)).size,ns=(k,sec)=>new Set(A.filter(a=>a.k===k&&a.sec===sec).map(a=>a.t)).size;
-  const sb=D.rows.filter(r=>r.signals&&Object.values(r.signals).includes('buy')).length,ss=D.rows.filter(r=>r.signals&&Object.values(r.signals).includes('sell')).length;
+  const sb=new Set(A.filter(a=>a.k==='buy'&&a.sec!=='bt').map(a=>a.t)).size,ss=n('sell'),wsN=(A.find(a=>a.k==='wsell')||{}).n||0;
   $('kpi').innerHTML=[
     ['손절선 아래',`<b class="${n('stop')?'dn':''}">${n('stop')}종목</b><small>실전 ${ns('stop','real')} · 모의 ${ns('stop','paper')}</small>`],
-    ['새 신호',`<b>매수 ${sb} · 매도 ${ss}</b><small>최근 매수 ${ns('rbuy','common')} · 관심 밖 ${new Set(A.filter(a=>a.sec==='bt').map(a=>a.t)).size} · 보유 매도 실전 ${ns('sell','real')}·모의 ${ns('sell','paper')}</small>`],
+    ['새 신호',`<b>매수 ${sb} · 매도 ${ss}</b><small>매도는 보유 종목만 (실전 ${ns('sell','real')} · 모의 ${ns('sell','paper')})${wsN?` · 안 가진 관심 종목 매도 ${wsN}`:''} · 최근 매수 ${ns('rbuy','common')} · 관심 밖 ${new Set(A.filter(a=>a.sec==='bt').map(a=>a.t)).size}</small>`],
     ['실적 발표 임박',`<b>${n('earn')}종목</b>`],
     [`내 계좌 vs ${esc(P.benchmark)}`,w?`<b class="${U.cls(w.mine-w.bench)}">${U.sgn(w.mine-w.bench,x=>(x*100).toFixed(1)+'%p')}</b><small>${U.pct(w.mine)} vs ${U.pct(w.bench)}</small>`:'<b>–</b><small>실제 매매 기록이 생기면 계산해요</small>'],
     [`${tx.year}년 예상 세금`,`<b>${U.krw(tx.tax)}</b><small>${tx.missingFx?'환율 없는 매도 '+tx.missingFx+'건 제외':'공제까지 '+U.krw(tx.left)+' 남음'}</small>`]
@@ -79,10 +81,10 @@ function render(){
   if(!D.rows.length){$('acts').innerHTML='<div class="empty">관심 종목이 아직 없어요. <a href="watch.html">관심 탭</a>에서 종목을 추가하거나, 추천·스크리너의 ☆를 눌러 주세요.</div>';return}
   const bsd=BS?`${esc(BS.scope)} ${BS.n}종목 · ${BS.last} 종가 기준 · 백테스터를 열 때 갱신`+(BS.last<D.lastSession?' <span class="dn">· 최신 아님, 백테스터를 한 번 열어 주세요</span>':''):'백테스터 탭을 한 번 열면 그 분석 대상의 신호가 여기 나와요';
   const SEC=[['real','실전 매매 · 키움','키움 계좌에 실제로 가진 종목과 키움 동기화'],['paper','모의 매매','모의 계좌에서 가진 종목 (계좌 이름 표시)'],['common','새 매수 후보 · 관심 종목','아직 어느 계좌에도 없는 관심 종목의 오늘 매수 신호와 최근 '+(P.sigDays||3)+'거래일 안의 매수 신호, 데이터 상태'],['bt','백테스터 신호 · 관심 밖',bsd]];
-  const row=a=>`<tr><td>${a.t==='키움'?'–':U.tk(a.t)}</td><td>${a.tag}</td><td class="w">${a.txt}</td><td class="n">${a.btn||`<a href="stock.html?t=${encodeURIComponent(a.t)}"><button type="button" class="sm">상세 ↗</button></a>`}</td></tr>`;
+  const row=a=>`<tr><td>${a.k==='wsell'?'관심':a.t==='키움'?'–':U.tk(a.t)}</td><td>${a.tag}</td><td class="w">${a.txt}</td><td class="n">${a.btn||`<a href="stock.html?t=${encodeURIComponent(a.t)}"><button type="button" class="sm">상세 ↗</button></a>`}</td></tr>`;
   const hasPaper=D.rows.some(r=>(r.paper||[]).some(x=>x.qty>0))||(D.accounts||[]).length>0;
   $('acts').innerHTML=SEC.filter(([k])=>k!=='paper'||hasPaper).map(([k,t,d])=>{const L=A.filter(a=>a.sec===k),c=x=>new Set(L.filter(a=>a.k===x).map(a=>a.t)).size;
-    const sm=[c('stop')?`<span class="dn">손절 ${c('stop')}</span>`:'',c('sell')?`매도 ${c('sell')}`:'',c('buy')?`매수 ${c('buy')}`:'',c('rbuy')?`최근 매수 ${c('rbuy')}`:'',c('earn')?`실적 ${c('earn')}`:''].filter(Boolean).join(' · ');
+    const sm=[c('stop')?`<span class="dn">손절 ${c('stop')}</span>`:'',c('sell')?`매도 ${c('sell')}`:'',c('buy')?`매수 ${c('buy')}`:'',c('rbuy')?`최근 매수 ${c('rbuy')}`:'',c('wsell')?`매도 참고 ${L.find(a=>a.k==='wsell').n}`:'',c('earn')?`실적 ${c('earn')}`:''].filter(Boolean).join(' · ');
     return`<section class="tsec"><div class="tsh"><h3>${t}</h3><span class="mut">${d}</span><span class="tsc">${L.length?sm||`${L.length}건`:'할 일 없음'}</span></div>${L.length?`<table class="t"><thead><tr><th>종목</th><th>무엇</th><th>내용</th><th></th></tr></thead><tbody>${L.map(row).join('')}</tbody></table>`:`<p class="mut" style="margin:6px 0 0;font-size:13px">${k==='real'?'실전 계좌는 오늘 손절·매도 신호·실적 발표가 없어요.':k==='paper'?'모의 계좌는 오늘 손절·매도 신호·실적 발표가 없어요.':k==='bt'?(BS?'관심 밖 종목에서는 오늘·최근 매수 신호가 없어요.':'아직 백테스터 신호가 없어요.'):'새 매수 신호나 데이터 문제가 없어요.'}</p>`}</section>`}).join('');
 }
 async function load(){try{D=await window.api.anWatch();render()}catch(e){$('err').textContent=U.clean(e)}}
