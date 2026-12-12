@@ -83,6 +83,9 @@ details summary{cursor:pointer;font-size:14px;color:var(--mut);min-height:32px}
 .rsum .hot b{color:var(--buy)}
 .rbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
 .rbar .rf{min-height:38px;padding:6px 12px;border-radius:99px;font-size:14px}.rbar .rf[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.head2 .rfold{margin-left:auto;min-height:34px;padding:4px 12px;border-radius:99px;font-size:13px;white-space:nowrap}
+.rmini{font-size:14px;color:var(--mut);margin-left:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.rmini b{color:var(--ink);font-weight:500}.rmini .rk{color:var(--up)}
+#rmore{text-align:center;margin-top:8px}#rmore button{min-height:36px;padding:4px 16px;border-radius:99px;font-size:14px}
 .rbar input{width:150px;min-height:38px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;font-size:15px}
 .rleg{margin-left:auto;font-size:12px;color:var(--mut);display:flex;gap:6px;align-items:center}
 .dt{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:2px;vertical-align:middle}.dt.y{background:var(--buy)}.dt.n{background:var(--line)}.dt.u{border:1.5px solid var(--mut);width:9px;height:9px}
@@ -187,7 +190,8 @@ input[type=checkbox],input[type=radio]{border:0!important;accent-color:var(--lin
 </div>
 <div class="band" style="padding-top:0">
   <div class="card" id="rec">
-    <div class="head2"><h2>추천 종목</h2></div>
+    <div class="head2"><h2>추천 종목</h2><span class="rmini" id="rmini" hidden></span><button type="button" class="rfold" id="rfold" aria-expanded="true" aria-controls="recbody">▲ 접기</button></div>
+    <div id="recbody">
     <details class="bkbox" id="bkbox"><summary><span class="mut">종목 선정 기준</span> <b id="bksum"></b> <span class="mut" id="bkrule"></span><span class="bkchg">바꾸기</span></summary>
       <div class="bkpanel"><div class="bktop"><span class="mut" style="font-size:13px">대가 선택 (눌러서 켜기/끄기 · 여러 명 가능)</span><span class="bkbtn"><button type="button" id="bkall">모두 선택</button><button type="button" id="bknone">모두 해제</button><button type="button" id="bkhide">▲ 목록 숨기기</button></span></div>
       <div class="bookpick" id="books" role="group" aria-label="추천에 쓸 책 선택 (여러 권 가능)"></div>
@@ -198,7 +202,9 @@ input[type=checkbox],input[type=radio]{border:0!important;accent-color:var(--lin
       <span class="rleg"><i class="dt y"></i>통과 <i class="dt n"></i>탈락 <i class="dt u"></i>판단 불가</span></div>
     <div class="rbar" id="secf"></div>
     <div class="scroll" style="max-height:none"><div id="recs"></div></div>
+    <div id="rmore"></div>
     <p class="note" id="recnote"></p>
+    </div>
     <button type="button" id="soloback" hidden style="margin-top:8px"></button>
   </div>
 </div>
@@ -503,6 +509,8 @@ let REC={out:[],books:[]},recF='main',openRec=new Set(),fullData=null;
 try{const f=localStorage.getItem('bt_recf');if(f==='all'||f==='main')recF=f}catch(e){}
 const dots=z=>z.r.map(([,v])=>`<i class="dt ${v==null?'u':v?'y':'n'}"></i>`).join('');
 let PEEK={},SECF='';
+const RLIM=10;let recFold=false,recMore=false;try{recFold=localStorage.getItem('bt_recfold')==='1'}catch(e){}
+function foldApply(){$('recbody').hidden=recFold;$('rmini').hidden=!recFold;$('rfold').textContent=recFold?'▼ 펼치기':'▲ 접기';$('rfold').setAttribute('aria-expanded',!recFold)}
 async function loadPeek(){if(!window.api||!REC.out.length)return;try{const L=await window.api.coPeek(REC.out.map(o=>o.x.t));PEEK=Object.fromEntries(L.map(x=>[x.ticker.replace(/\./g,'-'),x]));drawRec();drawGroups()}catch(e){}}
 function drawRec(){const {out,books}=REC,q=($('rq').value||'').trim().toUpperCase();
   const cnt=k=>out.filter(o=>o.v[1]===k).length,weak=out.filter(o=>o.known<o.total/2).length;
@@ -510,7 +518,11 @@ function drawRec(){const {out,books}=REC,q=($('rq').value||'').trim().toUpperCas
   document.querySelectorAll('.rbar .rf').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f===recF));
   const secs={};out.forEach(o=>{const s=(PEEK[o.x.t]||{}).sector;if(s)secs[s]=(secs[s]||0)+1});
   $('secf').innerHTML=Object.keys(secs).length?`<span class="note" style="margin:0 4px 0 0">분야</span><button type="button" class="rf" data-sec="" aria-pressed="${!SECF}">전체</button>`+Object.entries(secs).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<button type="button" class="rf" data-sec="${esc(k)}" aria-pressed="${SECF===k}">${esc(k)} ${v}</button>`).join(''):'';
-  const rows=out.map((o,k)=>({o,k})).filter(({o})=>(recF==='all'||o.v[1]==='rec'||o.v[1]==='watch')&&(!q||o.x.t.toUpperCase().includes(q))&&(!SECF||(PEEK[o.x.t]||{}).sector===SECF));
+  const rows0=out.map((o,k)=>({o,k})).filter(({o})=>(recF==='all'||o.v[1]==='rec'||o.v[1]==='watch')&&(!q||o.x.t.toUpperCase().includes(q))&&(!SECF||(PEEK[o.x.t]||{}).sector===SECF));
+  const top=out.filter(o=>o.v[1]==='rec').slice(0,5).map(o=>o.x.t);
+  $('rmini').innerHTML=`추천 <b class="rk">${cnt('rec')}</b> · 관심 <b>${cnt('watch')}</b>${top.length?` · ${top.map(esc).join(', ')}${cnt('rec')>top.length?' 등':''}`:''}`;foldApply();
+  const many=rows0.length>RLIM+2&&!q,rows=many&&!recMore?rows0.slice(0,RLIM):rows0;
+  $('rmore').innerHTML=many?`<button type="button" id="rmorebtn">${recMore?'▲ 상위 '+RLIM+'개만 보기':`▼ 나머지 ${rows0.length-RLIM}개 더 보기`}</button>`:'';
   if(!rows.length){$('recs').innerHTML=`<p class="note">${out.length?(recF==='main'?'추천·관심 종목이 없어요. ‘전체’를 눌러 모든 종목을 보세요.':'검색과 맞는 종목이 없어요.'):''}</p>`;return}
   const sh=b=>b.a.split(' ').slice(-1)[0];
   $('recs').innerHTML=`<table class="rtab"><thead><tr><th></th><th>순위</th><th>종목</th><th>분야</th><th>판정</th><th>통과율</th>${books.map(b=>`<th title="${esc(b.a)} 『${esc(b.t)}』">${esc(sh(b))}</th>`).join('')}<th></th></tr></thead><tbody>`+
@@ -553,6 +565,9 @@ $('tsel').addEventListener('change',drawPx);
 $('books').addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(!b)return;const id=b.dataset.id;selBooks.has(id)?selBooks.delete(id):selBooks.add(id);b.setAttribute('aria-pressed',selBooks.has(id));saveBooks();renderRec()});
 document.querySelector('.rbar').addEventListener('click',e=>{const b=e.target.closest('.rf');if(!b)return;recF=b.dataset.f;try{localStorage.setItem('bt_recf',recF)}catch(x){}drawRec()});
 $('rq').addEventListener('input',drawRec);
+$('rfold').addEventListener('click',()=>{recFold=!recFold;try{localStorage.setItem('bt_recfold',recFold?'1':'0')}catch(x){}foldApply();if(recFold)$('rec').scrollIntoView({block:'nearest'})});
+$('rmore').addEventListener('click',e=>{if(!e.target.closest('#rmorebtn'))return;const was=recMore;recMore=!recMore;drawRec();if(was)$('rec').scrollIntoView({block:'start'})});
+foldApply();
 $('secf').addEventListener('click',e=>{const b=e.target.closest('button[data-sec]');if(!b)return;SECF=b.dataset.sec;drawRec()});
 function toggleRow(t){openRec.has(t)?openRec.delete(t):openRec.add(t);drawRec()}
 $('recs').addEventListener('click',e=>{if(starClick(e))return;const a=e.target.closest('button[data-act]');
