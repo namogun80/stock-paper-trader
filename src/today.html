@@ -55,7 +55,7 @@ function actions(){
   }
   {const WS=D.rows.filter(r=>r.watched&&r.signals&&!(r.holding&&r.holding.qty>0)&&!(r.paper||[]).some(x=>x.qty>0)).map(r=>({t:r.ticker,s:Object.entries(r.signals).filter(([,v])=>v==='sell').map(([k])=>U.STN[k])})).filter(x=>x.s.length);
     if(WS.length)A.push({sec:'common',k:'wsell',t:'',n:WS.length,tag:'<span class="c ws">매도 신호 · 참고</span>',txt:`보유하지 않은 관심 종목 ${WS.length}개: ${WS.map(x=>`${U.tk(x.t)} <span class="mut">(${x.s.join('·')})</span>`).join(', ')} · 갖고 있지 않아서 할 일은 없어요. 이 종목을 사려던 참이었다면 전략은 지금 빠지라는 쪽이라 미루는 게 맞아요.`,btn:' '})}
-  const l=D.kw&&D.kw.last;if(l&&l.mismatch)for(const m of l.mismatch)A.push({sec:'real',k:'data',t:m.ticker,tag:'<span class="c w">키움</span>',txt:`키움 잔고 ${U.qty(m.kiwoom)}가 앱 기록(${U.qty(m.app)})과 달라요`,btn:'<a href="watch.html#kwa"><button type="button" class="sm">관심 탭에서 맞추기</button></a>'});
+  const l=D.kw&&D.kw.last;if(l&&l.mismatch)for(const m of U.kwMis(l))A.push({sec:'real',k:'data',t:m.ticker,tag:'<span class="c w">키움</span>',txt:`키움 잔고 ${U.qty(m.kiwoom)}가 앱 기록(${U.qty(m.app)})과 달라요`,btn:'<a href="watch.html#kwa"><button type="button" class="sm">관심 탭에서 맞추기</button></a>'});
   if(l&&l.added&&Date.now()-Date.parse(l.time)<86400000)A.push({sec:'real',k:'data',t:'키움',tag:'<span class="c watch">키움</span>',txt:`새 체결 ${l.added}건을 매매 기록에 자동으로 더했어요 (${l.time.slice(5,16).replace('T',' ')})`,btn:'<a href="watch.html#kwa"><button type="button" class="sm">보기</button></a>'});
   if(BS&&BS.items){const mine=new Set(D.rows.map(r=>r.ticker)),by=new Map();
     for(const x of BS.items){if(mine.has(x.t))continue;(by.get(x.t)||by.set(x.t,[]).get(x.t)).push(x)}

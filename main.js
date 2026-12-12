@@ -746,7 +746,7 @@ async function kwSync(full) {
     const mine = new Map([...tradesLib.holdings(readTrades()).by.values()].map((h) => [h.ticker, h.qty]));
     for (const t of new Set([...Object.keys(bal), ...mine.keys()])) {
       const a = +(mine.get(t) || 0).toFixed(6), k = +((bal[t] && bal[t].qty) || 0).toFixed(6);
-      if (Math.abs(a - k) > 1e-6) mismatch.push({ ticker: t, app: a, kiwoom: k, avg: bal[t] ? bal[t].avg : null });
+      if (Math.abs(a - k) > 1e-6) mismatch.push({ ticker: t, app: a, kiwoom: k, avg: bal[t] ? bal[t].avg : null, frac: a > k && a - k < 1 && Math.floor(a + 1e-9) === Math.round(k) });
     }
   } catch (e) { mismatch = null; }
   const c2 = readCfg(); c2.kwPending = pending; c2.kwLast = { time: new Date().toISOString(), from, to: today, added: add.length, addedList: add.slice(-20).map((t) => ({ date: t.date, ticker: t.ticker, side: t.side, qty: t.qty, price: t.price, fee: t.fee, fx: t.fx })), skipped: r.skipped.slice(0, 20), raw: r.raw, mismatch, balanceOk: !!bal }; writeCfg(c2);
