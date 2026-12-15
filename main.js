@@ -162,6 +162,7 @@ async function yahooDaily(sym, from) {
   }
   throw lastErr;
 }
+const eodTried = new Set();
 const eodDaily = (sym, from) => eodGet('/eod/' + encodeURIComponent(sym), { period: 'd', from, order: 'a' });
 const FX_SYM = 'USDKRW.FX';
 async function fetchDaily(sym, from) {
@@ -173,7 +174,18 @@ async function fetchDaily(sym, from) {
     }
   }
   if (settings().source === 'yahoo') {
-    try { return { rows: await yahooDaily(sym, from), src: 'yahoo' }; } catch (e) {
+    let yr = null;
+    try { yr = await yahooDaily(sym, from); } catch (e) { yr = e; }
+    if (Array.isArray(yr)) {
+      const want = store.lastSessionDate(), got = yr.length ? yr[yr.length - 1].date : '';
+      const k = sym + '|' + want;
+      if (got < want && readKey() && !eodTried.has(k)) {
+        eodTried.add(k);
+        try { const er = await eodDaily(sym, from); if (Array.isArray(er) && er.length && er[er.length - 1].date > got) return { rows: er, src: 'eodhd' }; } catch (x) { /* EODHD도 없으면 Yahoo 결과로 */ }
+      }
+      return { rows: yr, src: 'yahoo' };
+    }
+    try { throw yr; } catch (e) {
       if (!readKey()) { const err = new Error('Yahoo 실패(' + e.message + '), EODHD 키도 없어요'); err.src = 'yahoo'; throw err; }
       try { return { rows: await eodDaily(sym, from), src: 'eodhd' }; } catch (e2) { const err = new Error('Yahoo 실패(' + e.message + '), EODHD 실패(' + e2.message + ')'); err.src = 'eodhd'; throw err; }
     }
@@ -893,7 +905,7 @@ async function autoRefresh(manual) {
       for (let i = 0; i < stale.length; i++) {
         setStatus({ state: 'running', session: last, i: i + 1, n: stale.length, sym: stale[i] });
         try {
-          const r = await store.ensure(dir, stale[i], fetchDaily, { historyDays: Math.round(settings().years * 365.25) });
+          const r = await store.ensure(dir, stale[i], fetchDaily, { force: !!manual, historyDays: Math.round(settings().years * 365.25) });
           if (r.calls) { if (r.src === 'eodhd') e++; else y++; }
           if (r.status === 'stale') fails.push(stale[i]); else { ok++; if (['created', 'updated', 'extended'].includes(r.status)) changed.push(stale[i]); }
         } catch (err) { fails.push(stale[i]); }

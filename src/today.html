@@ -86,7 +86,7 @@ function render(){
     [`${tx.year}년 예상 세금`,`<b>${U.krw(tx.tax)}</b><small>${tx.missingFx?'환율 없는 매도 '+tx.missingFx+'건 제외':'공제까지 '+U.krw(tx.left)+' 남음'}</small>`]
   ].map(([l,v])=>`<div class="m"><span>${l}</span>${v}</div>`).join('');
   const last=D.rows.reduce((m,r)=>r.last&&r.last.date>m?r.last.date:m,'');
-  $('sub').textContent=`${last?last+' 종가 기준 · ':''}관심·보유 ${D.rows.length}종목${D.backupAt?' · 백업 '+D.backupAt.time.slice(5,16).replace('T',' '):''}`;
+  $('sub').textContent=`${last?last+' 종가 기준 · ':''}관심·보유 ${D.rows.length}종목${D.backupAt?' · 백업 '+(t=>{const d=new Date(t),p=x=>String(x).padStart(2,'0');return isNaN(d)?String(t).slice(5,16).replace('T',' '):`${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`})(D.backupAt.time):''}`;
   if(!D.rows.length){$('acts').innerHTML='<div class="empty">관심 종목이 아직 없어요. <a href="watch.html">관심 탭</a>에서 종목을 추가하거나, 추천·스크리너의 ☆를 눌러 주세요.</div>';return}
   const bsd=BS?`${esc(BS.scope)} ${BS.n}종목 · ${BS.last} 종가 기준 · 백테스터를 열 때 갱신`+(BS.last<D.lastSession?' <span class="dn">· 최신 아님, 백테스터를 한 번 열어 주세요</span>':''):'백테스터 탭을 한 번 열면 그 분석 대상의 신호가 여기 나와요';
   const SEC=[['real','실전 매매 · 키움','키움 계좌에 실제로 가진 종목과 키움 동기화'],['paper','모의 매매','모의 계좌에서 가진 종목 (계좌 이름 표시)'],['common','새 매수 후보 · 관심 종목','아직 어느 계좌에도 없는 관심 종목의 오늘 매수 신호와 최근 '+(P.sigDays||3)+'거래일 안의 매수 신호, 데이터 상태'],['bt','백테스터 신호 · 관심 밖',bsd]];
