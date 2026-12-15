@@ -197,8 +197,9 @@ function drawDet(){
   const pos=x.hi52>x.lo52?(x.last-x.lo52)/(x.hi52-x.lo52):0.5;
   const above=(m)=>m==null?null:x.last>m;
   const cr=corr(x,cmp);
+  const dd=ddOk(x)?U.dd(V.d,V.c):null;
   $('det').hidden=false;
-  $('det').innerHTML=`<div class="row" style="align-items:baseline;gap:8px 14px"><h3 style="margin:0">${esc(x.name)} <span class="mut" style="font-size:13px;font-weight:400">${esc(x.sym||'')}</span></h3><span style="font-size:20px;font-weight:500">${fmt(u,x.last)} <span class="${U.cls(chgV(x))}" style="font-size:13px;font-weight:400">${chgTxt(x)} 1개월</span></span>${tag(x.state)}
+  $('det').innerHTML=`<div class="row" style="align-items:baseline;gap:8px 14px"><h3 style="margin:0">${esc(x.name)} <span class="mut" style="font-size:13px;font-weight:400">${esc(x.sym||'')}</span></h3><span style="font-size:20px;font-weight:500">${fmt(u,x.last)} <span class="${U.cls(chgV(x))}" style="font-size:13px;font-weight:400">${chgTxt(x)} 1개월${dd?` · 1년 고점 대비 ${U.chg(dd.pct)}`:''}</span></span>${tag(x.state)}
       <span class="seg" style="margin-left:auto">${Object.entries(PER).map(([k,[l]])=>`<button type="button" class="sm" data-per="${k}" aria-pressed="${per===k}">${l}</button>`).join('')}<button type="button" class="sm" data-close aria-label="닫기">✕</button></span></div>
     <div class="tools"><span><span class="lgd" style="border-top:2px solid var(--ink)"></span>${esc(x.name)}</span>
       <label><span class="lgd" style="border-top:1px dashed var(--mut)"></span>비교 <select id="cmp"><option value="">없음</option>${CMP.map(([t,l])=>`<option value="${t}"${t===cmp?' selected':''}>${esc(l)}</option>`).join('')}</select></label>
@@ -208,12 +209,15 @@ function drawDet(){
     <div id="chart"><div id="tipc"></div></div>
     <div class="metrics" style="margin-top:10px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">
       <div class="m"><span>1년 범위에서 지금 위치</span><b style="font-size:15px">${fmt(u,x.lo52)} ~ ${fmt(u,x.hi52)}</b><div class="pos"><span style="left:${Math.min(98,Math.max(0,pos*100)).toFixed(0)}%"></span></div><small>${pos>.8?'최고가 근처':pos<.2?'최저가 근처':pos>.55?'가운데보다 위':pos<.45?'가운데보다 아래':'가운데쯤'} (${Math.round(pos*100)}% 위치)</small></div>
+      ${dd?`<div class="m"><span>고점 대비 · 1년</span><b style="font-size:15px">${U.pct(dd.pct)} · ${dd.stage}</b><small>1년 최고 ${fmt(u,dd.hi)} (${esc(dd.hiDate)}, ${U.ddDays(dd.days)})${dd.pct<0?` · 고점 회복까지 ${U.pct(dd.need)}`:''}${dd.hiAll!=null?`<br>5년 최고 ${fmt(u,dd.hiAll)} (${esc(dd.hiAllDate)}) 대비 ${U.pct(dd.pctAll)}`:''}</small></div>`:''}
       <div class="m"><span>추세</span><b style="font-size:15px">${x.ma200==null?'200일 데이터 부족':above(x.ma50)&&above(x.ma200)?'50일·200일 평균 위':!above(x.ma50)&&!above(x.ma200)?'50일·200일 평균 아래':above(x.ma200)?'200일 평균 위 · 50일 아래':'50일 위 · 200일 평균 아래'}</b><small>50일 ${fmt(u,x.ma50)} · 200일 ${fmt(u,x.ma200)}${x.ma50&&x.ma200?(x.ma50>x.ma200?' · 상승 추세':' · 하락 추세'):''}</small></div>
       <div class="m"><span>${x.state==='info'?'판단에 쓰지 않아요':`왜 ‘${ST[x.state][0]}’인가`}</span><b style="font-size:14px;font-weight:400;line-height:1.5">${esc(x.why)}</b><small>기준: ${esc(x.crit)}${x.krw&&x.state!=='info'?' (달러 가격 기준)':''}</small></div>
       <div class="m"><span>비교 종목과 같이 움직였나</span><b style="font-size:15px">${cmp&&cr!=null?`${esc(cmp)}와 상관 ${cr.toFixed(2)}`:'–'}</b><small>${cmp&&cr!=null?`최근 1년 일별 ${x.diff?'변화':'수익률'} 기준 · ${cr>=.5?'꽤 같이 움직여요':cr>=.2?'조금 같이 움직여요':cr>-.2?'거의 따로 움직여요':'반대로 움직이는 편이에요'}`:'비교 종목을 고르면 보여요'}</small></div></div>
     <div class="row nl" style="margin-top:10px;font-size:14px;align-items:center"><b style="font-weight:500;margin-right:6px">관련 노트</b>${nts.length?nts.map(n=>`<a href="notes.html?id=${encodeURIComponent(n.id)}">${esc(n.title)} ›</a>`).join(''):'<span class="mut">아직 없어요</span>'}<a href="notes.html?new=1&link=${encodeURIComponent((x.keys||[])[0]||x.sym||'')}&tag=${encodeURIComponent('거시')}" style="margin-left:auto;margin-right:0"><button type="button" class="sm">+ 이 지표로 노트 쓰기</button></a></div>`;
   drawChart(x,V);
 }
+// 금리·스프레드·비율 지표는 '고점'이 의미가 없어서 고점 대비를 보여 주지 않아요
+const ddOk=x=>!x.diff&&!['ratio','pct','pp'].includes(x.unit);
 function maArr(c,n){const o=new Array(c.length).fill(null);let s=0;for(let i=0;i<c.length;i++){s+=c[i];if(i>=n)s-=c[i-n];if(i>=n-1)o[i]=s/n}return o}
 function drawChart(x,V){
   V=V||view(x);const s=V,N=s.d.length,last=s.d[N-1],from=addD(last,-PER[per][1]);

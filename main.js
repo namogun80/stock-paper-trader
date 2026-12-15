@@ -656,7 +656,7 @@ ipcMain.handle('an:stock', (_e, t) => {
   const bR = readRows(P.benchmark);
   return {
     ticker: tk, prefs: P, amount, strategy: it.strategy || P.strategy, watched: W.tickers.includes(tk), hasData: !!R,
-    rows: R ? an.adjRows(R.slice(-760)) : [], bench: bR ? bR.slice(-760).map((r) => ({ d: r.date, c: r.adj })) : [],
+    rows: R ? an.adjRows(R.slice(-760)) : [], hist5: R ? { d: R.slice(-1300).map((r) => r.date), c: R.slice(-1300).map((r) => r.adj) } : null, bench: bR ? bR.slice(-760).map((r) => ({ d: r.date, c: r.adj })) : [],
     last, prev: R && R.length > 1 ? R[R.length - 2] : null, signals: R && R.length >= 70 ? sig.signals(R.map((r) => ({ c: r.adj }))) : null,
     expect: ex ? { from: ex.from, to: ex.to, hold: ex.hold, all: Object.fromEntries(['ma', 'rsi', 'bb', 'macd'].map((k) => [k, strip(ex[k])])) } : null,
     trades: trs, holding: H, stop, newStop: nst, budget,

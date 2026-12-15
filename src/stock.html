@@ -77,14 +77,16 @@ async function load(){
   render();loadCo(false);fxFill()}
 function render(){
   const P=D.prefs,l=D.last,h=D.holding,held=h&&h.qty>0;
+  const H5=D.hist5||{d:D.rows.map(r=>r.d),c:D.rows.map(r=>r.c)},dd=U.dd(H5.d,H5.c);
   $('tkr').textContent=T;$('nm').textContent=CO?CO.name:'';
-  $('px').innerHTML=l?`${U.usd(l.close)} <span class="${U.cls(D.prev?l.close/D.prev.close-1:null)}">${D.prev?U.chg(l.close/D.prev.close-1):''}</span> <small class="mut">${esc(l.date)} 종가</small>`:'<span class="mut">데이터 없음</span>';
+  $('px').innerHTML=l?`${U.usd(l.close)} <span class="${U.cls(D.prev?l.close/D.prev.close-1:null)}">${D.prev?U.chg(l.close/D.prev.close-1):''}</span> <small class="mut">${esc(l.date)} 종가${dd?` · 1년 고점 대비 ${U.pct(dd.pct)}`:''}</small>`:'<span class="mut">데이터 없음</span>';
   $('badges').innerHTML=(D.watched?'<span class="c watch">관심</span> ':'')+(D.earn?`<span class="c ${D.earn.soon?'warn':'h'}">실적 ${esc(D.earn.date)}${D.earn.estimate?' 예정':''}</span>`:'');
   $('star').textContent=D.watched?'★ 관심에서 빼기':'☆ 관심에 추가';$('benchl').textContent=P.benchmark;
   const rc=U.rec(T),s=D.signals,nb=s?Object.values(s).filter(x=>x==='buy').length:0,ns=s?Object.values(s).filter(x=>x==='sell').length:0,nh=s?Object.values(s).filter(x=>x==='hold').length:0;
   const unreal=held&&l?(l.close-h.avg)*h.qty:null;
   $('kpi').innerHTML=[
     ['종목 선정 기준 통과',rc&&rc.r?`<b>${rc.r.sc==null?'–':Math.round(rc.r.sc*100)+'%'}</b><small>${esc(rc.r.v[0])} · ${rc.r.pass}/${rc.r.known}</small>`:'<b>–</b><small>추천 탭에서 계산하면 보여요</small>'],
+    ['고점 대비 · 1년',dd?`<b class="${dd.pct<=-0.2?'dn':''}">${U.pct(dd.pct)}</b><small>${dd.stage} · 최고 ${U.usd(dd.hi)} (${esc(dd.hiDate)}, ${U.ddDays(dd.days)})${dd.pct<0?` · 회복까지 ${U.pct(dd.need)}`:''}${dd.hiAll!=null?`<br>5년 최고 ${U.usd(dd.hiAll)} (${esc(dd.hiAllDate)}) 대비 ${U.pct(dd.pctAll)}`:''}</small>`:'<b>–</b>'],
     ['분야',`<b style="font-size:16px">${esc((CO&&(CO.industry||CO.sector))||(D.peek&&(D.peek.industry||D.peek.sector))||'–')}</b>`],
     ['오늘 신호',s?`<b style="font-size:16px">${nb&&ns?'엇갈림':[nb?'매수 '+nb:'',ns?'매도 '+ns:'',nh?'보유 '+nh:''].filter(Boolean).join(' · ')||'관망'}</b>`:'<b>–</b>'],
     ['내 평가손익',held?`<b class="${U.cls(unreal)}">${U.usdS(unreal)}</b><small>${U.qty(h.qty)} · 평균 ${U.usd(h.avg)}</small>`:`<b>–</b><small>${h?'실현 '+U.usdS(h.realized):'보유 없음'}</small>`],

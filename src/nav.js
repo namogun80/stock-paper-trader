@@ -149,6 +149,22 @@ const PAGES = [['today', '오늘'], ['market', '시장'], ['watch', '관심'], [
   U.pct = (v, d = 1) => U.sgn(v, (x) => (x * 100).toFixed(d) + '%');
   // 등락 표시: ▲ 빨강(상승) · ▼ 파랑(하락), 색을 못 봐도 알 수 있게 기호를 같이 써요
   U.chg = (v, d = 1) => (v == null || !isFinite(v) ? '–' : (v > 0 ? '▲ ' : v < 0 ? '▼ ' : '') + (Math.abs(v) * 100).toFixed(d) + '%');
+  // 고점 대비 (v0.2.43): d=날짜 배열, c=종가 배열(같은 길이). 1년 최고와 보관 데이터 전체(최대 5년) 최고를 봐요.
+  U.DD_STAGE = [[-0.05, '고점 근처'], [-0.10, '소폭 조정'], [-0.20, '조정'], [-0.35, '약세'], [-Infinity, '큰 폭 하락']];
+  U.dd = (d, c) => {
+    if (!d || !c || c.length < 2) return null;
+    const N = c.length, last = c[N - 1], ld = d[N - 1], t = new Date(ld + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() - 365);
+    const from = t.toISOString().slice(0, 10);
+    let hi = -Infinity, hiI = -1, hiA = -Infinity, hiAI = -1;
+    for (let i = 0; i < N; i++) { const v = c[i]; if (v == null || !isFinite(v)) continue; if (v >= hiA) { hiA = v; hiAI = i; } if (d[i] >= from && v >= hi) { hi = v; hiI = i; } }
+    if (hiI < 0 || !(hi > 0)) return null;
+    const pct = last / hi - 1, days = Math.round((Date.parse(ld + 'T00:00:00Z') - Date.parse(d[hiI] + 'T00:00:00Z')) / 864e5);
+    const stage = U.DD_STAGE.find(([k]) => pct >= k)[1];
+    const o = { pct, hi, hiDate: d[hiI], days, need: pct < 0 ? hi / last - 1 : 0, stage, first: d[0] };
+    if (hiAI >= 0 && d[hiAI] < from && hiA > hi) { o.hiAll = hiA; o.hiAllDate = d[hiAI]; o.pctAll = last / hiA - 1; }
+    return o;
+  };
+  U.ddDays = (n) => (n <= 0 ? '오늘' : n + '일 전');
   U.cls = (v) => (v == null || !isFinite(v) ? '' : v > 0 ? 'up' : v < 0 ? 'dn' : '');
   U.SIG = { buy: '매수', sell: '매도', hold: '보유', wait: '관망' };
   U.STN = { ma: '이동평균', rsi: 'RSI', bb: '볼린저', macd: 'MACD' };
