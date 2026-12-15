@@ -273,7 +273,7 @@ function writePrefs(o) {
   for (const k of Object.keys(an.PREF_DEF)) if (o && o[k] !== undefined) nx[k] = o[k];
   const p = an.prefs(nx);
   if (p.clDays < 1 || p.clDays > 90 || p.clMovePct < 1 || p.clMovePct > 50 || p.clMax < 1 || p.clMax > 50) throw new Error('Claude 뉴스 정리 기준이 범위를 벗어났어요 (1~90일, 1~50%, 1~50종목)');
-  if (p.feePct < 0 || p.feePct > 5 || p.stopPct <= 0 || p.stopPct > 50 || p.riskPct <= 0 || p.riskPct > 20 || p.taxRate < 0 || p.taxRate > 60 || p.amount <= 0) throw new Error('설정 값이 범위를 벗어났어요');
+  if (p.feePct < 0 || p.feePct > 5 || p.stopPct <= 0 || p.stopPct > 50 || !(p.nearPct > 0 && p.nearPct <= 20) || !(p.fallDays >= 2 && p.fallDays <= 10) || !(p.fallPct > 0 && p.fallPct <= 30) || p.riskPct <= 0 || p.riskPct > 20 || p.taxRate < 0 || p.taxRate > 60 || p.amount <= 0) throw new Error('설정 값이 범위를 벗어났어요');
   atomicWrite(pfFile(), JSON.stringify(p, null, 2)); return p;
 }
 function readTrades() { try { return tradesLib.parse(fs.readFileSync(trFile(), 'utf8')); } catch (e) { return []; } }
@@ -513,7 +513,7 @@ function watchData() {
       late: last ? an.bizDaysBetween(last.date, store.lastSessionDate()) : null,
       expect: ex ? { from: ex.from, to: ex.to, strat: strip(ex[st]), hold: ex.hold, all: Object.fromEntries(['ma', 'rsi', 'bb', 'macd'].map((k) => [k, strip(ex[k])])) } : null,
       signals: s, recentBuy: rb, why, holding: h ? { qty: h.qty, avg: h.avg, realized: h.realized, n: h.n, reasons: h.reasons, since: h.since } : null,
-      unreal: h && h.qty > 0 && last ? (last.close - h.avg) * h.qty : null, stop, below: !!(stop && last && last.close < stop.price),
+      unreal: h && h.qty > 0 && last ? (last.close - h.avg) * h.qty : null, stop, trend: an.trendOf(R), below: !!(stop && last && last.close < stop.price),
       sector: peek.sector, industry: peek.industry, line: peek.line, earn: earnSoon(peek, P), newBuy: nst ? { entry, stop: nst, size } : null,
       issues: R ? an.checkRows(R) : [], hasData: !!R
     };
@@ -928,7 +928,15 @@ function notifySignals(cfg) {
     if (sent[h.ticker] === h.last.date) continue;
     sent[h.ticker] = h.last.date; stops.push(h.ticker + ' $' + h.last.close.toFixed(2) + ' < 손절선 $' + h.stop.price.toFixed(2));
   }
+  const nears = [], nsent = c.nearSent || {};
+  if (P.nearAlert) for (const h of holdingsNow(P)) {
+    if (!h.stop || !h.last || h.last.close < h.stop.price) continue;
+    const gap = h.last.close / h.stop.price - 1; if (gap > P.nearPct / 100 || nsent[h.ticker] === h.last.date) continue;
+    nsent[h.ticker] = h.last.date; nears.push(h.ticker + ' $' + h.last.close.toFixed(2) + ' · 손절선 $' + h.stop.price.toFixed(2) + '까지 ' + (gap * 100).toFixed(1) + '%');
+  }
+  c.nearSent = nsent;
   c.stopSent = sent; writeCfg(c);
+  if (nears.length) { const n3 = new Notification({ title: '모의투자 백테스터 · 손절선 근접', body: nears.join('\n') + '\n(종가 기준 · 미리 확인하세요)' }); n3.on('click', () => showWindow('today.html')); n3.show(); }
   if (stops.length) { const n2 = new Notification({ title: '모의투자 백테스터 · 손절선 아래', body: stops.join('\n') + '\n(종가 기준 · 키움에서 확인하세요)' }); n2.on('click', () => showWindow('today.html')); n2.show(); }
   if (!buys.length && !sells.length) return;
   const n = new Notification({ title: '모의투자 백테스터 · 새 신호', body: [buys.length ? '매수 ' + buys.join(', ') : '', sells.length ? '매도 ' + sells.join(', ') : ''].filter(Boolean).join('\n') + '\n(기본 설정 기준, 다음 거래일 시가)' });
