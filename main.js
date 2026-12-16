@@ -130,10 +130,12 @@ function yahooSymbol(sym) {
   const map = { US: '', KO: '.KS', KQ: '.KQ', LSE: '.L', TO: '.TO', V: '.V', XETRA: '.DE', PA: '.PA', AS: '.AS', MI: '.MI', MC: '.MC', SW: '.SW', HK: '.HK', TSE: '.T', AU: '.AX', SHG: '.SS', SHE: '.SZ', TW: '.TW', TWO: '.TWO', NSE: '.NS', BSE: '.BO' };
   return m[1] + (m[2] in map ? map[m[2]] : '.' + m[2]);
 }
-let lastYahoo = 0;
+let lastYahoo = 0, yahooBlockedUntil = 0;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function yahooDaily(sym, from) {
-  const wait = 400 - (Date.now() - lastYahoo);
+  // Yahoo가 요청이 많다고 막으면(429) 10분 동안은 묻지 않고 바로 EODHD로 넘어가요
+  if (Date.now() < yahooBlockedUntil) throw new Error('Yahoo가 요청이 많다고 잠시 막았어요(429), ' + new Date(yahooBlockedUntil).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }) + '까지 쉬어요');
+  const wait = 700 - (Date.now() - lastYahoo);
   if (wait > 0) await sleep(wait);
   lastYahoo = Date.now();
   const p1 = Math.floor(new Date(from + 'T00:00:00Z').getTime() / 1000);
@@ -144,6 +146,7 @@ async function yahooDaily(sym, from) {
     try {
       const res = await fetch(host + path_, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36', Accept: 'application/json' } });
       if (res.status === 404) throw new Error('Yahoo에 없는 종목이에요');
+      if (res.status === 429) { yahooBlockedUntil = Date.now() + 10 * 60 * 1000; throw new Error('Yahoo가 요청이 많다고 잠시 막았어요(429)'); }
       if (!res.ok) throw new Error('Yahoo 응답 ' + res.status);
       const j = await res.json();
       const r = j && j.chart && j.chart.result && j.chart.result[0];
@@ -158,7 +161,7 @@ async function yahooDaily(sym, from) {
         rows.push({ date: new Date((t + off) * 1000).toISOString().slice(0, 10), open: q.open[i] ?? c, high: q.high[i] ?? c, low: q.low[i] ?? c, close: c, adjusted_close: adj[i] ?? c, volume: (q.volume && q.volume[i]) || 0 });
       });
       return rows;
-    } catch (e) { lastErr = e; if (/없는 종목/.test(e.message)) break; }
+    } catch (e) { lastErr = e; if (/없는 종목|429/.test(e.message)) break; }
   }
   throw lastErr;
 }
@@ -229,6 +232,8 @@ ipcMain.handle('lib:load', async (e, tickers, opts) => {
   const dir = dataDir();
   const out = [];
   const list = Array.isArray(tickers) ? tickers.slice(0, 200) : [];
+  // 직접 누른 최신화(force)는 이번 거래일에 이미 한 번 시도한 EODHD도 다시 시도해요
+  if (o.force) for (const k of [...eodTried]) if (list.some((t) => { try { return k.startsWith(normTicker(String(t)) + '|'); } catch (x) { return false; } })) eodTried.delete(k);
   for (let i = 0; i < list.length; i++) {
     let sym = String(list[i]);
     try {
@@ -237,7 +242,7 @@ ipcMain.handle('lib:load', async (e, tickers, opts) => {
       const r = o.cacheOnly
         ? (() => { const rows = store.read(dir, sym); if (!rows) throw new Error('보관함에 없어요'); return { sym, status: 'cached', calls: 0, rows }; })()
         : await store.ensure(dir, sym, fetchDaily, { force: !!o.force, minFrom: o.minFrom, historyDays: Math.round(settings().years * 365.25) });
-      out.push({ sym, status: r.status, calls: r.calls, src: r.src || null, added: r.added || 0, rescaled: !!r.rescaled, error: r.error, rows: o.withRows === false ? undefined : store.toBacktest(r.rows) });
+      out.push({ sym, status: r.status, calls: r.calls, src: r.src || null, last: r.rows && r.rows.length ? r.rows[r.rows.length - 1].date : null, hasKey: !!readKey(), added: r.added || 0, rescaled: !!r.rescaled, error: r.error, rows: o.withRows === false ? undefined : store.toBacktest(r.rows) });
     } catch (err) {
       out.push({ sym, status: 'error', calls: 0, error: String(err.message || err) });
     }

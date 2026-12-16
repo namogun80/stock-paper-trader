@@ -125,6 +125,7 @@ details summary{cursor:pointer;font-size:14px;color:var(--mut);min-height:32px}
 .verdict .vnote{margin:8px 0 0;font-size:12px;color:var(--mut)}
 .fresh{margin-top:12px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;background:var(--neutralbg);border-radius:8px;padding:9px 12px;font-size:14px;max-width:none}
 .fresh b{font-weight:500}.fresh .ok{color:var(--link)}.fresh .wt{color:var(--warn)}.fresh .mut{color:var(--mut)}
+.fresh .ffail{flex-basis:100%;font-size:13px;color:var(--warn);background:var(--card);border-radius:8px;padding:6px 10px}.fresh .ffail b{font-weight:500;margin-right:6px}.fresh .ffail div{color:var(--ink)}
 .fresh button{min-height:30px;font-size:13px;padding:2px 10px}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
 .bkbox{border:.5px solid var(--line2);border-radius:10px;margin:2px 0 12px;background:var(--card)}
@@ -840,17 +841,22 @@ function drawFresh(){const el=$('fresh');if(!el||!window.api||!INFO)return;const
      !data.length?'':old.length?`<span class="wt">분석 대상 ${old.length}/${data.length}종목이 이전 날짜예요 (${esc(old.slice(0,4).map(d=>d.t+' '+KD(lastOf(d))).join(', '))}${old.length>4?' 등':''})</span><button type="button" id="frgo">지금 최신화</button>`:
      `<span class="ok">✓ 분석 대상 ${data.length}종목 모두 ${KD(ls)}까지 반영</span>`)+
     (!freshBusy&&oldAll>old.length?`<span class="mut">추천 순위용 보관함 ${oldAll}종목은 이전 날짜</span><button type="button" id="frall">보관함 전체 최신화</button>`:'')+
+    (!freshBusy&&freshFail.length&&old.length?`<div class="ffail"><b>최신화하지 못한 이유</b>${freshFail.slice(0,6).map(f=>`<div>${esc(f.t)} — ${esc(f.why)}</div>`).join('')}${freshFail.length>6?`<div class="mut">외 ${freshFail.length-6}종목</div>`:''}</div>`:'')+
     `<span class="mut">${live?`지금 ${KD(nx)} 미국 장이 열려 있어요 · 오늘 종가는 한국 ${kst(close)} 마감 뒤 1시간쯤 반영`:`다음 장 ${KD(nx)} · 한국 ${kst(open)} 시작, ${kst(close)} 마감`}</span>`}
 // 분석 대상 중 최신 거래일이 빠진 종목만 받아요 (25분 안에 확인한 종목은 다시 묻지 않아요)
-async function freshen(scope){if(freshBusy||!window.api||!INFO)return;const ls=INFO.lastSession;
+let freshFail=[];
+async function freshen(scope,manual){if(freshBusy||!window.api||!INFO)return;const ls=INFO.lastSession;
   const pool=scope==='all'?ALL:data,ts=pool.filter(d=>!d.rows.length||d.rows[d.rows.length-1].d<ls).map(d=>d.t);
   if(!ts.length){drawFresh();return}
   freshBusy=true;freshMsg=`${ts.length}종목 최신화 중…`;drawFresh();
   const off=window.api.onLibProgress(p=>{freshMsg=`${p.i}/${p.n} ${shortSym(p.sym)} 최신화 중…`;drawFresh()});
-  try{const res=await window.api.libLoad(ts,{});for(const r of res){if(!r.rows||r.rows.length<30)continue;const t=shortSym(r.sym),i=ALL.findIndex(x=>x.t===t);if(i<0)ALL.push({t,rows:r.rows});else ALL[i]={t,rows:r.rows}}SIGC=null}
+  try{const res=await window.api.libLoad(ts,manual?{force:true}:{});
+    // 받은 뒤에도 최신 거래일이 없으면 이유를 남겨요 (실패 · 받은 곳에 아직 없음)
+    if(scope!=='all'||manual)freshFail=res.filter(r=>r.error||!r.last||r.last<ls).map(r=>({t:shortSym(r.sym),why:r.error?r.error.replace(/^Yahoo 실패\((.*)\), EODHD 키도 없어요$/,'$1 · EODHD 키가 없어 대신 받지 못했어요'):`${r.src==='eodhd'?'EODHD':'Yahoo'}에 아직 ${KD(r.last)}까지만 있어요${r.hasKey||r.src==='eodhd'?'':' · 설정에 EODHD 키를 넣으면 대신 받아 봐요'}`}));
+    for(const r of res){if(!r.rows||r.rows.length<30)continue;const t=shortSym(r.sym),i=ALL.findIndex(x=>x.t===t);if(i<0)ALL.push({t,rows:r.rows});else ALL[i]={t,rows:r.rows}}SIGC=null}
   catch(e){$('err').textContent=clean(e)}finally{off();freshBusy=false}
   data=data.map(d=>ALL.find(x=>x.t===d.t)||d);if(GROUP==='custom'){if(data.length)run()}else await applyGroup();renderRec();drawFresh()}
-document.addEventListener('click',e=>{const b=e.target.closest('#frgo,#frall');if(b)freshen(b.id==='frall'?'all':'data')});
+document.addEventListener('click',e=>{const b=e.target.closest('#frgo,#frall');if(b)freshen(b.id==='frall'?'all':'data',true)});
 setInterval(drawFresh,60*1000);
 // 시작: 관심 종목·매매 기록을 읽고, 분석 대상의 CSV로 추천·신호를 계산해요 (최신이면 요청 없음)
 (async()=>{if(!window.api){$('mytrades').hidden=true;$('grp').hidden=true;$('grpsum').hidden=true;return}
