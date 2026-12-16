@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>뉴스 · 모의투자 백테스터</title>
+<link rel="stylesheet" href="common.css">
+<style>
+[hidden]{display:none!important}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.fl{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px}
+.fl button small{color:inherit;opacity:.75;margin-left:4px}
+.fl .sep{width:1px;height:22px;background:var(--line2);margin:0 4px}
+.fl input[type=search]{width:170px;margin-left:auto}
+.dotn{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--up);margin-right:6px;vertical-align:1px}
+.dot0{display:inline-block;width:8px;margin-right:6px}
+tr.isnew td{background:var(--upbg)}tr.isnew:hover td{background:var(--upbg)}
+table.t td.sm{white-space:normal;min-width:260px;max-width:520px;font-size:13px;line-height:1.5}
+.nm{display:block;font-size:11px;color:var(--mut);max-width:150px;overflow:hidden;text-overflow:ellipsis}
+.tg{font-size:11px;padding:1px 6px;border-radius:6px;background:var(--neutralbg);color:var(--mut);margin-right:3px;white-space:nowrap}
+.tg.hold{background:var(--linkbg);color:var(--link)}.tg.flag{background:var(--downbg);color:var(--down)}.tg.out{background:transparent;border:.5px dashed var(--line2)}
+.k{font-size:12px;white-space:nowrap}.k .d{color:var(--down)}.k .u{color:var(--up)}
+.kind{font-size:11px;padding:1px 6px;border-radius:6px;white-space:nowrap}.kind.first{background:var(--upbg);color:var(--up)}.kind.again{background:var(--neutralbg);color:var(--ink)}
+.cmp{margin-top:10px;padding:8px 10px;border-left:2px solid var(--line2);font-size:13px}.cmp .mut{font-size:12px}
+.wl td{font-size:13px}
+.pv{font-size:12px}
+</style>
+</head>
+<body>
+<nav class="appnav" id="appnav" aria-label="화면 전환"></nav>
+<script src="nav.js"></script>
+<div class="band">
+  <div class="head"><div><h1>뉴스 정리</h1><p class="sub">Claude 예약 작업이 평일 아침 정리한 종목의 악재·호재·앞으로 볼 일정이에요. 새로 정리된 종목은 빨간 점과 옅은 배경으로 표시하고, 줄을 눌러 읽으면 표시가 사라져요.</p></div><div class="row"><button type="button" id="allread">모두 읽음으로</button></div></div>
+</div>
+<div class="band">
+  <div class="grid">
+    <div class="card"><div class="metrics" id="kpi"></div><p class="note" id="runnote"></p></div>
+    <div class="card">
+      <div class="fl" id="views"></div>
+      <div class="scroll"><table class="t" id="tbl"></table></div>
+      <p class="note" id="empty" hidden></p>
+      <p class="note" id="fxnote"></p>
+    </div>
+    <div class="card" id="waitc" hidden><div class="head"><h2>다음 정리 대기</h2><span class="r" id="waitr"></span></div><div class="scroll"><table class="t wl" id="wait"></table></div><p class="note">대상(보유·관심·스크리너 하락) 중 기준(설정 › Claude 뉴스 정리)에 걸려 다음 예약 작업 때 다시 정리할 종목이에요. 한 번에 최대 정리 수를 넘으면 다음 날로 미뤄져요.</p></div>
+    <p class="note">뉴스 사실과 출처만 정리한 것이고 투자 권유가 아니에요. 원문은 출처 링크에서 확인해 주세요.</p>
+  </div>
+</div>
+<script>
+{
+const U=window.U,$=id=>document.getElementById(id),esc=U.esc;
+let R=null,SEEN={},NEW0=new Set(),VIEW=(()=>{try{return localStorage.getItem('news_view')||'new'}catch(e){return'new'}})(),TG='',Q='',OPEN=new Set();
+const md=d=>d?d.slice(5).replace('-','/'):'';
+const NEED={new:'처음 정리',earnings:'실적 발표 뒤',moved:'주가 움직임',stale:'정리 오래됨'};
+const WD=['일','월','화','수','목','금','토'];
+// 예약 작업: 한국 시간 화~토 07:40 (미국 장 마감 뒤)
+function nextRun(){const k=new Date(Date.now()+9*36e5);for(let i=0;i<8;i++){const d=new Date(Date.UTC(k.getUTCFullYear(),k.getUTCMonth(),k.getUTCDate()+i,7,40));const w=d.getUTCDay();if(w>=2&&w<=6&&d>k)return`${d.getUTCMonth()+1}/${d.getUTCDate()}(${WD[w]}) 07:40`}return''}
+function rows(){
+  const req=(R.req&&R.req.items)||[],RQ=new Map(req.map(x=>[x.t,x])),done=new Set((R.run&&R.run.done)||[]);
+  return Object.entries(R.items||{}).map(([t,n])=>{const q=RQ.get(t)||null;return{t,n,q,why:q?q.why:[],out:!q,isNew:U.newsIsNew(t,n,SEEN),run:done.has(t),first:!(n.history&&n.history.length)}});
+}
+function counts(L){return{new:L.filter(x=>x.isNew).length,run:L.filter(x=>x.run).length,all:L.length}}
+function drawKpi(L){
+  const c=counts(L),run=R.run,first=L.filter(x=>x.run&&x.first).length,wait=waitList().length;
+  const at=run&&run.at?run.at.slice(5,16).replace('-','/').replace('T',' '):(R.updated||'').slice(5,16).replace('-','/').replace('T',' ');
+  $('kpi').innerHTML=[
+    ['새 소식',c.new+'종목','아직 안 읽은 정리',c.new?'up':''],
+    ['마지막 정리',esc(at||'–'),`다음 ${esc(nextRun())}`],
+    ['이번 정리',c.run+'종목',`처음 ${first} · 다시 ${c.run-first}`],
+    ['정리된 종목',c.all+'종목',R.filled&&R.filled.length?`이전 파일에서 ${R.filled.length} 채움`:'최근 파일 기준'],
+    ['다음 정리 대기',wait+'종목',R.req&&R.req.rules?`${R.req.rules.days}일 · ${R.req.rules.movePct}% · 최대 ${R.req.rules.max}`:'']
+  ].map(([a,b,s,k])=>`<div class="m"><span>${a}</span><b class="${k||''}">${b}</b><small>${s}</small></div>`).join('');
+  $('runnote').textContent=run&&run.note?`예약 작업 메모: ${run.note}`:'';
+}
+function drawViews(L){
+  const c=counts(L),has=w=>L.some(x=>w==='out'?x.out:x.why.includes(w));
+  const V=[['new','새 소식',c.new],['run','이번 정리',c.run],['all','전체',c.all]];
+  const T=[['','대상 전체'],['보유','보유'],['관심','관심'],['스크리너 하락','스크리너 하락'],['out','대상에서 빠짐']].filter(([k])=>!k||has(k));
+  $('views').innerHTML=V.map(([k,l,n])=>`<button type="button" data-v="${k}" aria-pressed="${VIEW===k}">${l}<small>${n}</small></button>`).join('')+'<span class="sep"></span>'+T.map(([k,l])=>`<button type="button" class="sm" data-g="${esc(k)}" aria-pressed="${TG===k}">${l}</button>`).join('')+`<input type="search" id="q" placeholder="티커·내용 찾기" value="${esc(Q)}" aria-label="찾기">`;
+}
+const tagOf=(x)=>x.out?'<span class="tg out" title="지금은 보유·관심·스크리너 하락이 아니라 다시 정리하지 않아요">대상 아님</span>':x.why.map(w=>`<span class="tg ${w==='보유'?'hold':w==='스크리너 하락'?'flag':''}">${esc(w==='스크리너 하락'?'하락':w)}</span>`).join('');
+function priceCell(x){
+  const n=x.n,p=x.q&&x.q.price;
+  if(!n.px)return'<span class="mut">–</span>';
+  const ch=p&&p.close&&p.date>n.at?p.close/n.px-1:null;
+  return`${U.usdAt(n.px,n.at)}${ch!=null?`<div class="pv ${U.cls(ch)}">지금 ${U.chg(ch)}</div>`:''}`;
+}
+function draw(){
+  if(!R)return;
+  const L=rows();drawKpi(L);drawViews(L);
+  const q=Q.trim().toUpperCase();
+  let S=L.filter(x=>VIEW==='all'||(VIEW==='new'?NEW0.has(x.t):x.run));
+  if(TG)S=S.filter(x=>TG==='out'?x.out:x.why.includes(TG));
+  if(q)S=S.filter(x=>x.t.includes(q)||(x.q&&x.q.name||'').toUpperCase().includes(q)||(x.n.summary||'').toUpperCase().includes(q));
+  S.sort((a,b)=>(b.isNew-a.isNew)||(b.n.at>a.n.at?1:b.n.at<a.n.at?-1:0)||(b.why.includes('보유')-a.why.includes('보유'))||a.t.localeCompare(b.t));
+  const head='<tr><th>종목</th><th>대상</th><th>요약</th><th>악재·호재</th><th>앞으로 볼 일정</th><th class="n">정리 때 주가</th><th>정리</th></tr>';
+  $('tbl').innerHTML=head+S.map(x=>{const n=x.n,w=(n.watch||[])[0],op=OPEN.has(x.t);
+    const kind=x.first?'<span class="kind first">처음</span>':`<span class="kind again" title="지난 정리 ${esc(n.history[0].at)}">다시</span>`;
+    return`<tr class="rw${x.isNew?' isnew':''}" data-t="${esc(x.t)}" aria-expanded="${op}"><td>${x.isNew?'<span class="dotn" title="새 소식"></span>':'<span class="dot0"></span>'}<b>${esc(x.t)}</b>${x.q&&x.q.name?`<span class="nm">${esc(x.q.name)}</span>`:''}</td><td>${tagOf(x)}</td><td class="sm">${esc(n.summary||'')}</td><td class="k"><span class="d">▼${(n.down||[]).length}</span> <span class="u">▲${(n.up||[]).length}</span></td><td class="w" style="font-size:12px;min-width:170px;max-width:240px;line-height:1.45">${w?`${w.d?esc(md(w.d))+' ':''}${esc(w.h)}`:'<span class="mut">–</span>'}${(n.watch||[]).length>1?` <span class="mut">외 ${n.watch.length-1}</span>`:''}</td><td class="n">${priceCell(x)}</td><td>${esc(md(n.at))} ${kind}</td></tr>`+
+      (op?`<tr class="det"><td colspan="7">${U.clNews(n)}${!x.first?`<div class="cmp"><span class="mut">지난 정리 ${esc(md(n.history[0].at))}</span> ${esc(n.history[0].summary)}</div>`:''}<p class="note">${U.tk(x.t)} 종목 상세에서 차트·매매와 함께 보기</p></td></tr>`:'')}).join('');
+  $('empty').hidden=!!S.length;
+  $('empty').textContent=VIEW==='new'?'새로 정리된 종목을 모두 읽었어요. ‘이번 정리’나 ‘전체’에서 다시 볼 수 있어요.':'조건에 맞는 종목이 없어요.';
+  $('fxnote').textContent=U.isKrw()?'정리 때 주가는 정리일 환율로 원화로 바꾸고 괄호에 달러를 적었어요. ‘지금’은 앱에 받아 둔 마지막 종가와 비교한 변화예요.':'‘지금’은 앱에 받아 둔 마지막 종가와 정리 때 주가를 비교한 변화예요.';
+  drawWait();
+}
+function waitList(){return((R.req&&R.req.items)||[]).filter(x=>x.need&&x.need!=='ok')}
+function drawWait(){
+  const W=waitList();$('waitc').hidden=!W.length;if(!W.length)return;
+  $('waitr').textContent=`${W.length}종목 · 다음 정리 ${nextRun()}`;
+  $('wait').innerHTML='<tr><th>종목</th><th>대상</th><th>이유</th><th>지난 정리</th><th class="n">최근 종가</th></tr>'+W.map(x=>{const n=R.items[x.t];return`<tr><td>${U.tk(x.t)}${x.name?`<span class="nm">${esc(x.name)}</span>`:''}</td><td>${tagOf({why:x.why})}</td><td>${esc(NEED[x.need]||x.need)}</td><td>${n?esc(md(n.at)):'<span class="mut">없음</span>'}</td><td class="n">${x.price?U.usdNow(x.price.close):'–'}</td></tr>`}).join('');
+}
+function markSeen(t){const n=R.items[t];if(!n)return;SEEN[t]=n.at;U.newsSeenSave(SEEN)}
+document.addEventListener('click',e=>{
+  const v=e.target.closest('[data-v]');if(v){VIEW=v.dataset.v;try{localStorage.setItem('news_view',VIEW)}catch(x){}draw();return}
+  const g=e.target.closest('[data-g]');if(g){TG=g.dataset.g;draw();return}
+  if(e.target.closest('a,.cln'))return;
+  const r=e.target.closest('tr.rw');if(!r)return;const t=r.dataset.t;
+  if(OPEN.has(t))OPEN.delete(t);else{OPEN.add(t);markSeen(t)}
+  draw();
+});
+document.addEventListener('input',e=>{if(e.target.id==='q'){Q=e.target.value;const p=e.target.selectionStart;draw();const i=$('q');i.focus();i.setSelectionRange(p,p)}});
+$('allread').addEventListener('click',()=>{for(const[t,n]of Object.entries(R.items||{}))SEEN[t]=n.at;U.newsSeenSave(SEEN);draw()});
+document.addEventListener('ccychange',draw);
+async function load(){
+  try{R=await window.api.clGet()}catch(e){R=null}
+  if(!R||!Object.keys(R.items||{}).length){$('kpi').innerHTML='';$('tbl').innerHTML='';$('empty').hidden=false;$('empty').textContent='아직 뉴스 정리가 없어요. 설정 › Claude 뉴스 정리에서 대상을 켜면 평일 아침 예약 작업이 정리해요.';return}
+  SEEN=U.newsInit(R);NEW0=new Set(rows().filter(x=>x.isNew).map(x=>x.t));
+  // 새 소식이 없으면 처음부터 ‘이번 정리’를 보여줘요
+  if(VIEW==='new'&&!NEW0.size)VIEW='run';
+  await U.fxLoad(Object.values(R.items).map(n=>n.at));
+  draw();
+}
+load();
+}
+</script>
+</body>
+</html>
