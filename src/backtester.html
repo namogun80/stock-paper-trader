@@ -115,6 +115,14 @@ details summary{cursor:pointer;font-size:14px;color:var(--mut);min-height:32px}
 .bookpick button small{opacity:.75;margin-left:4px}
 .bkall{display:flex;gap:6px}.bkall button{min-height:36px;padding:4px 10px;font-size:13px}
 .sec{margin-top:20px}
+.verdict{background:var(--card);border:.5px solid var(--line);border-left:4px solid var(--line2);border-radius:12px;padding:12px 16px;margin-bottom:14px}
+.verdict:empty{display:none}.verdict.good{border-left-color:var(--link)}.verdict.mid{border-left-color:var(--warn)}.verdict.bad{border-left-color:var(--mut)}
+.verdict .vh{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}.verdict .vh b{font-size:17px;font-weight:500}.verdict .mut{color:var(--mut);font-size:14px}
+.verdict .vrow{display:flex;flex-wrap:wrap;gap:4px 22px;margin-top:6px;font-size:14px}.verdict .vrow b{font-weight:500}
+.verdict .vchips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px}.verdict .vchips .mut{font-size:13px;margin-right:2px}
+.verdict .vchips button{min-height:30px;font-size:13px;padding:2px 10px}.verdict .vchips button b{font-weight:500}
+.verdict .bst{font-size:11px;color:var(--link)}.verdict .beat{font-size:11px;color:var(--mut)}
+.verdict .vnote{margin:8px 0 0;font-size:12px;color:var(--mut)}
 .fresh{margin-top:12px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;background:var(--neutralbg);border-radius:8px;padding:9px 12px;font-size:14px;max-width:none}
 .fresh b{font-weight:500}.fresh .ok{color:var(--link)}.fresh .wt{color:var(--warn)}.fresh .mut{color:var(--mut)}
 .fresh button{min-height:30px;font-size:13px;padding:2px 10px}
@@ -252,6 +260,7 @@ ALPHA,14.2,1.3,18,22,30,45,210,2.1</pre><button type="button" id="fcopy">형식 
     </div>
   </form>
   <section>
+    <div class="verdict" id="verdict"></div>
     <div class="kpis" id="kpis"></div>
     <div class="card">
       <div class="legend"><span><i style="background:var(--ink)"></i>전략</span><span><i style="background:var(--bh)"></i>매수 후 보유</span></div>
@@ -374,21 +383,48 @@ function targets(rows,st,P){
   else if(st==='rsi'){const r=rsi(c,P.n);let s=0;r.forEach(v=>{if(v!=null){if(v<P.lo)s=1;else if(v>P.hi)s=0}T.push(s)})}
   else if(st==='bb'){const b=bands(c,P.n,P.k);let s=0;c.forEach((v,i)=>{if(b.m[i]!=null){if(v<b.lo[i])s=1;else if(v>b.m[i])s=0}T.push(s)});ov.push(['상단·하단 밴드',b.u,'var(--bh)'],['',b.lo,'var(--bh)'],['중심선',b.m,'var(--link)'])}
   else{const f=ema(c,P.f),s=ema(c,P.s),m=f.map((v,i)=>v-s[i]),g=ema(m,P.g);c.forEach((v,i)=>T.push(i>=P.s&&m[i]>g[i]?1:0))}
-  return{T,ov};
+  const w=st==='ma'?P.long-1:st==='rsi'?P.n:st==='bb'?P.n-1:P.s;
+  return{T,ov,w:Math.max(0,Math.round(w))};
 }
 
 function backtest(sr,st,P,cash0,fee,slip,fx){
-  const R=sr.rows,{T,ov}=targets(R,st,P),k=i=>fx?fx[i]:1;let cash=cash0,q=0,cost=0;const eq=[],tr=[];
+  const R=sr.rows,{T,ov,w}=targets(R,st,P),s0=Math.min(w+1,R.length-1),k=i=>fx?fx[i]:1;let cash=cash0,q=0,cost=0;const eq=[],tr=[];
   for(let i=0;i<R.length;i++){
     if(i>0){const want=T[i-1];
       if(want&&!q){const pu=R[i].o*(1+slip),p=pu*k(i),n=Math.floor(cash/(p*(1+fee)));if(n>0){cost=n*p*(1+fee);cash-=cost;q=n;tr.push({d:R[i].d,t:sr.t,side:'매수',p,pu,fx:fx?fx[i]:null,q:n,pnl:null,i})}}
       else if(!want&&q){const pu=R[i].o*(1-slip),p=pu*k(i),v=q*p*(1-fee);cash+=v;tr.push({d:R[i].d,t:sr.t,side:'매도',p,pu,fx:fx?fx[i]:null,q,pnl:v-cost,i});q=0}}
     eq.push(cash+q*R[i].c*k(i))}
-  const b0=R[0].o*(1+slip)*k(0)*(1+fee),bq=Math.floor(cash0/b0),bc=cash0-bq*b0,bh=R.map((r,i)=>bc+bq*r.c*k(i));
+  // 매수 후 보유도 전략이 처음 거래할 수 있는 날(지표 준비 다음 날) 시가에 사요 — 같은 날 출발
+  const b0=R[s0].o*(1+slip)*k(s0)*(1+fee),bq=Math.floor(cash0/b0),bc=cash0-bq*b0,bh=R.map((r,i)=>i<s0?cash0:bc+bq*r.c*k(i));
   const last=T[T.length-1];const sig=last&&!q?'buy':!last&&q?'sell':q?'hold':'wait';
-  return{t:sr.t,rows:R,eq,bh,tr,ov,sig,cash0,fx};
+  return{t:sr.t,rows:R,eq,bh,tr,ov,sig,cash0,fx,s0};
 }
 
+// ---------- 합산 (종목별 → 계좌 전체) ----------
+function combine(res){const dates=[...new Set(res.flatMap(r=>r.rows.map(x=>x.d)))].sort(),S=[],B=[],idx=res.map(()=>-1);
+  dates.forEach(d=>{let s=0,b=0;res.forEach((r,k)=>{while(idx[k]+1<r.rows.length&&r.rows[idx[k]+1].d<=d)idx[k]++;const j=idx[k];s+=j<0?r.cash0:r.eq[j];b+=j<0?r.cash0:r.bh[j]});S.push(s);B.push(b)});
+  const mdd=a=>{let pk=-1e18,m=0;a.forEach(v=>{pk=Math.max(pk,v);m=Math.min(m,v/pk-1)});return m};
+  const cap=res.reduce((a,r)=>a+r.cash0,0);return{dates,S,B,ret:S[S.length-1]/cap-1,bret:B[B.length-1]/cap-1,mdd:mdd(S),bmdd:mdd(B)}}
+const STL={ma:'이동평균',rsi:'RSI',bb:'볼린저',macd:'MACD'};
+const p1=v=>(v>=0?'+':'−')+Math.abs(v*100).toFixed(1)+'%';
+// 한눈에 판정: 이 전략 vs 매수 후 보유 (수익률·최대 낙폭 두 가지만), 4개 전략은 한 줄 칩
+function drawVerdict(c,st,cap,fee,slip){const el=$('verdict');if(!el)return;
+  const dRet=c.ret-c.bret,dDD=c.mdd-c.bmdd; // dDD>0 이면 전략이 덜 떨어짐
+  const win=dRet>=0,safe=dDD>=0;
+  const [cls,head,tail]=win&&safe?['good','전략이 수익도 높고 덜 떨어졌어요','이 종목들에는 이 전략이 잘 맞았어요.']
+    :!win&&safe?['mid','수익은 보유가, 하락 방어는 전략이 나았어요',`수익 ${Math.abs(dRet*100).toFixed(1)}%p를 덜 버는 대신 최대 낙폭을 ${Math.abs(dDD*100).toFixed(1)}%p 줄였어요.`]
+    :win&&!safe?['mid','전략이 수익은 높지만 더 크게 떨어졌어요','버틸 수 있는 낙폭인지 확인해 보세요.']
+    :['bad','이 기간에는 그냥 보유가 수익·낙폭 모두 나았어요','이 종목들에는 이 전략이 맞지 않았어요. 아래 다른 전략을 눌러 비교해 보세요.'];
+  // 4개 전략 (지금 고른 전략은 지금 값, 나머지는 기본값)
+  const all=Object.keys(PDEF).map(k=>{const P=k===st?params():DEFP[k];const r=data.map(sr=>backtest(sr,k,P,cap/data.length,fee,slip,fxArr(sr)));const cc=combine(r);return{k,ret:cc.ret,mdd:cc.mdd,bret:cc.bret}});
+  const best=all.reduce((a,b)=>b.ret>a.ret?b:a);
+  const sd=c.dates[Math.min(...results.map(r=>r.s0))]||c.dates[0];
+  el.className='verdict '+cls;
+  el.innerHTML=`<div class="vh"><b>${head}</b><span class="mut">${tail}</span></div>
+  <div class="vrow"><span>수익률 <b>${esc(STL[st])} ${p1(c.ret)}</b> · 보유 <b>${p1(c.bret)}</b></span><span>최대 낙폭 <b>${esc(STL[st])} ${p1(c.mdd)}</b> · 보유 <b>${p1(c.bmdd)}</b></span></div>
+  <div class="vchips"><span class="mut">전략 바꿔 보기</span>${all.map(a=>`<button type="button" data-vst="${a.k}" aria-pressed="${a.k===st}">${esc(STL[a.k])} <b>${p1(a.ret)}</b>${a.k===best.k?' <span class="bst">가장 높음</span>':''}${a.ret>=a.bret?' <span class="beat">보유보다 ↑</span>':''}</button>`).join('')}</div>
+  <p class="vnote">두 방식 모두 ${esc(sd)}(지표 계산에 필요한 기간 다음 날)부터 같은 돈으로 출발해요. 최대 낙폭은 가장 높았던 때에서 가장 크게 떨어진 정도예요.</p>`}
+document.addEventListener('click',e=>{const b=e.target.closest('button[data-vst]');if(!b)return;$('strat').value=b.dataset.vst;renderParams();run()});
 // ---------- run ----------
 function params(){const P={};PDEF[$('strat').value].forEach(([k])=>P[k]=parseFloat($(k).value)||0);return P}
 function renderParams(){const st=$('strat').value,sp=(store.strat===st&&store.p)||{};
@@ -414,7 +450,8 @@ function run(){
   results=data.map(sr=>backtest(sr,st,P,per,fee,slip,fxArr(sr)));
   // 환율 효과: 시작일 환율로 고정했을 때와의 차이
   let fxEff=null;if(krwMode()&&data.some(d=>isUSD(d.t))){const fixed=data.map(sr=>{const a=fxArr(sr);return backtest(sr,st,P,per,fee,slip,a?a.map(()=>a[0]):null)});fxEff=fixed}
-  const dates=[...new Set(results.flatMap(r=>r.rows.map(x=>x.d)))].sort();
+  const CB=combine(results);
+  const dates=CB.dates;
   const S=[],B=[];const idx=results.map(()=>-1);
   dates.forEach(d=>{let s=0,b=0;results.forEach((r,k)=>{while(idx[k]+1<r.rows.length&&r.rows[idx[k]+1].d<=d)idx[k]++;const j=idx[k];s+=j<0?r.cash0:r.eq[j];b+=j<0?r.cash0:r.bh[j]});S.push(s);B.push(b)});
   let pk=-1e18;const DD=S.map(v=>(pk=Math.max(pk,v),v/pk-1));
@@ -423,6 +460,7 @@ function run(){
   const closed=results.flatMap(r=>r.tr).filter(t=>t.pnl!=null),wins=closed.filter(t=>t.pnl>0).length;
   combo={dates,S,B,DD};
   let fxTxt='';if(fxEff){const idx2=fxEff.map(()=>-1);let Sf=0;fxEff.forEach((r,k)=>{Sf+=r.eq[r.eq.length-1]});const eff=tot-(Sf/cap-1);fxTxt=`환율 효과 ${eff>=0?'+':''}${(eff*100).toFixed(1)}%p`}
+  drawVerdict(CB,st,cap,fee,slip);
   $('kpis').innerHTML=[
     ['big','최종 자산',money(S[S.length-1]),''],
     ['',krwMode()?'원화 수익률':'총수익률',pct(tot),tot],...(fxTxt?[['','그중 '+fxTxt.split(' ')[0]+' 효과',fxTxt.replace('환율 효과 ',''),null]]:[]),['','매수 후 보유',pct(bhr),bhr],['','연환산 수익률',pct(cagr),cagr],
