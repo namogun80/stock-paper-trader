@@ -92,7 +92,8 @@ function draw(){
   let S=L.filter(x=>VIEW==='all'||(VIEW==='new'?NEW0.has(x.t):x.run));
   if(TG)S=S.filter(x=>TG==='out'?x.out:x.why.includes(TG));
   if(q)S=S.filter(x=>x.t.includes(q)||(x.q&&x.q.name||'').toUpperCase().includes(q)||(x.n.summary||'').toUpperCase().includes(q));
-  S.sort((a,b)=>(b.isNew-a.isNew)||(b.n.at>a.n.at?1:b.n.at<a.n.at?-1:0)||(b.why.includes('보유')-a.why.includes('보유'))||a.t.localeCompare(b.t));
+  // 순서는 탭을 열 때의 ‘새 소식’ 기준으로 고정해요. 읽어도 줄이 다른 자리로 옮겨 가지 않아요
+  S.sort((a,b)=>(NEW0.has(b.t)-NEW0.has(a.t))||(b.n.at>a.n.at?1:b.n.at<a.n.at?-1:0)||(b.why.includes('보유')-a.why.includes('보유'))||a.t.localeCompare(b.t));
   const head='<tr><th>종목</th><th>대상</th><th>요약</th><th>악재·호재</th><th>앞으로 볼 일정</th><th class="n">정리 때 주가</th><th>정리</th></tr>';
   $('tbl').innerHTML=head+S.map(x=>{const n=x.n,w=(n.watch||[])[0],op=OPEN.has(x.t);
     const kind=x.first?'<span class="kind first">처음</span>':`<span class="kind again" title="지난 정리 ${esc(n.history[0].at)}">다시</span>`;
