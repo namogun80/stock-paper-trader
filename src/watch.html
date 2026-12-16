@@ -65,11 +65,11 @@ let D=null,open=new Set(),KW=null;const detS={};
 const SC=['#185fa5','#85B7EB','#B4B2A9','#D3D1C7','#378ADD','#5F5E5A','#0C447C','#888780'];
 const STG={lead:['선도','var(--buy)'],in:['돈 들어오기 시작','var(--buy)'],out:['빠지기 시작','var(--acc)'],weak:['약세','var(--acc)']};
 const secDot=sec=>{const s=MK&&sec&&MK.sectors.find(x=>x.ko===sec);if(!s||!s.stage)return'';const g=STG[s.stage];return`<span title="${esc(s.t+' '+g[0]+' (SPY 대비 1개월 '+U.pct(s.rel1)+') · 시장 탭 참고')}" style="color:${g[1]};margin-right:3px">●</span>`};
-// ---------- 종목 선정 기준 (추천 탭이 분석해 둔 결과) ----------
+// ---------- 종목 선정 기준 (백테스터 탭이 분석해 둔 결과) ----------
 let RC=U.recAll();
 document.addEventListener('recready',()=>{RC=U.recAll();if(D)render()});
 const critOf=t=>RC&&RC.out&&RC.out[t]||null;
-const critCell=t=>{const c=critOf(t);if(!c||c.sc==null)return`<span class="mut" title="추천 탭에서 분석 대상에 ‘관심 종목’을 넣고 분석하면 보여요">–</span>`;const pc=Math.round(c.sc*100);return`<span title="${esc(c.res.map(z=>`${z.a} ${z.p}/${z.kn}`).join(' · '))}">${c.v?`<span class="c ${esc(c.v[1])}">${esc(c.v[0])}</span> `:''}<b style="font-weight:500">${pc}%</b> <small class="mut">${c.pass}/${c.known}</small></span><div class="cbar"><span style="width:${pc}%"></span></div>`};
+const critCell=t=>{const c=critOf(t);if(!c||c.sc==null)return`<span class="mut" title="백테스터 탭에서 분석 대상에 ‘관심 종목’을 넣고 분석하면 보여요">–</span>`;const pc=Math.round(c.sc*100);return`<span title="${esc(c.res.map(z=>`${z.a} ${z.p}/${z.kn}`).join(' · '))}">${c.v?`<span class="c ${esc(c.v[1])}">${esc(c.v[0])}</span> `:''}<b style="font-weight:500">${pc}%</b> <small class="mut">${c.pass}/${c.known}</small></span><div class="cbar"><span style="width:${pc}%"></span></div>`};
 const critDet=t=>{const c=critOf(t);if(!c||!c.res)return'';return`<div style="margin:0 0 12px">${U.critView(c,{key:t,at:RC.at})}</div>`};
 // ---------- 정렬 ----------
 let SORT=(()=>{try{return JSON.parse(localStorage.getItem('wl_sort')||'null')}catch(e){return null}})();
@@ -148,7 +148,7 @@ function render(){
   // 표
   const amtV=r=>U.isKrw()?Math.round(r.amount*U.FX.rate/10000)*10000:r.amount;
   if(!R.length){$('tbl').innerHTML='<div class="empty">아직 관심 종목이 없어요. 위에 티커를 추가하거나 추천·스크리너의 ☆를 눌러 주세요.</div>'}
-  else $('tbl').innerHTML=`<table class="t"><thead><tr>${TH('tk','종목')}${TH('sec','분야')}${TH('px','종가','오늘 등락률로 정렬')}${TH('amt',`투자 금액(${U.isKrw()?'₩':'$'})`)}${SK.map(x=>TH(x,U.STN[x],esc(U.STRAT_TIP[x])+' · 아래 숫자는 최근 1년 이 전략으로 모의매매한 결과 · 수익률로 정렬')).join('')}${TH('sum','요약','매수 신호 수 → 매도 신호 수로 정렬')}${TH('crit','선정 기준','종목 선정 기준(대가들의 규칙) 통과율 · 추천 탭에서 분석한 결과')}${TH('hold','보유만 했다면')}${TH('qty',VIEW==='real'?'실전 보유':VIEW.startsWith('p:')?'모의 보유':'보유')}${TH('act',VIEW==='real'?'실전 손익':VIEW.startsWith('p:')?'모의 손익':'손익')}${TH('stop','손절선','손절선까지 남은 거리로 정렬')}<th></th></tr></thead><tbody>`+R.map(r=>{
+  else $('tbl').innerHTML=`<table class="t"><thead><tr>${TH('tk','종목')}${TH('sec','분야')}${TH('px','종가','오늘 등락률로 정렬')}${TH('amt',`투자 금액(${U.isKrw()?'₩':'$'})`)}${SK.map(x=>TH(x,U.STN[x],esc(U.STRAT_TIP[x])+' · 아래 숫자는 최근 1년 이 전략으로 모의매매한 결과 · 수익률로 정렬')).join('')}${TH('sum','요약','매수 신호 수 → 매도 신호 수로 정렬')}${TH('crit','선정 기준','종목 선정 기준(대가들의 규칙) 통과율 · 백테스터 탭에서 분석한 결과')}${TH('hold','보유만 했다면')}${TH('qty',VIEW==='real'?'실전 보유':VIEW.startsWith('p:')?'모의 보유':'보유')}${TH('act',VIEW==='real'?'실전 손익':VIEW.startsWith('p:')?'모의 손익':'손익')}${TH('stop','손절선','손절선까지 남은 거리로 정렬')}<th></th></tr></thead><tbody>`+R.map(r=>{
     const e=r.expect,h=r.holding,o=open.has(r.ticker),held=h&&h.qty>0,act=(h?h.realized:0)+(r.unreal||0);
     const best=e?SK.reduce((b,x)=>e.all[x].pnl>e.all[b].pnl?x:b,'ma'):null;
     const row=`<tr class="rw" data-t="${esc(r.ticker)}"><td>${U.tk(r.ticker)}${r.watched?'':' <small class="mut">(보유만)</small>'}${acctTags(r)}${fromTag(r)?`<div class="mut" style="font-size:11px">${fromTag(r)}</div>`:''}</td><td>${secDot(r.sector)}${esc(r.industry||r.sector||'–')}</td>

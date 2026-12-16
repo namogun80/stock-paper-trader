@@ -693,7 +693,7 @@ ipcMain.handle('an:search', () => {
   return [...set.entries()].filter(([t]) => t !== FX_SYM).map(([t, why]) => ({ t, why, name: (company.peek(t).line || '').slice(0, 0) }));
 });
 
-// ---------- 추천 탭 재무 (SEC 공시) ----------
+// ---------- 백테스터 탭 재무 (SEC 공시) ----------
 let fundRunning = null;
 ipcMain.handle('co:funds', async (e, list, force) => {
   const T = [...new Set((Array.isArray(list) ? list : []).map((t) => String(t).toUpperCase().replace(/\.US$/, '')).filter((t) => /^[A-Z][A-Z0-9.\-]{0,9}$/.test(t)))].slice(0, 600);

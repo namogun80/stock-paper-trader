@@ -32,14 +32,14 @@ input[type=file]{border:none;padding:0;min-height:auto;font-size:13px;max-width:
     </div>
     <div class="card">
       <h2>CSV 직접 올리기</h2>
-      <p class="note" style="margin-top:4px">보관함에 없는 시세 파일을 올리면 보관함에 저장하고, 추천 탭 분석 대상 ‘보관함 전체’에 들어가요. Yahoo Finance 일봉 형식(Date, Open, High, Low, Close)이고 파일 이름이 종목명이 돼요.</p>
+      <p class="note" style="margin-top:4px">보관함에 없는 시세 파일을 올리면 보관함에 저장하고, 백테스터 탭 분석 대상 ‘보관함 전체’에 들어가요. Yahoo Finance 일봉 형식(Date, Open, High, Low, Close)이고 파일 이름이 종목명이 돼요.</p>
       <input type="file" id="pcsv" accept=".csv,text/csv" multiple aria-label="시세 CSV 파일 선택">
       <p class="note" id="pst"></p>
     </div>
     </div>
     <div class="card">
       <div class="head"><h2>재무 데이터 <span class="c watch">SEC 공시 자동</span></h2><span class="row"><button type="button" class="sm" id="fre">지금 다시 확인</button></span></div>
-      <p class="note" id="fst" style="margin-top:0">보관함 종목의 재무를 SEC 공시에서 계산해 추천 탭의 그레이엄·린치·그린블라트·오닐 규칙에 써요.</p>
+      <p class="note" id="fst" style="margin-top:0">보관함 종목의 재무를 SEC 공시에서 계산해 백테스터 탭의 그레이엄·린치·그린블라트·오닐 규칙에 써요.</p>
       <div class="row" style="margin-top:6px"><button type="button" class="sm" id="ffail" aria-pressed="false">실패만 보기</button><input id="fq" placeholder="표에서 찾기" spellcheck="false" style="width:130px" aria-label="재무 종목 찾기"></div>
       <div class="tbox"><div id="fint"></div></div>
       <div style="margin-top:12px"><label for="fcsv" style="font-size:13px">재무 CSV로 덮어쓰기 (선택)</label><br><input type="file" id="fcsv" accept=".csv,text/csv"> <button type="button" class="sm" id="fclr" hidden>덮어쓰기 지우기</button><p class="note" id="fcst"></p></div>
@@ -88,7 +88,7 @@ function drawFunds(){if(!FUN)return;const E=Object.entries(FUN.funds),have=E.fil
   const q=$('fq').value.trim().toUpperCase();const L=E.filter(([t,v])=>(!failOnly||v.none)&&(!q||t.includes(q))).sort((a,b)=>(a[1].none?1:0)-(b[1].none?1:0)||(a[0]<b[0]?-1:1));
   let CS={};try{CS=JSON.parse(localStorage.getItem('fund_csv')||'{}')}catch(e){}
   $('fint').innerHTML=L.length?`<table class="t"><thead><tr><th>종목</th><th>상태</th><th>공시</th><th class="n">PER</th><th class="n">PBR</th><th class="n">ROE</th><th class="n">EPS 증가</th><th class="n">부채비율</th><th class="n">유동비율</th><th class="n">배당</th></tr></thead><tbody>${L.map(([t,v])=>`<tr><td>${U.tk(t)}</td><td class="w ${v.none?(v.failed?'dn':'st'):'up'}"${v.none?` title="${esc(v.reason)}"`:''}>${v.none?(v.failed?'실패':esc(v.reason)):CS[t]?'받음 · CSV 덮어씀':'받음'}${v.stale?' <small class="st">(최근 확인 실패)</small>':''}</td><td>${esc(v.src||'–')}</td><td class="n">${pv(v.per,'')}</td><td class="n">${pv(v.pbr,'')}</td><td class="n">${pv(v.roe,'%')}</td><td class="n">${pv(v.eg,'%')}</td><td class="n">${pv(v.debt,'%')}</td><td class="n">${pv(v.cr,'%')}</td><td class="n">${pv(v.dy,'%')}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">조건에 맞는 종목이 없어요.</div>';
-  const n=Object.keys(CS).length;$('fcst').textContent=n?`CSV로 덮어쓴 종목 ${n}개 (추천 탭에 적용돼요)`:'';$('fclr').hidden=!n}
+  const n=Object.keys(CS).length;$('fcst').textContent=n?`CSV로 덮어쓴 종목 ${n}개 (백테스터 탭에 적용돼요)`:'';$('fclr').hidden=!n}
 $('fre').addEventListener('click',()=>loadFunds(true));
 $('ffail').addEventListener('click',()=>{failOnly=!failOnly;$('ffail').setAttribute('aria-pressed',failOnly);drawFunds()});
 $('fq').addEventListener('input',drawFunds);

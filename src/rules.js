@@ -1,4 +1,4 @@
-// 종목 선정 기준(대가들의 규칙) — 추천 탭과 앱 내부 계산이 같이 써요
+// 종목 선정 기준(대가들의 규칙) — 백테스터 탭과 앱 내부 계산이 같이 써요
 (function(root){
 const sma=(a,n)=>{const o=Array(a.length).fill(null);let s=0;a.forEach((v,i)=>{s+=v;if(i>=n)s-=a[i-n];if(i>=n-1)o[i]=s/n});return o};
 const pctRank=(arr,v)=>{const xs=arr.filter(x=>x!=null);if(xs.length<2||v==null)return null;return xs.filter(x=>x<v).length/(xs.length-1)*100};
@@ -76,7 +76,7 @@ function evaluate(cx,ids){
 function critOf(o){return{v:o.v,sc:o.sc,pass:o.pass,known:o.known,res:o.res.map(z=>{if(z.rl)return{id:z.b.id,a:z.b.a,rl:z.rl};const V=RVAL[z.b.id]||[];return{id:z.b.id,a:z.b.a,rl:z.r.map((q,i)=>{let v='';try{v=V[i]?V[i](o.x)||'':''}catch(e){}return[q[0],q[1],v]})}})}}
 // 저장용 (순위 순서, 종목별)
 function toCache(out){const o={},order=[];out.forEach(r=>{const cv=critOf(r);order.push(r.x.t);o[r.x.t]={v:r.v,sc:r.sc,pass:r.pass,known:r.known,rs:r.x.rs??null,res:r.res.map((z,j)=>{const kn=z.r.filter(q=>q[1]!=null).length;return{id:z.b.id,a:z.b.a,p:z.r.filter(q=>q[1]).length,kn,un:z.r.length-kn,bad:z.r.filter(q=>q[1]===false).map(q=>q[0]),all:kn>0&&z.r.every(q=>q[1]===true),rl:cv.res[j].rl}})}});return{order,out:o}}
-// 저장된 결과 → 추천 탭 표 형식
+// 저장된 결과 → 백테스터 탭 표 형식
 function fromCache(c){if(!c||!c.out)return null;const ids=new Set();const order=c.order||Object.keys(c.out);
   const out=order.filter(t=>c.out[t]).map(t=>{const r=c.out[t];r.res.forEach(z=>ids.add(z.id));return{x:{t,rs:r.rs},v:r.v,sc:r.sc,pass:r.pass,known:r.known,res:r.res.map(z=>({b:BOOKS.find(b=>b.id===z.id)||{id:z.id,a:z.a},r:(z.rl||[]).map(q=>[q[0],q[1]]),rl:z.rl}))}});
   return{out,books:BOOKS.filter(b=>ids.has(b.id))}}

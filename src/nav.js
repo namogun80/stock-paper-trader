@@ -2,7 +2,7 @@
 (function () {
   // 색 방식: kr(빨강 상승·파랑 하락, 기본) | us(초록 상승·빨강 하락)
 try { document.documentElement.dataset.color = localStorage.getItem('colorMode') === 'us' ? 'us' : 'kr'; } catch (e) { /* 기본 */ }
-const PAGES = [['today', '오늘'], ['market', '시장'], ['watch', '관심'], ['trade', '매매'], ['backtester', '추천'], ['screener', '스크리너'], ['data', '데이터'], ['notes', '노트'], ['settings', '설정']];
+const PAGES = [['today', '오늘'], ['market', '시장'], ['watch', '관심'], ['trade', '매매'], ['backtester', '백테스터'], ['screener', '스크리너'], ['data', '데이터'], ['notes', '노트'], ['settings', '설정']];
   const page = location.pathname.split('/').pop().replace('.html', '');
   const nav = document.getElementById('appnav');
   const U = (window.U = {});
@@ -15,7 +15,7 @@ const PAGES = [['today', '오늘'], ['market', '시장'], ['watch', '관심'], [
   U.critView = (r, o = {}) => {
     const key = o.key || '';
     if (!r || !r.res) return '';
-    const head = `<div class="rxbar"><span>${o.title === false ? '' : '<b>종목 선정 기준</b> '}${r.v ? `<span class="vb ${U.esc(r.v[1] || '')}">${U.esc(r.v[0])}</span> ` : ''}<span class="mut">통과율 ${r.sc == null ? '–' : Math.round(r.sc * 100) + '%'} (${r.pass}/${r.known})${o.at ? ` · ${U.esc(String(o.at).slice(0, 16).replace('T', ' '))} 추천 탭 분석` : ''}</span></span><button type="button" class="sm rxall" data-rxall="1">${RXA ? '모든 조건 접기' : '모든 조건 펼치기'}</button></div>`;
+    const head = `<div class="rxbar"><span>${o.title === false ? '' : '<b>종목 선정 기준</b> '}${r.v ? `<span class="vb ${U.esc(r.v[1] || '')}">${U.esc(r.v[0])}</span> ` : ''}<span class="mut">통과율 ${r.sc == null ? '–' : Math.round(r.sc * 100) + '%'} (${r.pass}/${r.known})${o.at ? ` · ${U.esc(String(o.at).slice(0, 16).replace('T', ' '))} 백테스터 탭 분석` : ''}</span></span><button type="button" class="sm rxall" data-rxall="1">${RXA ? '모든 조건 접기' : '모든 조건 펼치기'}</button></div>`;
     const old = r.res.some((z) => !z.rl);
     const body = r.res.map((z) => {
       const k = key + '|' + z.id, ex = RXA ? !RXO.has(k) : RXO.has(k);
@@ -24,7 +24,7 @@ const PAGES = [['today', '오늘'], ['market', '시장'], ['watch', '관심'], [
       const line = (q) => { const vs = q[2] ? ` <span class="rv">· ${U.esc(q[2])}</span>` : ''; return q[1] === true ? `<div class="ok okl">✓ ${U.esc(q[0])}${vs}</div>` : q[1] === false ? `<div class="x">✕ ${U.esc(q[0])}${vs}</div>` : `<div class="u">– ${U.esc(q[0])}${kn ? '' : ' (재무 데이터 없음)'}</div>`; };
       return `<div class="cb${ex ? ' ex' : ''}" data-rk="${U.esc(k)}"><button type="button" class="rxh">${U.esc(z.a)} ${p}/${kn}${un ? ` (판단 불가 ${un})` : ''}</button>${z.rl.map(line).join('')}${p ? `<button type="button" class="rxmore">통과 ${p}개 보기 ▸</button>` : ''}</div>`;
     }).join('');
-    return `<div class="crit">${head}<div class="detg">${body}</div>${old ? '<p class="note" style="margin-top:6px">조건별 값은 추천 탭에서 한 번 더 분석하면 보여요.</p>' : ''}</div>`;
+    return `<div class="crit">${head}<div class="detg">${body}</div>${old ? '<p class="note" style="margin-top:6px">조건별 값은 백테스터 탭에서 한 번 더 분석하면 보여요.</p>' : ''}</div>`;
   };
   document.addEventListener('click', (e) => {
     const t = e.target.closest && e.target.closest('.crit [data-rxall], .crit .rxh, .crit .rxmore');
@@ -175,7 +175,7 @@ const PAGES = [['today', '오늘'], ['market', '시장'], ['watch', '관심'], [
   U.qty = (q) => (q == null ? '–' : +(+q).toFixed(4) + '주');
   U.REASONS = ['이동평균', 'RSI', '볼린저', 'MACD', '미너비니', '오닐', '그레이엄', '린치', '그린블라트', '터틀', '안토나치', '직접 판단'];
   U.BOOK_TAG = { minervini: '미너비니', oneil: '오닐', graham: '그레이엄', lynch: '린치', greenblatt: '그린블라트', turtle: '터틀', antonacci: '안토나치' };
-  // 추천 탭이 계산해 둔 종목 선정 기준 결과 (같은 앱 안에서 공유)
+  // 백테스터 탭이 계산해 둔 종목 선정 기준 결과 (같은 앱 안에서 공유)
   // 추천 결과: 앱이 저장한 rec.json을 먼저, 없으면 이 PC에 남은 값
   U._REC = null;
   U.recAll = () => { if (U._REC) return U._REC; try { return JSON.parse(localStorage.getItem('rec_cache') || 'null'); } catch (e) { return null; } };
@@ -190,7 +190,7 @@ const PAGES = [['today', '오늘'], ['market', '시장'], ['watch', '관심'], [
     if (c && c.r) for (const z of c.r.res || []) if (z.all && U.BOOK_TAG[z.id]) out.push(U.BOOK_TAG[z.id]);
     return out;
   };
-  // 4개 전략 설명 (관심 탭·추천 탭 공통)
+  // 4개 전략 설명 (관심 탭·백테스터 탭 공통)
   U.STRAT_TIP = { ma: '20일 평균이 60일 평균 위로 올라서면 매수, 아래로 내려가면 매도', rsi: '14일 RSI가 30 아래로 떨어지면 매수, 70 위로 오르면 매도', bb: '종가가 아래 밴드 밑이면 매수, 가운데 선(20일 평균) 위로 돌아오면 매도', macd: 'MACD선이 시그널선 위로 올라서면 매수, 아래로 내려가면 매도' };
   U.STRAT_HELP = () => `<details class="shelp"><summary>전략 설명</summary><div class="shelp-b">
 <p class="note" style="margin:0 0 10px">신호는 전날 종가로 계산하고, 매수·매도는 <b>다음 거래일 시가 주문</b>이에요. 보유 = 산 뒤 팔 신호가 아직 없는 상태, 관망 = 가지고 있지 않고 살 신호도 없는 상태예요. 모두 앱의 기본값 기준이에요.</p>

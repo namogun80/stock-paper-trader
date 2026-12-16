@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>모의투자 백테스터</title>
+<title>백테스터 · 모의투자 백테스터</title>
 <style>
 /* VOICE: a trading-desk instrument, calm and exact; the result speaks first.
    IDEA: a broker's paper-trading ticket clipped to a performance chart.
@@ -115,6 +115,9 @@ details summary{cursor:pointer;font-size:14px;color:var(--mut);min-height:32px}
 .bookpick button small{opacity:.75;margin-left:4px}
 .bkall{display:flex;gap:6px}.bkall button{min-height:36px;padding:4px 10px;font-size:13px}
 .sec{margin-top:20px}
+.fresh{margin-top:12px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;background:var(--neutralbg);border-radius:8px;padding:9px 12px;font-size:14px;max-width:none}
+.fresh b{font-weight:500}.fresh .ok{color:var(--link)}.fresh .wt{color:var(--warn)}.fresh .mut{color:var(--mut)}
+.fresh button{min-height:30px;font-size:13px;padding:2px 10px}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
 .bkbox{border:.5px solid var(--line2);border-radius:10px;margin:2px 0 12px;background:var(--card)}
 .bkbox summary{list-style:none;cursor:pointer;padding:9px 12px;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline;font-size:14px}
@@ -185,28 +188,9 @@ input[type=checkbox],input[type=radio]{border:0!important;accent-color:var(--lin
 
 
 <div class="band">
-  <h1>추천 종목 · 백테스터</h1>
-  <p class="sub">종목별 CSV 보관함(EODHD에서 받아 자동 저장·갱신)이나 직접 올린 CSV로 매매 전략을 가상으로 돌려 보고, 자산 추이와 수익률을 계산해요. 신호는 전날 종가로 정하고 다음 날 시가에 체결해요.</p>
-</div>
-<div class="band" style="padding-top:0">
-  <div class="card" id="rec">
-    <div class="head2"><h2>추천 종목</h2><span class="rmini" id="rmini" hidden></span><button type="button" class="rfold" id="rfold" aria-expanded="true" aria-controls="recbody">▲ 접기</button></div>
-    <div id="recbody">
-    <details class="bkbox" id="bkbox"><summary><span class="mut">종목 선정 기준</span> <b id="bksum"></b> <span class="mut" id="bkrule"></span><span class="bkchg">바꾸기</span></summary>
-      <div class="bkpanel"><div class="bktop"><span class="mut" style="font-size:13px">대가 선택 (눌러서 켜기/끄기 · 여러 명 가능)</span><span class="bkbtn"><button type="button" id="bkall">모두 선택</button><button type="button" id="bknone">모두 해제</button><button type="button" id="bkhide">▲ 목록 숨기기</button></span></div>
-      <div class="bookpick" id="books" role="group" aria-label="추천에 쓸 책 선택 (여러 권 가능)"></div>
-      <p class="sub" id="bookinfo" style="margin:10px 0 0"></p></div>
-    </details>
-    <div class="rsum" id="rsum"></div>
-    <div class="rbar"><button type="button" class="rf" data-f="main">추천·관심만</button><button type="button" class="rf" data-f="all">전체</button><input type="search" id="rq" placeholder="티커 검색" aria-label="티커 검색">
-      <span class="rleg"><i class="dt y"></i>통과 <i class="dt n"></i>탈락 <i class="dt u"></i>판단 불가</span></div>
-    <div class="rbar" id="secf"></div>
-    <div class="scroll" style="max-height:none"><div id="recs"></div></div>
-    <div id="rmore"></div>
-    <p class="note" id="recnote"></p>
-    </div>
-    <button type="button" id="soloback" hidden style="margin-top:8px"></button>
-  </div>
+  <h1>백테스터</h1>
+  <p class="sub">보관함 시세로 매매 전략을 가상으로 돌려 보고, 마지막 거래일 종가까지의 자산 추이·수익률과 다음 거래일에 낼 주문(오늘의 신호)을 보여 줘요. 신호는 전날 종가로 정하고 다음 날 시가에 체결해요.</p>
+  <div class="fresh" id="fresh" role="status" hidden></div>
 </div>
 <div class="band grid" style="padding-top:0">
   <form class="card ticket" id="tk" onsubmit="return false">
@@ -284,6 +268,24 @@ ALPHA,14.2,1.3,18,22,30,45,210,2.1</pre><button type="button" id="fcopy">형식 
     <div class="scroll" style="max-height:none"><div id="sigs"></div></div>
     <div id="shelp"></div>
     <p class="note">4개 전략 모두 기본 설정값(이동평균 20·60일, RSI 14일 30/70, 볼린저 20일 2배, MACD 12·26·9)으로 계산해요. 매수·매도는 다음 거래일 시가에 체결될 주문, 보유는 가지고 있는 상태, 관망은 가지고 있지 않고 신호도 없는 상태예요. 줄을 누르면 근거가 펼쳐져요.</p>
+  </div>
+  <div class="card sec" id="rec">
+    <div class="head2"><h2>추천 종목 <small class="mut" style="font-size:13px;font-weight:400">종목 선정 기준 순위</small></h2><span class="rmini" id="rmini" hidden></span><button type="button" class="rfold" id="rfold" aria-expanded="true" aria-controls="recbody">▲ 접기</button></div>
+    <div id="recbody">
+    <details class="bkbox" id="bkbox"><summary><span class="mut">종목 선정 기준</span> <b id="bksum"></b> <span class="mut" id="bkrule"></span><span class="bkchg">바꾸기</span></summary>
+      <div class="bkpanel"><div class="bktop"><span class="mut" style="font-size:13px">대가 선택 (눌러서 켜기/끄기 · 여러 명 가능)</span><span class="bkbtn"><button type="button" id="bkall">모두 선택</button><button type="button" id="bknone">모두 해제</button><button type="button" id="bkhide">▲ 목록 숨기기</button></span></div>
+      <div class="bookpick" id="books" role="group" aria-label="추천에 쓸 책 선택 (여러 권 가능)"></div>
+      <p class="sub" id="bookinfo" style="margin:10px 0 0"></p></div>
+    </details>
+    <div class="rsum" id="rsum"></div>
+    <div class="rbar"><button type="button" class="rf" data-f="main">추천·관심만</button><button type="button" class="rf" data-f="all">전체</button><input type="search" id="rq" placeholder="티커 검색" aria-label="티커 검색">
+      <span class="rleg"><i class="dt y"></i>통과 <i class="dt n"></i>탈락 <i class="dt u"></i>판단 불가</span></div>
+    <div class="rbar" id="secf"></div>
+    <div class="scroll" style="max-height:none"><div id="recs"></div></div>
+    <div id="rmore"></div>
+    <p class="note" id="recnote"></p>
+    </div>
+    <button type="button" id="soloback" hidden style="margin-top:8px"></button>
   </div>
   <div class="card sec">
     <div class="head2"><h2>가격과 매매 시점</h2><div class="pxopt"><label><input type="checkbox" id="tgMine" checked> 내 매매</label><label><input type="checkbox" id="tgStrat" checked> 전략 신호</label><label><input type="checkbox" id="tgAvg" checked> 내 평균 단가</label><select id="tsel" aria-label="종목 선택"></select></div></div>
@@ -433,7 +435,7 @@ function run(){
   $('src').textContent=(srcLabel||'불러온 데이터로')+' 계산한 결과예요.'+` 기간: ${dates[0]} ~ ${dates[dates.length-1]} (${dates.length}거래일).`+(krwMode()?` 원화 계좌: 초기 자금을 원화로 두고, 미국 주식은 체결일 환율로 사고팔며 매일 그날 환율(원/달러, ${FX[FX.length-1].d} ${FX[FX.length-1].c.toFixed(1)}원까지)로 평가해요. 한국 주식은 바꾸지 않아요.`:'');
   $('chips').innerHTML=data.map(d=>`<span class="chip">${esc(d.t)} · ${d.rows.length}일</span>`).join('');
   const ds=dates.length?`분석 중 ${data.length}종목 · ${dates.length}일 (${dates[0]} ~ ${dates[dates.length-1]})`:'';$('dsum').textContent=ds;
-  save();drawAll();if(!ALL.length)renderRec();else drawRec();drawBoard();renderTrades();
+  save();drawAll();if(!ALL.length)renderRec();else drawRec();drawBoard();renderTrades();if(typeof drawFresh==='function')drawFresh();
 }
 
 // ---------- charts ----------
@@ -543,7 +545,7 @@ function renderRec(){try{bkSummary()}catch(e){}
   if(!fundsReady&&lastRecJson&&REC.out.length&&storedIds===books.map(b=>b.id).join())return;
   REC={out,books};drawRec();loadPeek();
   // 종목 상세·관심 탭에서도 쓰게 저장해요 (바뀌었을 때만)
-  try{const cache=RULES.toCache(out),js=JSON.stringify(cache.out);if(js!==lastRecJson){lastRecJson=js;const c={at:new Date().toISOString(),by:'추천 탭',bookIds:books.map(b=>b.id),books:books.map(b=>b.a),fundCsv:CSVF,...cache};
+  try{const cache=RULES.toCache(out),js=JSON.stringify(cache.out);if(js!==lastRecJson){lastRecJson=js;const c={at:new Date().toISOString(),by:'백테스터 탭',bookIds:books.map(b=>b.id),books:books.map(b=>b.a),fundCsv:CSVF,...cache};
     localStorage.setItem('rec_cache',JSON.stringify(c));if(window.api&&window.api.recSave)window.api.recSave(c).catch(()=>{})}}catch(e){}
   const RS=RECSRC(),nf=RS.filter(d=>funds[d.t.toUpperCase()]).length;
   $('recnote').textContent=(ALL.length?`추천 순위는 보관함 전체 ${ALL.length}종목 기준이에요. 분석 대상에 든 종목은 진하게, 나머지는 흐리게 보여요. `:'')+(nf<RS.length?`재무 데이터가 있는 종목은 ${nf}/${RS.length}개예요. 없는 종목의 재무 규칙은 ‘–’(판단 불가)로 표시하고 점수에서 빼요. `:'')+'상대강도(RS)와 마법공식 순위는 올린 종목끼리 비교한 값이라 종목이 많을수록 정확해져요. 책의 규칙을 기계적으로 적용한 결과일 뿐 투자 권유가 아니에요.';
@@ -727,7 +729,7 @@ function drawBoard(){if(!data.length){$('sigs').innerHTML='';return}saveSig();
   const rows=data.map(boardRow).filter(Boolean).sort((a,b)=>(b.nb>0)-(a.nb>0)||(b.ns>0)-(a.ns>0)||(b.nh>0)-(a.nh>0)||(a.t<b.t?-1:1));
   const cb=rows.filter(r=>r.nb).length,cs=rows.filter(r=>r.ns).length,ch=rows.filter(r=>!r.nb&&!r.ns&&r.nh).length;
   $('sbsum').innerHTML=`<div class="hot"><b>${cb}</b><span>매수 신호 종목</span></div><div><b>${cs}</b><span>매도 신호 종목</span></div><div><b>${ch}</b><span>보유 유지 종목</span></div><div><b>${rows.length-cb-cs-ch}</b><span>관망 종목</span></div>`;
-  const lastD=rows.reduce((m,r)=>r.last.d>m?r.last.d:m,'');$('sbdate').textContent=lastD?`${lastD} 종가 기준 · ${srcScope||'분석 대상'} ${rows.length}종목`:'';
+  const lastD=rows.reduce((m,r)=>r.last.d>m?r.last.d:m,'');$('sbdate').textContent=lastD?`${KD(lastD)} 종가 기준 → ${nextOpenTxt(lastD)} 주문 · ${srcScope||'분석 대상'} ${rows.length}종목`:'';
   if(!rows.length){$('sigs').innerHTML='<p class="note">신호를 계산하려면 70거래일 이상의 데이터가 필요해요.</p>';return}
   $('sigs').innerHTML=`<table class="sb"><thead><tr><th></th><th>종목</th><th>종가</th>${['ma','rsi','bb','macd'].map(k=>`<th title="${esc((window.U&&U.STRAT_TIP[k])||'')}">${STN[k]}</th>`).join('')}<th>요약</th><th>추천</th><th>내 보유</th></tr></thead><tbody>`+rows.map(r=>{const v=recV.get(r.t),h=H.get(r.t),open=openSig.has(r.t);
     const hv=h&&h.qty>0?`${+h.qty.toFixed(4)}주 <span class="${r.last.c>=h.avg?'up':'dn'}">${pct(r.last.c/h.avg-1)}</span>`:'–';
@@ -779,12 +781,46 @@ $('px').addEventListener('mouseleave',()=>$('ptip').style.display='none');
 renderBooks();funds={};isSampleF=false;emptyState();
 if(window.U&&U.STRAT_HELP)$('shelp').innerHTML=U.STRAT_HELP();
 
+
+// ---------- 최신 거래일 (미국 장 기준, 한국 시각으로 안내) ----------
+const WD='일월화수목금토';
+const KD=iso=>{const d=new Date(iso+'T00:00:00Z');return`${d.getUTCMonth()+1}/${d.getUTCDate()}(${WD[d.getUTCDay()]})`};
+// 뉴욕 hh:mm 시각을 한국 시각 Date로 (서머타임 자동)
+function nyAt(iso,hh,mm){const g=new Date(iso+'T'+String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0')+':00Z');for(const off of [4,5]){const t=new Date(g.getTime()+off*3600e3);const h=+new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'2-digit',hour12:false}).format(t)%24;if(h===hh)return t}return new Date(g.getTime()+5*3600e3)}
+const kst=t=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric',weekday:'short',hour:'2-digit',minute:'2-digit',hour12:false}).formatToParts(t).map(x=>[x.type,x.value]));const wd={Sun:'일',Mon:'월',Tue:'화',Wed:'수',Thu:'목',Fri:'금',Sat:'토'}[p.weekday];return`${p.month}/${p.day}(${wd}) ${String(+p.hour%24).padStart(2,'0')}:${p.minute}`};
+const nextBiz=iso=>{const d=new Date(iso+'T00:00:00Z');do d.setUTCDate(d.getUTCDate()+1);while(d.getUTCDay()===0||d.getUTCDay()===6);return d.toISOString().slice(0,10)};
+const nextOpenTxt=iso=>{const n=nextBiz(iso);return`${KD(n)} 미국 시가(한국 ${kst(nyAt(n,9,30)).replace(/^\S+ /,'')})`};
+let freshBusy=false,freshMsg='';
+function drawFresh(){const el=$('fresh');if(!el||!window.api||!INFO)return;const ls=INFO.lastSession;if(!ls){el.hidden=true;return}
+  const lastOf=d=>d.rows.length?d.rows[d.rows.length-1].d:'';
+  const old=data.filter(d=>lastOf(d)<ls),oldAll=ALL.filter(d=>lastOf(d)<ls).length;
+  const nx=nextBiz(ls),open=nyAt(nx,9,30),close=nyAt(nx,16,0),now=new Date();
+  const live=now>=open&&now<close;
+  el.hidden=false;
+  el.innerHTML=`<span>최신 거래일 <b>${KD(ls)} 미국 종가</b> <span class="mut">(한국 ${kst(nyAt(ls,16,0))} 마감)</span></span>`+
+    (freshBusy?`<span class="wt">${esc(freshMsg||'이전 날짜인 종목을 최신화하는 중…')}</span>`:
+     !data.length?'':old.length?`<span class="wt">분석 대상 ${old.length}/${data.length}종목이 이전 날짜예요 (${esc(old.slice(0,4).map(d=>d.t+' '+KD(lastOf(d))).join(', '))}${old.length>4?' 등':''})</span><button type="button" id="frgo">지금 최신화</button>`:
+     `<span class="ok">✓ 분석 대상 ${data.length}종목 모두 ${KD(ls)}까지 반영</span>`)+
+    (!freshBusy&&oldAll>old.length?`<span class="mut">추천 순위용 보관함 ${oldAll}종목은 이전 날짜</span><button type="button" id="frall">보관함 전체 최신화</button>`:'')+
+    `<span class="mut">${live?`지금 ${KD(nx)} 미국 장이 열려 있어요 · 오늘 종가는 한국 ${kst(close)} 마감 뒤 1시간쯤 반영`:`다음 장 ${KD(nx)} · 한국 ${kst(open)} 시작, ${kst(close)} 마감`}</span>`}
+// 분석 대상 중 최신 거래일이 빠진 종목만 받아요 (25분 안에 확인한 종목은 다시 묻지 않아요)
+async function freshen(scope){if(freshBusy||!window.api||!INFO)return;const ls=INFO.lastSession;
+  const pool=scope==='all'?ALL:data,ts=pool.filter(d=>!d.rows.length||d.rows[d.rows.length-1].d<ls).map(d=>d.t);
+  if(!ts.length){drawFresh();return}
+  freshBusy=true;freshMsg=`${ts.length}종목 최신화 중…`;drawFresh();
+  const off=window.api.onLibProgress(p=>{freshMsg=`${p.i}/${p.n} ${shortSym(p.sym)} 최신화 중…`;drawFresh()});
+  try{const res=await window.api.libLoad(ts,{});for(const r of res){if(!r.rows||r.rows.length<30)continue;const t=shortSym(r.sym),i=ALL.findIndex(x=>x.t===t);if(i<0)ALL.push({t,rows:r.rows});else ALL[i]={t,rows:r.rows}}SIGC=null}
+  catch(e){$('err').textContent=clean(e)}finally{off();freshBusy=false}
+  data=data.map(d=>ALL.find(x=>x.t===d.t)||d);if(GROUP==='custom'){if(data.length)run()}else await applyGroup();renderRec();drawFresh()}
+document.addEventListener('click',e=>{const b=e.target.closest('#frgo,#frall');if(b)freshen(b.id==='frall'?'all':'data')});
+setInterval(drawFresh,60*1000);
 // 시작: 관심 종목·매매 기록을 읽고, 분석 대상의 CSV로 추천·신호를 계산해요 (최신이면 요청 없음)
 (async()=>{if(!window.api){$('mytrades').hidden=true;$('grp').hidden=true;$('grpsum').hidden=true;return}
-  try{[WL,INFO]=await Promise.all([window.api.wlGet(),window.api.libInfo()]);await loadTR();await loadAll();wlRender();await loadScope();
+  try{[WL,INFO]=await Promise.all([window.api.wlGet(),window.api.libInfo()]);await loadTR();await loadAll();wlRender();await loadScope();drawFresh();
+    freshen('data').then(()=>freshen('all'));
     if(location.hash==='#signals')$('signals').scrollIntoView({block:'start'})}catch(e){$('err').textContent=clean(e)}
   // 자동 갱신으로 CSV가 바뀌면 다시 계산해요
-  window.api.onLibChanged(async()=>{INFO=await window.api.libInfo();await loadAll();await applyGroup()});
+  window.api.onLibChanged(async()=>{if(freshBusy)return;INFO=await window.api.libInfo();await loadAll();await applyGroup();drawFresh()});
 })();
 }
 </script>
