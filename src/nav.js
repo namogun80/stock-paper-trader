@@ -204,12 +204,13 @@ const PAGES = [['today', '오늘'], ['market', '시장'], ['watch', '관심'], [
   U.sum = (s) => { if (!s) return '–'; const v = Object.values(s), nb = v.filter((x) => x === 'buy').length, ns = v.filter((x) => x === 'sell').length, nh = v.filter((x) => x === 'hold').length; return nb && ns ? '엇갈림' : [nb ? '매수 ' + nb : '', ns ? '매도 ' + ns : '', nh ? '보유 ' + nh : ''].filter(Boolean).join(' · ') || '관망'; };
   U.today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
   if (!nav) return;
-  nav.innerHTML = '<span class="appname">모의투자 백테스터</span>' + PAGES.map(([p, l]) => `<a href="${p}.html" data-page="${p}"${p === page || (page === 'stock' && false) ? ' aria-current="page"' : ''}>${l}</a>`).join('') +
-    '<span class="ccy" role="group" aria-label="통화"><button type="button" data-ccy="USD">USD</button><button type="button" data-ccy="KRW">KRW</button></span><span class="fxr" id="fxr"></span><button type="button" class="qk" id="qkbtn" title="티커 검색">티커 검색 Ctrl+K</button><span class="autost" id="autost"></span><span class="updbadge" id="updbadge" hidden></span>';
+  nav.innerHTML = '<span class="appname">모의투자 백테스터</span><span class="verbox"><button type="button" class="ver" id="verbtn" hidden></button><button type="button" class="updbtn" id="updbtn" hidden></button></span>' + PAGES.map(([p, l]) => `<a href="${p}.html" data-page="${p}"${p === page || (page === 'stock' && false) ? ' aria-current="page"' : ''}>${l}</a>`).join('') +
+    '<span class="ccy" role="group" aria-label="통화"><button type="button" data-ccy="USD">USD</button><button type="button" data-ccy="KRW">KRW</button></span><span class="fxr" id="fxr"></span><button type="button" class="qk" id="qkbtn" title="티커 검색">티커 검색 Ctrl+K</button><span class="autost" id="autost"></span>';
   const css = document.createElement('style');
   css.textContent = '.qkbox{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.35);display:flex;align-items:flex-start;justify-content:center;padding-top:12vh}.qkbox>div{background:var(--card);color:var(--ink);border-radius:12px;width:min(520px,92vw);padding:12px;border:.5px solid var(--line)}.qkbox input{width:100%;min-height:42px;font-size:16px;padding:6px 10px;border:.5px solid var(--line2);border-radius:8px;background:var(--card);color:var(--ink)}.qkbox ul{list-style:none;margin:8px 0 0;padding:0;max-height:50vh;overflow:auto}.qkbox li{padding:8px 10px;border-radius:8px;cursor:pointer;display:flex;justify-content:space-between;gap:8px;font-size:14px}.qkbox li[aria-selected=true],.qkbox li:hover{background:var(--neutralbg)}.qkbox li small{color:var(--mut)}.qkbox p{font-size:12px;color:var(--mut);margin:8px 2px 0}' +
     '.shelp{margin-top:12px}.shelp summary{cursor:pointer;font-size:14px;color:var(--mut);min-height:30px}.shelp-b{font-size:14px;padding-top:6px}.shelp-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}.shelp-g>div>div{margin-top:4px}.shelp-g small{font-size:12px;color:var(--mut);font-weight:400}.shelp-g .mut{font-size:13px;color:var(--mut)}.shelp .c{font-size:12px;padding:2px 8px;border-radius:8px;white-space:nowrap;display:inline-block}.shelp .c.buy{background:var(--accbg);color:var(--buy)}.shelp .c.sell{background:var(--dangerbg);color:var(--acc)}' +
     '.appnav .ccy{margin-left:auto;display:inline-flex;border:.5px solid var(--line2);border-radius:8px;overflow:hidden}.appnav .ccy button{border:none;border-radius:0;min-height:30px;padding:2px 10px;font-size:13px;background:transparent;color:var(--ink);cursor:pointer}.appnav .ccy button[aria-pressed=true]{background:var(--ink);color:var(--card)}.appnav .fxr{font-size:12px;color:var(--mut);margin:0 8px;white-space:nowrap}.appnav a .nb{margin-left:5px;font-size:11px;line-height:1;padding:3px 6px;border-radius:9px;background:var(--up);color:#fff;font-weight:500}' +
+    '.appnav .verbox{display:inline-flex;align-items:center;gap:6px;margin-right:12px}.appnav .ver{border:.5px solid var(--line2);background:transparent;color:var(--mut);font-size:12px;min-height:26px;padding:2px 8px;border-radius:8px;cursor:pointer;font-variant-numeric:tabular-nums}.appnav .ver:hover{background:var(--neutralbg)}.appnav .updbtn{position:relative;overflow:hidden;border:none;background:var(--link);color:light-dark(#fff,#1c1c1b);font-size:13px;font-weight:500;min-height:28px;padding:3px 12px;border-radius:8px;cursor:pointer;white-space:nowrap}.appnav .updbtn:hover{filter:brightness(1.08)}.appnav .updbtn[disabled]{cursor:default;filter:none}.appnav .updbtn .bar{position:absolute;left:0;top:0;bottom:0;background:rgba(255,255,255,.22);transition:width .3s}.appnav .updbtn span{position:relative}.appnav .updbtn.err{background:var(--warn)}' +
     '.appnav .qk{font-size:13px;color:var(--mut);min-height:32px;padding:2px 10px;border:.5px solid var(--line2);border-radius:8px;background:transparent}.appnav .autost{margin-left:8px;font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:36vw}';
   css.textContent += '.crit .rxbar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:2px 0 8px;font-size:13px}.crit .detg{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;font-size:13px}.crit .detg div{overflow-wrap:anywhere}.crit .ok{color:var(--up)}.crit .x{color:var(--down)}.crit .u{color:var(--mut)}.crit .vb{display:inline-block;padding:1px 8px;border-radius:6px;font-size:12px;background:var(--neutralbg);color:var(--mut)}.crit .vb.rec{background:var(--upbg);color:var(--up)}.crit .vb.watch{background:var(--linkbg);color:var(--link)}.crit .rv{color:var(--mut)}.crit .rxh{display:block;margin-bottom:2px;border:none;background:none;padding:0;min-height:0;font:inherit;font-weight:500;color:var(--ink);cursor:pointer;text-align:left}.crit .rxh:not(.nt)::after{content:" ▸"}.crit .cb.ex .rxh::after{content:" ▾"}.crit .rxh.nt{cursor:default}.crit .cb:not(.ex) .okl{display:none}.crit .cb.ex .rxmore{display:none}.crit .rxmore{display:block;border:none;background:none;color:var(--mut);padding:0;margin-top:2px;min-height:0;font-size:12px;cursor:pointer}';
   document.head.appendChild(css);
@@ -260,10 +261,35 @@ const PAGES = [['today', '오늘'], ['market', '시장'], ['watch', '관심'], [
   U.newsBadge = (r) => { if (r) U._NEWS = r; r = U._NEWS; const a = nav.querySelector('a[data-page=news]'); if (!a || !r) return; const m = U.newsInit(r), k = Object.entries(r.items || {}).filter(([t, n]) => U.newsIsNew(t, n, m)).length; let b = a.querySelector('.nb'); if (!k) { if (b) b.remove(); return; } if (!b) { b = document.createElement('span'); b.className = 'nb'; a.appendChild(b); } b.textContent = k; a.title = `새로 정리된 종목 ${k}개`; };
   if (window.api && window.api.clGet && page !== 'news') window.api.clGet().then((r) => U.newsBadge(r)).catch(() => {});
   // ---------- 업데이트·자동 갱신 상태 ----------
-  if (window.api && window.api.onUpdate) {
-    const b = document.getElementById('updbadge');
-    window.api.onUpdate((s) => { const t = { available: '새 버전 v' + s.version, downloading: '업데이트 내려받는 중 ' + (s.percent || 0) + '%', downloaded: '재시작하면 v' + s.version + ' 설치' }[s.status]; if (t) { b.textContent = t; b.hidden = false; } else if (s.status === 'latest' || s.status === 'error') b.hidden = true; });
-    b.addEventListener('click', () => window.api.checkUpdate());
+  // 메뉴 바: 현재 버전 + 새 버전이 있으면 ‘업데이트’ 버튼 (누르면 내려받고 바로 재시작해서 설치)
+  if (window.api && window.api.updateGet) {
+    const vb = document.getElementById('verbtn'), ub = document.getElementById('updbtn');
+    let st = { status: 'idle' };
+    const draw = (s) => {
+      st = s || st; const cur = st.current ? 'v' + st.current : '', nv = st.version ? 'v' + st.version : '';
+      vb.hidden = !cur;
+      vb.textContent = st.status === 'checking' ? cur + ' · 확인 중…' : cur;
+      vb.title = { latest: '최신 버전이에요 · 누르면 다시 확인해요', dev: '개발 모드라 업데이트를 확인하지 않아요' }[st.status] || '누르면 새 버전을 확인해요';
+      const t = {
+        available: [`⬆ ${nv}로 업데이트`, `새 버전 ${nv}이 나왔어요. 누르면 내려받은 뒤 앱이 다시 시작되며 설치돼요.`],
+        downloading: [`${nv} 내려받는 중 ${st.percent || 0}%`, st.now ? '다 받으면 바로 재시작해서 설치해요' : '내려받는 중이에요'],
+        downloaded: [st.now ? '재시작하는 중…' : `↻ 재시작해서 ${nv} 설치`, '누르면 앱이 다시 시작되며 설치돼요'],
+        error: nv ? ['업데이트 실패 · 다시 시도', String(st.message || '')] : null
+      }[st.status];
+      ub.hidden = !t; ub.classList.toggle('err', st.status === 'error');
+      if (!t) return;
+      ub.disabled = st.status === 'downloading' || (st.status === 'downloaded' && st.now);
+      ub.title = t[1];
+      ub.innerHTML = (st.status === 'downloading' ? `<i class="bar" style="width:${st.percent || 0}%"></i>` : '') + `<span>${U.esc(t[0])}</span>`;
+    };
+    window.api.updateGet().then(draw).catch(() => {});
+    window.api.onUpdate((s) => draw(s));
+    vb.addEventListener('click', () => { if (st.status !== 'checking') window.api.checkUpdate(); });
+    ub.addEventListener('click', () => {
+      if (ub.disabled) return;
+      draw(Object.assign({}, st, st.status === 'downloaded' ? { now: true } : { status: 'downloading', percent: 0, now: true }));
+      window.api.updateInstall().catch(() => {});
+    });
   }
   if (window.api && window.api.autoGet) {
     const el = document.getElementById('autost'); let cfg = null, next = null;

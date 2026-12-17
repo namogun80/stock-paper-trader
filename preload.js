@@ -89,6 +89,8 @@ contextBridge.exposeInMainWorld('api', {
   onLibProgress: (cb) => { const h = (_e, p) => cb(p); ipcRenderer.on('lib:progress', h); return () => ipcRenderer.removeListener('lib:progress', h); },
   openExternal: (url) => ipcRenderer.invoke('open:external', url),
   checkUpdate: () => ipcRenderer.invoke('update:check'),
+  updateGet: () => ipcRenderer.invoke('update:get'),
+  updateInstall: () => ipcRenderer.invoke('update:install'),
   onUpdate: (cb) => {
     const h = (_e, s) => cb(s);
     ipcRenderer.on('update:status', h);

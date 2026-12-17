@@ -1012,7 +1012,15 @@ ipcMain.handle('open:external', (_e, url) => {
 autoUpdater.autoDownload = false;
 autoUpdater.autoInstallOnAppQuit = true;
 let manualCheck = false;
-const sendUpd = (status, extra) => { if (win && !win.isDestroyed()) win.webContents.send('update:status', { status, ...(extra || {}) }); };
+// 마지막 업데이트 상태를 기억해 둬요: 화면을 옮겨도 메뉴 바 버튼이 그대로 보이게
+let updState = { status: 'idle' };
+let installNow = false; // 메뉴 바 버튼으로 시작하면 내려받은 뒤 묻지 않고 바로 재시작해서 설치
+const sendUpd = (status, extra) => {
+  const keep = status === 'checking' || status === 'downloading' ? { version: updState.version } : {};
+  updState = { status, ...keep, ...(extra || {}), current: app.getVersion(), now: installNow };
+  if (win && !win.isDestroyed()) win.webContents.send('update:status', updState);
+};
+const installUpdate = () => setImmediate(() => { app.isQuitting = true; autoUpdater.quitAndInstall(true, true); });
 
 autoUpdater.on('checking-for-update', () => sendUpd('checking'));
 autoUpdater.on('update-not-available', (info) => {
@@ -1021,8 +1029,12 @@ autoUpdater.on('update-not-available', (info) => {
   manualCheck = false;
 });
 autoUpdater.on('update-available', async (info) => {
+  const manual = manualCheck;
   manualCheck = false;
   sendUpd('available', { version: info.version });
+  if (installNow) { autoUpdater.downloadUpdate().catch((e) => { installNow = false; sendUpd('error', { message: String(e.message || e) }); }); return; }
+  // 자동 확인(시작·6시간마다)에서는 창을 띄우지 않고 메뉴 바 버튼만 보여 줘요
+  if (!manual) return;
   const r = await dialog.showMessageBox(win, {
     type: 'info',
     buttons: ['지금 내려받기', '나중에'],
@@ -1040,6 +1052,7 @@ autoUpdater.on('download-progress', (p) => {
 autoUpdater.on('update-downloaded', async (info) => {
   if (win) win.setProgressBar(-1);
   sendUpd('downloaded', { version: info.version });
+  if (installNow) { installUpdate(); return; }
   const r = await dialog.showMessageBox(win, {
     type: 'info',
     buttons: ['지금 재시작해서 설치', '앱을 닫을 때 설치'],
@@ -1047,9 +1060,10 @@ autoUpdater.on('update-downloaded', async (info) => {
     cancelId: 1,
     message: 'v' + info.version + ' 업데이트를 내려받았어요'
   });
-  if (r.response === 0) setImmediate(() => { app.isQuitting = true; autoUpdater.quitAndInstall(); });
+  if (r.response === 0) installUpdate();
 });
 autoUpdater.on('error', (e) => {
+  installNow = false;
   if (win) win.setProgressBar(-1);
   sendUpd('error', { message: String((e && e.message) || e) });
   if (manualCheck) dialog.showMessageBox(win, { type: 'warning', message: '업데이트를 확인하지 못했어요', detail: String((e && e.message) || e) });
@@ -1066,6 +1080,17 @@ function checkUpdates(manual) {
   autoUpdater.checkForUpdates().catch(() => { /* handled by error event */ });
 }
 ipcMain.handle('update:check', () => { checkUpdates(true); return true; });
+ipcMain.handle('update:get', () => ({ ...updState, current: app.getVersion(), dev: !app.isPackaged }));
+// 메뉴 바 ‘업데이트’ 버튼: 내려받기 → 끝나면 바로 재시작해서 설치
+ipcMain.handle('update:install', () => {
+  if (!app.isPackaged) return { ok: false, reason: 'dev' };
+  if (updState.status === 'downloaded') { installUpdate(); return { ok: true }; }
+  if (updState.status === 'downloading') { installNow = true; return { ok: true }; }
+  installNow = true;
+  if (updState.status === 'available') autoUpdater.downloadUpdate().catch((e) => { installNow = false; sendUpd('error', { message: String(e.message || e) }); });
+  else autoUpdater.checkForUpdates().catch(() => { /* handled by error event */ });
+  return { ok: true };
+});
 
 // ---------- window ----------
 function createWindow() {
@@ -1122,6 +1147,7 @@ if (!app.requestSingleInstanceLock()) {
     createWindow();
     updateTray();
     setTimeout(() => checkUpdates(false), 3000);
+    setInterval(() => { if (!['downloading', 'downloaded'].includes(updState.status)) checkUpdates(false); }, 6 * 60 * 60 * 1000);
     scheduleAuto();
     setTimeout(() => autoRefresh(false).catch(() => {}), 60 * 1000);
   });
