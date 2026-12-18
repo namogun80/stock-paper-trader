@@ -39,6 +39,8 @@ contextBridge.exposeInMainWorld('api', {
   clGet: () => ipcRenderer.invoke('cl:get'),
   clRefresh: () => ipcRenderer.invoke('cl:refresh'),
   pfGet: () => ipcRenderer.invoke('pf:get'),
+  btGet: () => ipcRenderer.invoke('bt:get'),
+  btSet: (o) => ipcRenderer.invoke('bt:set', o),
   pfSet: (o) => ipcRenderer.invoke('pf:set', o),
   anWatch: () => ipcRenderer.invoke('an:watch'),
   fxLatest: () => ipcRenderer.invoke('fx:latest'),

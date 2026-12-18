@@ -282,6 +282,20 @@ function setItem(t, o) {
   if (o.strategy != null) { if (!['ma', 'rsi', 'bb', 'macd'].includes(o.strategy)) throw new Error('전략이 올바르지 않아요'); it.strategy = o.strategy; }
   w.items[k] = it; writeWatch(w.tickers.includes(k) ? w.tickers : w.tickers.concat(k), w.items); return w.items;
 }
+// 백테스트 조건(전략·숫자·자금·수수료·분석 대상·고른 대가): 보관함 폴더의 bt-settings.json
+// 두 컴퓨터가 드라이브로 같이 쓰고, 가장 나중에 바꾼 설정이 이겨요
+const btFile = () => path.join(dataDir(), 'bt-settings.json');
+function readBtShared() { try { const v = JSON.parse(fs.readFileSync(btFile(), 'utf8')); return v && typeof v === 'object' && typeof v.at === 'string' && v.s && typeof v.s === 'object' ? v : null; } catch (e) { return null; } }
+ipcMain.handle('bt:get', () => { const v = readBtShared(); return v ? { ...v, me: os.hostname() } : null; });
+ipcMain.handle('bt:set', (_e, o) => {
+  if (!o || typeof o !== 'object' || typeof o.at !== 'string' || isNaN(Date.parse(o.at)) || !o.s || typeof o.s !== 'object') throw new Error('백테스트 설정이 올바르지 않아요');
+  if (JSON.stringify(o.s).length > 20000) throw new Error('백테스트 설정이 너무 커요');
+  const cur = readBtShared();
+  if (cur && cur.at > o.at) return { ...cur, me: os.hostname() };   // 다른 컴퓨터가 더 나중에 바꿨으면 그 설정을 돌려줘요
+  const v = { at: o.at, host: os.hostname(), s: o.s };
+  atomicWrite(btFile(), JSON.stringify(v, null, 2));
+  return { ...v, me: os.hostname() };
+});
 // 공유 설정(수수료·손절·세금 등): 보관함 폴더의 prefs.json
 const pfFile = () => path.join(dataDir(), 'prefs.json');
 function readPrefs() { try { return an.prefs(JSON.parse(fs.readFileSync(pfFile(), 'utf8'))); } catch (e) { return an.prefs({}); } }
@@ -834,7 +848,7 @@ ipcMain.handle('kw:holdings', async () => {
 });
 
 // ---------- 백업 · 데이터 점검 ----------
-const BK_FILES = ['trades.csv', 'watchlist.json', 'prefs.json'];
+const BK_FILES = ['trades.csv', 'watchlist.json', 'prefs.json', 'bt-settings.json'];
 const bkDir = () => path.join(dataDir(), 'backup');
 function runBackup(force) {
   const P = readPrefs(); if (!P.backup && !force) return null;

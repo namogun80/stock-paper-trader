@@ -36,6 +36,9 @@ button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink);font-we
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .chip{font-size:13px;padding:3px 9px;border-radius:99px;border:1px solid var(--line)}
 .note{font-size:13px;color:var(--mut);margin:8px 0 0}
+.sync{font-size:13px;margin:10px 0 0;padding:8px 10px;border-radius:8px;background:var(--neutralbg);color:var(--ink);line-height:1.5}
+.sync b{font-weight:600}.sync.new{background:#fff4d6;transition:background 1.5s}
+.cond{font-size:13px;color:var(--mut);margin:10px 0 14px;line-height:1.6}.cond code{font:600 13px ui-monospace,Consolas,monospace;color:var(--ink);background:var(--neutralbg);padding:1px 6px;border-radius:5px;letter-spacing:.5px}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:14px}
 .kpi b{display:block;font:600 clamp(22px,2.6vw,30px)/1.1 "Space Grotesk",sans-serif;white-space:nowrap}
 .kpi span{font-size:13px;color:var(--mut)}
@@ -259,11 +262,13 @@ ALPHA,14.2,1.3,18,22,30,45,210,2.1</pre><button type="button" id="fcopy">형식 
       <div><label for="slip">슬리피지 %</label><input type="number" id="slip" value="0.05" min="0" step="0.01"></div>
     </div>
     <p class="note">초기 자금은 종목 수만큼 똑같이 나눠서 각 종목에 배분해요. 매수만 하고(공매도 없음), 정수 주식 단위로 체결해요.</p>
+    <p class="sync" id="sync" hidden></p>
     </div>
   </form>
   <section>
     <div class="verdict" id="verdict"></div>
     <div class="kpis" id="kpis"></div>
+    <p class="cond" id="cond"></p>
     <div class="card">
       <div class="legend"><span><i style="background:var(--ink)"></i>전략</span><span><i style="background:var(--bh)"></i>매수 후 보유</span></div>
       <div class="fig" id="eqf"><svg id="eq" role="img" aria-label="자산 추이"></svg><div class="tip" id="tip"></div></div>
@@ -336,7 +341,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const PDEF={ma:[['short','단기 이동평균(일)',20],['long','장기 이동평균(일)',60]],rsi:[['n','RSI 기간(일)',14],['lo','매수 기준(이하)',30],['hi','매도 기준(이상)',70]],bb:[['n','기간(일)',20],['k','표준편차 배수',2]],macd:[['f','빠른 EMA',12],['s','느린 EMA',26],['g','시그널',9]]};
 let data=[],isSample=false,srcLabel='',results=[],combo=null;
 let store={};try{store=JSON.parse(localStorage.getItem('bt')||'{}')}catch(e){}
-const save=()=>{try{const o={strat:$('strat').value,cap:$('cap').value,cur:$('cur').value,fee:$('fee').value,slip:$('slip').value,p:{}};document.querySelectorAll('#params input').forEach(i=>o.p[i.id]=i.value);localStorage.setItem('bt',JSON.stringify(o))}catch(e){}};
+const save=()=>{try{const st=$('strat').value,p={};document.querySelectorAll('#params input').forEach(i=>p[i.id]=i.value);if(Object.keys(p).length)store.pm={...(store.pm||{}),[st]:p};const o={strat:st,cap:$('cap').value,cur:$('cur').value,fee:$('fee').value,slip:$('slip').value,p,pm:store.pm||{}};localStorage.setItem('bt',JSON.stringify(o))}catch(e){}};
 
 // ---------- sample data ----------
 function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
@@ -446,10 +451,10 @@ function drawVerdict(c,st,cap,fee,slip){const el=$('verdict');if(!el)return;
   <div class="vrow"><span>수익률 <b>${esc(STL[st])} ${p1(c.ret)}</b> · 보유 <b>${p1(c.bret)}</b></span><span>최대 낙폭 <b>${esc(STL[st])} ${p1(c.mdd)}</b> · 보유 <b>${p1(c.bmdd)}</b></span></div>
   <div class="vchips"><span class="mut">전략 바꿔 보기</span>${all.map(a=>`<button type="button" data-vst="${a.k}" aria-pressed="${a.k===st}">${esc(STL[a.k])} <b>${p1(a.ret)}</b>${a.k===best.k?' <span class="bst">가장 높음</span>':''}${a.ret>=a.bret?' <span class="beat">보유보다 ↑</span>':''}</button>`).join('')}</div>
   <p class="vnote">두 방식 모두 ${esc(sd)}(지표 계산에 필요한 기간 다음 날)부터 같은 돈으로 출발해요. 최대 낙폭은 가장 높았던 때에서 가장 크게 떨어진 정도예요.</p>`}
-document.addEventListener('click',e=>{const b=e.target.closest('button[data-vst]');if(!b)return;$('strat').value=b.dataset.vst;renderParams();run()});
+document.addEventListener('click',e=>{const b=e.target.closest('button[data-vst]');if(!b)return;$('strat').value=b.dataset.vst;renderParams();run();touched()});
 // ---------- run ----------
 function params(){const P={};PDEF[$('strat').value].forEach(([k])=>P[k]=parseFloat($(k).value)||0);return P}
-function renderParams(){const st=$('strat').value,sp=(store.strat===st&&store.p)||{};
+function renderParams(){const st=$('strat').value,sp=(store.pm&&store.pm[st])||(store.strat===st&&store.p)||{};
   $('params').innerHTML='<div class="row2">'+PDEF[st].map(([k,l,v])=>`<div><label for="${k}">${l}</label><input type="number" id="${k}" value="${esc(sp[k]??v)}" min="1" step="${k==='k'?0.1:1}"></div>`).join('')+'</div>'}
 const cur=()=>$('cur').value;
 const money=v=>cur()==='KRW'?Math.round(v).toLocaleString('ko-KR')+'원':'$'+v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -496,6 +501,7 @@ function run(){
   $('log').innerHTML=all.length?all.map(t=>`<tr><td>${esc(t.d)}</td><td>${esc(t.t)}</td><td><span class="sig ${t.side==='매수'?'b':'s'}">${t.side}</span></td><td class="why">${whyCell(t)}</td><td class="n">${esc(money(t.p))}${t.fx?`<br><small style="color:var(--mut)">$${t.pu.toFixed(2)} × ${U.num(t.fx,1)}</small>`:''}</td><td class="n">${t.q.toLocaleString()}</td><td class="n"${t.pnl!=null?cls(t.pnl):''}>${t.pnl==null?'–':(t.pnl>=0?'+':'')+esc(money(t.pnl))+`<br><small style="color:var(--mut)">${p1(t.pr)} · ${t.hd}거래일 보유</small>`}</td></tr>`).join(''):'<tr><td colspan="7">이 설정으로는 거래가 없었어요.</td></tr>';
   const sel=$('tsel').value;$('tsel').innerHTML=results.map(r=>`<option${r.t===sel?' selected':''}>${esc(r.t)}</option>`).join('');
   $('src').textContent=(srcLabel||'불러온 데이터로')+' 계산한 결과예요.'+` 기간: ${dates[0]} ~ ${dates[dates.length-1]} (${dates.length}거래일).`+(krwMode()?` 원화 계좌: 초기 자금을 원화로 두고, 미국 주식은 체결일 환율로 사고팔며 매일 그날 환율(원/달러, ${FX[FX.length-1].d} ${FX[FX.length-1].c.toFixed(1)}원까지)로 평가해요. 한국 주식은 바꾸지 않아요.`:'');
+  drawCond(st,P,cap,fee,slip);
   $('chips').innerHTML=data.map(d=>`<span class="chip">${esc(d.t)} · ${d.rows.length}일</span>`).join('');
   const ds=dates.length?`분석 중 ${data.length}종목 · ${dates.length}일 (${dates[0]} ~ ${dates[dates.length-1]})`:'';$('dsum').textContent=ds;
   save();drawAll();if(!ALL.length)renderRec();else drawRec();drawBoard();renderTrades();if(typeof drawFresh==='function')drawFresh();
@@ -619,7 +625,8 @@ const ro=new ResizeObserver(()=>drawAll());['eq','dd','px'].forEach(id=>ro.obser
 if(store.strat&&PDEF[store.strat])$('strat').value=store.strat;
 ['cap','cur','fee','slip'].forEach(k=>{if(store[k]!=null)$(k).value=store[k]});
 renderParams();
-$('strat').addEventListener('change',()=>{renderParams();run()});
+$('strat').addEventListener('change',()=>{renderParams();run();touched()});
+$('tk').addEventListener('input',e=>{if(e.target.closest('#params')||['cap','fee','slip'].includes(e.target.id))touched()});
 $('tk').addEventListener('input',e=>{if(e.target.type!=='file')run()});
 $('cur').addEventListener('change',()=>{const cap=$('cap');if($('cur').value==='KRW'&&+cap.value<100000)cap.value=10000000;else if($('cur').value==='USD'&&+cap.value>=1000000)cap.value=10000;run()});
 // 상단 통화 선택을 따라가요
@@ -627,7 +634,7 @@ const syncCcy=()=>{if($('cur').value!==U.ccy()){$('cur').value=U.ccy();$('cur').
 $('cur').value=U.ccy();{const cap=$('cap');if(U.ccy()==='KRW'&&+cap.value<100000)cap.value=10000000;else if(U.ccy()==='USD'&&+cap.value>=1000000)cap.value=10000}
 document.addEventListener('ccychange',syncCcy);
 $('tsel').addEventListener('change',drawPx);
-$('books').addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(!b)return;const id=b.dataset.id;selBooks.has(id)?selBooks.delete(id):selBooks.add(id);b.setAttribute('aria-pressed',selBooks.has(id));saveBooks();renderRec()});
+$('books').addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(!b)return;const id=b.dataset.id;selBooks.has(id)?selBooks.delete(id):selBooks.add(id);b.setAttribute('aria-pressed',selBooks.has(id));saveBooks();renderRec();touched()});
 document.querySelector('.rbar').addEventListener('click',e=>{const b=e.target.closest('.rf');if(!b)return;recF=b.dataset.f;try{localStorage.setItem('bt_recf',recF)}catch(x){}drawRec()});
 $('rq').addEventListener('input',drawRec);
 $('rfold').addEventListener('click',()=>{recFold=!recFold;try{localStorage.setItem('bt_recfold',recFold?'1':'0')}catch(x){}foldApply();if(recFold)$('rec').scrollIntoView({block:'nearest'})});
@@ -647,8 +654,8 @@ $('soloback').addEventListener('click',()=>{if(fullData){data=fullData;fullData=
 try{if(localStorage.getItem('bt_bkopen')==='1')$('bkbox').open=true}catch(e){}
 $('bkhide').addEventListener('click',()=>{$('bkbox').open=false;$('bkbox').scrollIntoView({block:'nearest'})});
 $('bkbox').addEventListener('toggle',()=>{try{localStorage.setItem('bt_bkopen',$('bkbox').open?'1':'0')}catch(e){}});
-$('bkall').addEventListener('click',()=>{selBooks=new Set(BOOKS.map(b=>b.id));saveBooks();renderBooks();renderRec()});
-$('bknone').addEventListener('click',()=>{selBooks.clear();saveBooks();renderBooks();renderRec()});
+$('bkall').addEventListener('click',()=>{selBooks=new Set(BOOKS.map(b=>b.id));saveBooks();renderBooks();renderRec();touched()});
+$('bknone').addEventListener('click',()=>{selBooks.clear();saveBooks();renderBooks();renderRec();touched()});
 $('ffile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{CSVF=parseFunds(await f.text());mergeFunds();$('err').textContent='';$('fst').textContent+=` · CSV로 덮어쓴 종목 ${Object.keys(CSVF).length}개`;renderRec()}catch(x){$('err').textContent=x.message}});
 $('frefresh').addEventListener('click',()=>loadFunds(true));
 $('fcopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('ftpl').textContent);$('fcopy').textContent='복사했어요'}catch(e){$('fcopy').textContent='복사가 막혔어요. 직접 선택해 주세요'}});
@@ -749,8 +756,8 @@ async function loadAll(){
   renderRec();try{const P=await window.api.coPeek(ALL.map(d=>d.t));PEEK=Object.fromEntries(P.map(x=>[nz(x.ticker),x]))}catch(e){}
   loadFunds(false)}
 $('grp').addEventListener('click',e=>{const b=e.target.closest('button[data-g]'),s2=e.target.closest('button[data-sec]');
-  if(b){GROUP=b.dataset.g;try{localStorage.setItem('bt_group',GROUP)}catch(x){}applyGroup();return}
-  if(s2){const k=s2.dataset.sec;if(!k)SECS.clear();else SECS.has(k)?SECS.delete(k):SECS.add(k);try{localStorage.setItem('bt_secs',JSON.stringify([...SECS]))}catch(x){}if(GROUP==='custom')GROUP='all';applyGroup()}});
+  if(b){GROUP=b.dataset.g;try{localStorage.setItem('bt_group',GROUP)}catch(x){}applyGroup();touched();return}
+  if(s2){const k=s2.dataset.sec;if(!k)SECS.clear();else SECS.has(k)?SECS.delete(k):SECS.add(k);try{localStorage.setItem('bt_secs',JSON.stringify([...SECS]))}catch(x){}if(GROUP==='custom')GROUP='all';applyGroup();touched()}});
 const starBtn=t=>`<button type="button" class="star${WL.includes(t)?' on':''}" data-star="${esc(t)}" aria-label="${esc(t)} 관심 종목 ${WL.includes(t)?'빼기':'추가'}" title="관심 종목">${WL.includes(t)?'★':'☆'}</button>`;
 function starClick(e){const b=e.target.closest('button[data-star]');if(!b)return false;e.preventDefault();e.stopPropagation();wlToggle(b.dataset.star);return true}
 async function wlSave(list){if(!window.api)return;try{WL=await window.api.wlSet(list)}catch(e){$('err').textContent=clean(e)}wlRender()}
@@ -882,9 +889,54 @@ async function freshen(scope,manual){if(freshBusy||!window.api||!INFO)return;con
   data=data.map(d=>ALL.find(x=>x.t===d.t)||d);if(GROUP==='custom'){if(data.length)run()}else await applyGroup();renderRec();drawFresh()}
 document.addEventListener('click',e=>{const b=e.target.closest('#frgo,#frall');if(b)freshen(b.id==='frall'?'all':'data',true)});
 setInterval(drawFresh,60*1000);
+// ---------- 두 컴퓨터 백테스트 조건 맞추기 (보관함 폴더 bt-settings.json, 가장 나중에 바꾼 설정이 이겨요) ----------
+let SYNC={at:null,host:null,me:null,from:null,err:''},syncT=null,syncFlash=null;
+try{SYNC.at=localStorage.getItem('bt_at')}catch(e){}
+function snap(){save();let b={};try{b=JSON.parse(localStorage.getItem('bt')||'{}')}catch(e){}
+  return{strat:b.strat,pm:b.pm||{},cap:+b.cap||null,cur:b.cur,fee:b.fee,slip:b.slip,group:GROUP==='custom'?null:GROUP,secs:[...SECS],books:[...selBooks]}}
+function touched(){const at=new Date().toISOString();SYNC.at=at;try{localStorage.setItem('bt_at',at)}catch(e){}clearTimeout(syncT);syncT=setTimeout(pushSync,800)}
+async function pushSync(){if(!window.api||!window.api.btSet)return;
+  try{const r=await window.api.btSet({at:SYNC.at,s:snap()});SYNC.err='';if(r&&r.at>SYNC.at){await adopt(r);return}SYNC.host=r.host;SYNC.me=r.me;SYNC.from='me'}catch(e){SYNC.err=clean(e)}drawSync()}
+async function adopt(r,first){const s=r.s||{};let b={};try{b=JSON.parse(localStorage.getItem('bt')||'{}')}catch(e){}
+  if(s.strat&&PDEF[s.strat])b.strat=s.strat;if(s.pm&&typeof s.pm==='object')b.pm=s.pm;b.p=(b.pm||{})[b.strat]||b.p;
+  ['fee','slip'].forEach(k=>{if(s[k]!=null)b[k]=s[k]});
+  // 자금: 통화가 같으면 그대로, 다르면 최신 환율로 바꿔요 (통화는 화면 위 선택을 따라요)
+  if(s.cap>0){if(!s.cur||s.cur===U.ccy())b.cap=s.cap;else{const fx=FX&&FX.length?FX[FX.length-1].c:null;if(fx)b.cap=s.cur==='USD'?Math.round(s.cap*fx/10000)*10000:Math.round(s.cap/fx/100)*100}}
+  store=b;try{localStorage.setItem('bt',JSON.stringify(b))}catch(e){}
+  if(b.strat)$('strat').value=b.strat;['cap','fee','slip'].forEach(k=>{if(b[k]!=null)$(k).value=b[k]});renderParams();
+  if(s.group&&GLAB[s.group])GROUP=s.group;if(Array.isArray(s.secs))SECS=new Set(s.secs);
+  if(Array.isArray(s.books))selBooks=new Set(s.books.filter(id=>BOOKS.some(x=>x.id===id)));
+  try{localStorage.setItem('bt_group',GROUP);localStorage.setItem('bt_secs',JSON.stringify([...SECS]))}catch(e){}saveBooks();
+  SYNC.at=r.at;SYNC.host=r.host;SYNC.me=r.me;SYNC.from=r.host===r.me?'me':'other';try{localStorage.setItem('bt_at',r.at)}catch(e){}
+  if(SYNC.from==='other'&&!first){syncFlash=Date.now()}
+  drawSync();if(first)return;
+  renderBooks();if(window.api&&ALL.length)await applyGroup();else run();renderRec()}
+async function pullSync(first){if(!window.api||!window.api.btGet)return;let r=null;try{r=await window.api.btGet()}catch(e){return}
+  if(r&&(!SYNC.at||r.at>SYNC.at)){await adopt(r,first);return}
+  if(r&&r.at===SYNC.at){SYNC.host=r.host;SYNC.me=r.me;SYNC.from=r.host===r.me?'me':'other';drawSync();return}
+  // 공유 파일이 없거나 이 컴퓨터 설정이 더 나중이면 올려요
+  if(!SYNC.at){SYNC.at=new Date().toISOString();try{localStorage.setItem('bt_at',SYNC.at)}catch(e){}}
+  pushSync()}
+const whenTxt=iso=>{const d=new Date(iso);return`${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`};
+function drawSync(){const el=$('sync');if(!window.api||!window.api.btGet){el.hidden=true;return}el.hidden=false;
+  if(SYNC.err){el.className='sync';el.innerHTML=`두 컴퓨터 공유 설정을 저장하지 못했어요: ${esc(SYNC.err)}`;return}
+  if(!SYNC.host){el.className='sync';el.textContent='두 컴퓨터 공유 설정을 확인하는 중…';return}
+  const who=SYNC.from==='other'?`<b>${esc(SYNC.host)}</b>(다른 컴퓨터)`:`이 컴퓨터(${esc(SYNC.me||SYNC.host)})`;
+  const fresh=syncFlash&&Date.now()-syncFlash<10*60e3;
+  el.className='sync'+(fresh?' new':'');
+  el.innerHTML=(fresh?`<b>다른 컴퓨터에서 바꾼 설정을 가져왔어요.</b><br>`:'')+`전략·숫자·자금·수수료·분석 대상·고른 대가는 구글 드라이브로 두 컴퓨터가 같이 써요. 마지막 변경: ${whenTxt(SYNC.at)} ${who}`}
+// 이 결과의 조건과 조건 코드 (두 컴퓨터의 코드가 같으면 같은 조건·같은 데이터로 계산한 결과예요)
+function fnv(str){let h=0x811c9dc5;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,0x01000193)>>>0}return h}
+function drawCond(st,P,cap,fee,slip){
+  const dk=data.map(d=>{const R=d.rows,l=R[R.length-1];return`${d.t}:${R.length}:${R[0].d}:${l.d}:${l.c.toFixed(4)}`}).join(',');
+  const fk=krwMode()?`${FX[FX.length-1].d}:${FX[FX.length-1].c.toFixed(2)}`:'';
+  const key=[st,JSON.stringify(P),cap,fee,slip,cur(),dk,fk].join('|'),h=fnv(key).toString(16).toUpperCase().padStart(8,'0'),h2=fnv(key+'#').toString(16).toUpperCase().padStart(8,'0').slice(0,4);
+  const last=data.reduce((m,d)=>{const x=d.rows[d.rows.length-1].d;return x>m?x:m},'');
+  $('cond').innerHTML=`이 결과의 조건: ${esc(($('strat').querySelector(`option[value="${st}"]`)||{}).textContent||st)} ${esc(Object.values(P).join('·'))} · 자금 ${esc(money(cap))} · 수수료 ${U.num(fee*100,2)}% · 슬리피지 ${U.num(slip*100,2)}% · ${data.length}종목 · 마지막 데이터 ${esc(last)} · ${krwMode()?'원화':'달러'} 기준<br>조건 코드 <code>${h.slice(0,4)}-${h.slice(4)}-${h2}</code> <span>두 컴퓨터의 코드가 같으면 같은 조건과 같은 데이터로 계산한 결과예요. 다르면 데이터 날짜나 종목 수부터 비교해 보세요.</span>`}
+window.addEventListener('focus',()=>pullSync());setInterval(()=>pullSync(),60*1000);
 // 시작: 관심 종목·매매 기록을 읽고, 분석 대상의 CSV로 추천·신호를 계산해요 (최신이면 요청 없음)
 (async()=>{if(!window.api){$('mytrades').hidden=true;$('grp').hidden=true;$('grpsum').hidden=true;return}
-  try{[WL,INFO]=await Promise.all([window.api.wlGet(),window.api.libInfo()]);await loadTR();await loadAll();wlRender();await loadScope();drawFresh();
+  try{[WL,INFO]=await Promise.all([window.api.wlGet(),window.api.libInfo()]);await pullSync(true);await loadTR();await loadAll();wlRender();await loadScope();drawFresh();
     freshen('data').then(()=>freshen('all'));
     if(location.hash==='#signals')$('signals').scrollIntoView({block:'start'})}catch(e){$('err').textContent=clean(e)}
   // 자동 갱신으로 CSV가 바뀌면 다시 계산해요
