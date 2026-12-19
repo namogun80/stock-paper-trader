@@ -93,6 +93,8 @@ details summary{cursor:pointer;font-size:14px;color:var(--mut);min-height:32px}
 .momg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:20px}.momg h3{font-size:14px!important;margin:0 0 4px}@media(max-width:900px){.momg{grid-template-columns:1fr}}
 table.mt{width:100%;border-collapse:collapse;font-size:13px}table.mt td,table.mt th{padding:6px 6px;border-bottom:.5px solid var(--line);text-align:left;white-space:nowrap}table.mt th{color:var(--mut);font-weight:400}table.mt td.n,table.mt th.n{text-align:right}table.mt tr.top td{background:var(--upbg)}table.mt .in{color:var(--up)}table.mt .out{color:var(--down)}table.mt td.w{white-space:normal}
 .mt .st{font-size:11px;padding:1px 7px;border-radius:6px;white-space:nowrap}.mt .st.h{background:var(--upbg);color:var(--up)}.mt .st.b{border:.5px solid var(--up);color:var(--up)}.mt .st.s{border:.5px solid var(--down);color:var(--down)}.mt .st.x{color:var(--mut)}
+.mombuy{border-top:.5px solid var(--line);margin-top:16px;padding-top:12px}.mombuy .bh{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}.mombuy .bh h3{font-size:14px!important;margin:0}.mombuy .amt{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--mut)}.mombuy .amt input{width:150px;min-height:32px;font-size:14px}
+.bcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;margin-top:10px}.bcard{border:.5px solid var(--line2);border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.6}.bcard .t1{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.bcard .t1 b{font-size:16px}.bcard .vd2{display:inline-block;font-size:12px;padding:1px 8px;border-radius:6px;margin:4px 0}.vd2.ok{background:var(--upbg);color:var(--up)}.vd2.wt{background:var(--linkbg);color:var(--link)}.vd2.no{background:var(--neutralbg);color:var(--mut)}.bcard .ex{background:var(--neutralbg);border-radius:8px;padding:6px 10px;margin-top:6px}.bcard .ex b.big{font-size:18px}.bcard .mut{color:var(--mut)}.accts{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:12px;margin-top:8px}.acct{border:.5px solid var(--line2);border-radius:10px;padding:10px 12px}.acth{display:flex;justify-content:space-between;gap:8px;align-items:baseline;font-size:14px;margin-bottom:4px}.acct .mt td,.acct .mt th{font-size:13px}.acct .vd2{display:inline-block;font-size:12px;padding:1px 8px;border-radius:6px;white-space:nowrap}
 .more1 button,#rmore button{min-height:36px;padding:4px 16px;border-radius:99px;font-size:14px}
 .rbar input{width:150px;min-height:38px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;font-size:15px}
 .rleg{margin-left:auto;font-size:12px;color:var(--mut);display:flex;gap:6px;align-items:center}
@@ -313,6 +315,7 @@ ALPHA,14.2,1.3,18,22,30,45,210,2.1</pre><button type="button" id="fcopy">형식 
       <div><h3>오늘 종가 기준 순위</h3><div class="scroll" style="max-height:none"><div id="momrank"></div></div><div id="mommore" class="more1"></div></div>
       <div><h3>지난 상위 종목 <small class="mut" style="font-weight:400">교체일마다</small></h3><div class="scroll" style="max-height:none"><div id="momhist"></div></div><div id="momhmore" class="more1"></div></div>
     </div>
+    <div class="mombuy" id="mombuy"></div>
     <p class="note" id="momcnote"></p>
     </div>
   </div>
@@ -605,7 +608,7 @@ const path=(a,X,Y)=>{let s='',pen=false;a.forEach((v,i)=>{if(v==null){pen=false;
 const short=v=>Math.abs(v)>=1e6?(v/1e6).toFixed(1)+'M':Math.abs(v)>=1e4?(v/1e3).toFixed(0)+'k':v.toFixed(v<10?2:0);
 function axes(W,H,L,sc,dates){const narrow=W<520;let g='';for(let k=0;k<=3;k++){const v=sc.lo+(sc.hi-sc.lo)*(k+.5)/4,y=sc.y(v);g+=`<line x1="${L}" x2="${W}" y1="${y}" y2="${y}" stroke="var(--line)"/>`;if(!narrow)g+=`<text x="${L-6}" y="${y+4}" text-anchor="end" font-size="12" fill="var(--mut)">${short(v)}</text>`}
   const n=dates.length,pts=narrow?[0,n-1]:[0,Math.floor(n/2),n-1];pts.forEach((i,k)=>{const x=L+(W-L)*i/Math.max(1,n-1);g+=`<text x="${x}" y="${H-4}" font-size="12" fill="var(--mut)" text-anchor="${k===0?'start':k===pts.length-1?'end':'middle'}">${esc(dates[i])}</text>`});return g}
-function drawEq(){const s=$('eq');if(!combo)return;const W=s.clientWidth,H=s.clientHeight,L=W<520?4:48,{dates,S,B}=combo;
+function drawEq(){const s=$('eq');if(!combo)return;const W=s.clientWidth,H=s.clientHeight,L=W<520?4:48,{dates,S,B}=combo;if(W<20)return;
   const sc=scale(S.concat(B),H-18,10),X=i=>L+(W-L)*i/Math.max(1,S.length-1);
   s.innerHTML=axes(W,H,L,sc,dates)+`<path d="${path(B,X,sc.y)}" fill="none" stroke="var(--bh)" stroke-width="1.6"/><path d="${path(S,X,sc.y)}" fill="none" stroke="var(--ink)" stroke-width="2.4"/><line id="hl" y1="0" y2="${H-18}" stroke="var(--mut)" stroke-dasharray="3 3" visibility="hidden"/><rect x="${L}" width="${W-L}" height="${H}" fill="transparent" id="hov"/>`;
   const hv=$('hov'),hl=$('hl'),tp=$('tip');
@@ -900,6 +903,10 @@ $('momfold').addEventListener('click',()=>{momFold=!momFold;try{localStorage.set
 $('mommore').addEventListener('click',e=>{if(!e.target.closest('button'))return;momMore=!momMore;drawMom()});
 $('momhmore').addEventListener('click',e=>{if(!e.target.closest('button'))return;momHMore=!momHMore;drawMom()});
 // ---------- 모멘텀 순위: 오늘 종가 기준 순위 + 지난 교체일의 상위 종목 (분석 대상, 상단 ‘기본 숫자 | 내 숫자’를 따름) ----------
+// 미국 증시 휴장일 (NYSE, 2026~2027). 교체일 예상 날짜에 써요
+const US_HOL=new Set(['2026-01-01','2026-01-19','2026-02-16','2026-04-03','2026-05-25','2026-06-19','2026-07-03','2026-09-07','2026-11-26','2026-12-25','2027-01-01','2027-01-18','2027-02-15','2027-03-26','2027-05-31','2027-06-18','2027-07-05','2027-09-06','2027-11-25','2027-12-24']);
+// iso 다음 n번째 거래일 (주말·휴장일 건너뜀)
+const bizAdd=(iso,n)=>{const d=new Date(iso+'T00:00:00Z');let k=0;while(k<n){d.setUTCDate(d.getUTCDate()+1);const w=d.getUTCDay(),x=d.toISOString().slice(0,10);if(w&&w<6&&!US_HOL.has(x))k++}return d.toISOString().slice(0,10)};
 const sgnP=v=>(v>=0?'+':'−')+U.num(Math.abs(v*100),1)+'%';
 function drawMom(){const P=SIGB().mom,lb=Math.round(P.lb),top=Math.round(P.top);momFoldApply();
   $('momsub').textContent=`${srcScope||'분석 대상'} ${data.length}종목 · 최근 ${lb}거래일 수익률 · 상위 ${top}종목 · ${Math.round(P.reb)}거래일마다 교체${P.tf?' · 200일 필터':''} (${U.sigMode()==='mine'?'내 숫자':'기본 숫자'})`;
@@ -911,24 +918,85 @@ function drawMom(){const P=SIGB().mom,lb=Math.round(P.lb),top=Math.round(P.top);
   const R=D.map(d=>{const c=d.rows.map(r=>r.c),i=c.length-1,m=P.tf?sma(c,200)[i]:sma(c,200)[i];return{t:d.t,s:d.rows[i].d===lastD?c[i]/c[i-lb]-1:null,c:c[i],m,ok:!P.tf||(m!=null&&c[i]>m),late:d.rows[i].d<lastD}}).filter(x=>x.s!=null).sort((a,b)=>b.s-a.s);
   let r2=0;R.forEach((x,i)=>{x.r=i+1;if(x.ok)x.r2=++r2});
   const held=new Set(M.per.filter(x=>x.pos).map(x=>x.t)),pend=last&&last.a===N-1,left=last?Math.max(0,last.a+Math.round(P.reb)-(N-1)):0;
+  // 다음 교체: left거래일 뒤 종가로 정하고, 그다음 거래일 시가에 사고팔아요
+  const nSig=bizAdd(lastD,left),nExe=bizAdd(nSig,1),lastExe=last?(M.dates[last.a+1]||bizAdd(last.d,1)):null;
   const pickNow=R.filter(x=>x.ok).slice(0,top).map(x=>x.t);
   const pickLast=last?last.pick.map(k=>D[k].t):[];
   const chip=t=>`<span class="pk">${esc(t)}</span>`;
-  $('mommini').innerHTML=`지금 보유 ${pickLast.length?pickLast.map(t=>`<b>${esc(t)}</b>`).join(', '):'없음'} · 다음 교체 ${pend?'오늘 종가':`${left}거래일 뒤`}`;
-  $('momnow').innerHTML=last?`<b>지금 들고 가는 상위 ${top}종목</b> ${pickLast.length?pickLast.map(chip).join(''):'<span class="mut">없음 (200일선 위 종목이 없어 현금)</span>'} <span class="mut">${esc(KD(last.d))} 종가로 정함</span><br>`+
-    (pend?`<b>오늘이 교체일이에요.</b> ${KD(lastD)} 종가 기준 새 상위 ${top}종목으로 ${nextOpenTxt(lastD)}에 바꿔요.`:`다음 교체: <b>${left}거래일 뒤</b> 종가 기준${left<=3?' · 곧 바뀌어요':''}. 오늘 순위대로라면 ${pickNow.map(chip).join('')}${pickNow.join()===pickLast.join()?'<span class="mut">그대로예요</span>':`<span class="mut">(${[...pickNow.filter(t=>!pickLast.includes(t)).map(t=>'+'+esc(t)),...pickLast.filter(t=>!pickNow.includes(t)).map(t=>'−'+esc(t))].join(' ')})</span>`}`)
+  $('mommini').innerHTML=`지금 보유 ${pickLast.length?pickLast.map(t=>`<b>${esc(t)}</b>`).join(', '):'없음'} · 다음 교체 ${pend?`오늘 종가 → ${KD(bizAdd(lastD,1))} 시가`:`${left}거래일 뒤 ${KD(nSig)} 종가 → ${KD(nExe)} 시가`}`;
+  $('momnow').innerHTML=last?`<b>지금 들고 가는 상위 ${top}종목</b> ${pickLast.length?pickLast.map(chip).join(''):'<span class="mut">없음 (200일선 위 종목이 없어 현금)</span>'} <span class="mut">${esc(KD(last.d))} 종가로 정하고 ${esc(KD(lastExe))} 시가에 바꿈</span><br>`+
+    (pend?`<b>오늘이 교체일이에요.</b> ${KD(lastD)} 종가 기준 새 상위 ${top}종목으로 ${nextOpenTxt(lastD)}에 바꿔요.`:`다음 교체: <b>${left}거래일 뒤 ${KD(nSig)} 종가</b>로 정하고 <b>${KD(nExe)} 시가</b>에 바꿔요${left<=3?' · 곧 바뀌어요':''}. <span class="mut">(미국 휴장일 반영 예상)</span><br> 오늘 순위대로라면 ${pickNow.map(chip).join('')}${pickNow.join()===pickLast.join()?'<span class="mut">그대로예요</span>':`<span class="mut">(${[...pickNow.filter(t=>!pickLast.includes(t)).map(t=>'+'+esc(t)),...pickLast.filter(t=>!pickNow.includes(t)).map(t=>'−'+esc(t))].join(' ')})</span>`}`)
     :`아직 첫 교체일 전이에요. ${need}거래일 데이터가 쌓이면 시작해요.`;
   const st=x=>{const h=pickLast.includes(x.t),now=pickNow.includes(x.t);return h&&now?'<span class="st h">보유 중</span>':h?'<span class="st s">다음 교체 때 빠짐</span>':now?'<span class="st b">다음 교체 때 매수</span>':!x.ok?'<span class="st x">200일선 아래</span>':''};
   const RL=momMore?R:R.slice(0,RLIM);
   $('momrank').innerHTML=`<table class="mt"><thead><tr><th>순위</th><th>종목</th><th class="n">${lb}거래일 수익률</th>${P.tf?'<th>200일선</th>':''}<th>상태</th></tr></thead><tbody>${RL.map(x=>`<tr class="${pickNow.includes(x.t)?'top':''}"><td>${x.r}</td><td><a href="stock.html?t=${encodeURIComponent(x.t)}" style="color:inherit;font-weight:500;text-decoration:none">${esc(x.t)}</a></td><td class="n"><span class="${x.s>=0?'up':'dn'}">${sgnP(x.s)}</span></td>${P.tf?`<td>${x.m==null?'–':x.ok?'<span class="up">위</span>':'<span class="dn">아래</span>'}</td>`:''}<td>${st(x)}</td></tr>`).join('')}</tbody></table>`;
   $('mommore').innerHTML=R.length>RLIM+2?`<button type="button">${momMore?'▲ 상위 '+RLIM+'개만 보기':`▼ 나머지 ${R.length-RLIM}개 더 보기`}</button>`:'';
+  momBuyCtx={D,H,M,P,R,pickNow,pickLast,lastD,nSig,nExe,left,pend,top};drawMomBuy();
   // 지난 교체일
   const HL=H.slice().reverse(),HS=momHMore?HL:HL.slice(0,6);
-  $('momhist').innerHTML=H.length?`<table class="mt"><thead><tr><th>교체일 (종가)</th><th>상위 ${top}종목 · 수익률</th><th>바뀐 종목</th></tr></thead><tbody>${HS.map(h=>{const i=H.indexOf(h),prev=i?H[i-1].pick:[],pk=h.pick,add=pk.filter(k=>!prev.includes(k)),out=prev.filter(k=>!pk.includes(k));
-    return`<tr><td>${esc(h.d)}</td><td class="w">${pk.length?pk.map(k=>`${esc(D[k].t)} <small class="mut">${sgnP(h.sc.get(k).s)}</small>`).join(' · '):'<span class="mut">없음 (현금)</span>'}</td><td class="w">${i===0?'<span class="mut">첫 교체</span>':!add.length&&!out.length?'<span class="mut">그대로</span>':[...add.map(k=>`<span class="in">+${esc(D[k].t)}</span>`),...out.map(k=>`<span class="out">−${esc(D[k].t)}</span>`)].join(' ')}</td></tr>`}).join('')}</tbody></table>`:'<p class="note">아직 교체 기록이 없어요.</p>';
+  $('momhist').innerHTML=H.length?`<table class="mt"><thead><tr><th>교체일 <small class="mut" style="font-weight:400">종가 → 시가</small></th><th>상위 ${top}종목 · 수익률</th><th>바뀐 종목</th></tr></thead><tbody>${HS.map(h=>{const i=H.indexOf(h),prev=i?H[i-1].pick:[],pk=h.pick,add=pk.filter(k=>!prev.includes(k)),out=prev.filter(k=>!pk.includes(k));
+    const ex=M.dates[h.a+1]||bizAdd(h.d,1);return`<tr><td>${esc(KD(h.d))} → ${esc(KD(ex))}<br><small class="mut">${esc(h.d.slice(0,4))} · ${i?`${h.a-H[i-1].a}거래일 만에`:'첫 교체'}</small></td><td class="w">${pk.length?pk.map(k=>`${esc(D[k].t)} <small class="mut">${sgnP(h.sc.get(k).s)}</small>`).join(' · '):'<span class="mut">없음 (현금)</span>'}</td><td class="w">${i===0?'<span class="mut">첫 교체</span>':!add.length&&!out.length?'<span class="mut">그대로</span>':[...add.map(k=>`<span class="in">+${esc(D[k].t)}</span>`),...out.map(k=>`<span class="out">−${esc(D[k].t)}</span>`)].join(' ')}</td></tr>`}).join('')}</tbody></table>`:'<p class="note">아직 교체 기록이 없어요.</p>';
   $('momhmore').innerHTML=HL.length>6?`<button type="button">${momHMore?'▲ 최근 6번만 보기':`▼ 이전 ${HL.length-6}번 더 보기`}</button>`:'';
   const chg=H.slice(1).filter((h,i)=>h.pick.join()!==H[i].pick.join()).length;
   $('momcnote').textContent=`${H.length?`${H[0].d}부터 교체일 ${H.length}번 중 ${chg}번 종목이 바뀌었어요. `:''}순위는 분석 대상 종목끼리만 비교해요. 숫자를 바꾸면 백테스터에서 모멘텀 순위 전략을 고르고 저장한 뒤 메뉴 바에서 ‘내 숫자’를 고르세요. 이 표는 추천이 아니라 전략 규칙을 그대로 따른 결과예요.`}
+// ---------- 모멘텀 상위 종목 중 내가 갖고 있지 않은 종목: 지금 사도 되는지 + 지금 가격으로 들어가면 예상 (지난 데이터 기준) ----------
+let momBuyCtx=null;
+const momAmtDef=()=>U.isKrw()?3000000:2000;
+function momAmt(){let v=null;try{v=JSON.parse(localStorage.getItem('mom_amt')||'null')}catch(e){}const k=U.isKrw()?'KRW':'USD';return v&&v[k]>0?v[k]:momAmtDef()}
+function drawMomBuy(){const X=momBuyCtx;if(!X){$('mombuy').innerHTML='';return}const {D,H,M,P,R,pickNow,pickLast,lastD,nSig,nExe,left,pend,top}=X,reb=Math.round(P.reb);
+  const held=new Map((TR.holdings||[]).filter(h=>h.qty>0).map(h=>[h.ticker,h]));
+  const cand=[...new Set(pickNow.concat(pickLast))].filter(t=>!held.has(t));
+  const mine=[...new Set(pickNow.concat(pickLast))].filter(t=>held.has(t));
+  if(!H.length){$('mombuy').innerHTML='';return}
+  // 지난 교체 기간마다 상위 종목을 그다음 교체일까지 들고 있었을 때의 수익률 (종가 → 종가)
+  const cl=D.map(d=>new Map(d.rows.map(r=>[r.d,r.c]))),per=[],byT=new Map();
+  for(let i=0;i+1<H.length;i++){const a=M.dates[H[i].a],b=M.dates[H[i+1].a];for(const k of H[i].pick){const x=cl[k].get(a),y=cl[k].get(b);if(x&&y){const r=y/x-1;per.push(r);if(!byT.has(D[k].t))byT.set(D[k].t,[]);byT.get(D[k].t).push(r)}}}
+  const lg=per.map(r=>Math.log(1+r)),mu=lg.reduce((a,b)=>a+b,0)/Math.max(1,lg.length),sd=Math.sqrt(lg.reduce((a,b)=>a+(b-mu)**2,0)/Math.max(1,lg.length));
+  const days=pend?reb:left||reb,exM=Math.exp(mu*days/reb)-1,exL=Math.exp(mu*days/reb-1.645*sd*Math.sqrt(days/reb))-1,exH=Math.exp(mu*days/reb+1.645*sd*Math.sqrt(days/reb))-1;
+  const win=per.length?per.filter(r=>r>0).length/per.length:null,avg=per.length?per.reduce((a,b)=>a+b,0)/per.length:null;
+  const krw=U.isKrw(),rate=krw?U.FX.rate:1,amt=momAmt(),amtU=amt/rate;
+  const mo=v=>U.usdNow(v,0),sh=(v,sg)=>(sg&&v>=0?'+':'')+(krw?U.krw(v*rate):U.usdRaw(v,0)),till=pend?`${KD(bizAdd(lastD,1))} 시가에 사서 그다음 교체일까지(${reb}거래일)`:`지금 사서 다음 교체일 ${KD(nSig)} 종가까지 ${left}거래일`;
+  const vdOf=t=>{const x=R.find(z=>z.t===t),inN=pickNow.includes(t),inL=pickLast.includes(t);
+    return !x.ok?['no','지금은 사지 않는 게 규칙이에요',`종가가 200일 이동평균 아래라 전략 후보에서 빠졌어요.`]
+      :pend&&inN?['ok','규칙상 다음 거래일 시가에 사요',`오늘(${KD(lastD)})이 교체일이고 오늘 종가 순위 ${x.r}위로 상위 ${top}종목에 들었어요.`]
+      :inL&&inN?['ok','규칙상 지금 들어가도 돼요',`전략이 ${KD(H[H.length-1].d)} 교체 때 고른 종목이고, 오늘 종가 순위도 ${x.r}위로 상위 ${top}종목 안이에요. 다음 교체일까지 들고 간 뒤 다시 확인해요.`]
+      :inN?['wt',`${KD(nSig)} 교체일까지 기다려요`,`오늘 순위는 ${x.r}위로 상위에 들었지만, 전략은 교체일 종가 순위로 사요. 지금 사면 규칙보다 ${left}거래일 일찍 들어가는 거예요. 그 사이 순위가 바뀔 수 있어요.`]
+      :['no','지금 새로 들어가진 않는 게 좋아요',`전략은 아직 들고 있지만 오늘 순위가 ${x.r}위로 밀려서 다음 교체일(${KD(nSig)})에 빠질 수 있어요.`]};
+  const card=t=>{const x=R.find(z=>z.t===t),px=x.c,tr=(TR.trades||[]).some(z=>z.ticker===t),[c,v,why]=vdOf(t);
+    const q=Math.floor(amtU/px),use=q*px,own=byT.get(t)||[],oa=own.length?own.reduce((a,b)=>a+b,0)/own.length:null;
+    return`<div class="bcard"><div class="t1"><b><a href="stock.html?t=${encodeURIComponent(t)}" style="color:inherit;text-decoration:none">${esc(t)}</a></b><span>종가 ${U.px(px)} <span class="mut">· 오늘 ${x.r}위 · ${sgnP(x.s)}</span></span></div>
+      <span class="vd2 ${c}">${esc(v)}</span>${tr?' <span class="mut">예전에 매매한 적 있어요 · 지금 보유 없음</span>':' <span class="mut">매매 기록에 없어요</span>'}<div>${esc(why)}</div>
+      ${c==='no'?'':`<div class="ex">${esc(till)} 들고 가면 <span class="mut">(지난 데이터 기준)</span><br>예상 <b class="big ${exM>=0?'up':'dn'}">${sgnP(exM)}</b> <span class="mut">90% 범위 ${sgnP(exL)} ~ ${sgnP(exH)}</span><br>
+        ${q>0?`${mo(amtU)} 넣으면 <b>${U.num(q)}주</b> (${sh(use)}) · 예상 손익 <b class="${exM>=0?'up':'dn'}">${sh(use*exM,1)}</b> <span class="mut">범위 ${sh(use*exL,1)} ~ ${sh(use*exH,1)}</span>`:`<span class="mut">넣을 금액으로는 1주(${U.px(px)})도 살 수 없어요</span>`}
+        ${own.length?`<br><span class="mut">이 종목만: 지난 ${own.length}번 상위였을 때 평균 ${sgnP(oa)} (오른 때 ${own.filter(r=>r>0).length}번)</span>`:'<br><span class="mut">이 종목은 지난 교체 기록에 상위로 든 적이 없어요</span>'}</div>`}</div>`};
+  $('mombuy').innerHTML=`<div class="bh"><h3>지금 사도 될까? <small class="mut" style="font-weight:400">상위 종목 중 내 보유에 없는 종목</small></h3><label class="amt">한 종목에 넣을 금액 (${krw?'원':'달러'}) <input type="number" id="momamt" data-money min="0" step="${krw?100000:100}" value="${amt}"></label></div>
+  ${cand.length?`<div class="bcards">${cand.map(card).join('')}</div>`:`<p class="note">상위 종목은 모두 이미 보유 중이에요.</p>`}${mine.length?`<p class="note" style="margin-top:8px">이미 보유 중: ${mine.map(t=>{const h=held.get(t);return`${esc(t)} ${U.num(+h.qty.toFixed(4))}주`}).join(' · ')}</p>`:''}
+  ${momAcctHtml(pickNow,R,vdOf,top)}
+  <p class="note" style="margin-top:8px"><b>예상은 지난 데이터로 계산한 값이에요. 앞으로도 그렇다는 보장이 없고 투자 추천이 아니에요.</b> ${per.length?`분석 대상에서 지난 교체 ${U.num(H.length-1)}번 동안 상위 종목을 다음 교체일까지 들고 있었던 ${U.num(per.length)}번의 결과(평균 ${sgnP(avg)}, 오른 비율 ${Math.round(win*100)}%)를 ${days}거래일로 맞춰 계산했어요.`:'아직 지난 교체 결과가 없어서 예상을 계산할 수 없어요.'} 종가 → 종가로 계산하고 수수료·슬리피지·환율 변화는 빼요. 금액은 최신 환율${krw?` (${U.num(rate,1)}원/$)`:''}로 바꿔요. 주문은 달러 가격으로 넣어요.</p>`}
+// 매매 탭의 실전(키움)·모의 계좌 현금으로 오늘 상위 종목을 똑같이 나눠 살 때의 가격과 수량
+let ACC=null;
+async function loadAcc(){if(!window.api)return;const out=[];let kw=null;
+  try{kw=window.api.kwaAccount?await window.api.kwaAccount():null}catch(e){}
+  const a=kw&&kw.acct&&kw.acct.cash&&kw.acct.cash.usdEntr!=null?kw.acct:null,S=a?(a.settle||[]).slice(0,3).map(x=>x.usd).filter(v=>v!=null):[];
+  out.push({id:'real',name:'실전 · 키움',cash:a?(S.length?Math.min(a.cash.usdEntr,...S):a.cash.usdEntr):null,src:'키움 달러 예수금'});
+  let L=[];try{L=(await window.api.acctList())||[]}catch(e){}
+  for(const x of L){try{const st=await window.api.trList(x.id);out.push({id:x.id,name:'모의 · '+x.name,cash:st.cash==null?null:+st.cash,src:'남은 현금',held:new Set((st.holdings||[]).filter(h=>h.qty>0).map(h=>h.ticker))})}catch(e){}}
+  ACC=out;try{drawMomBuy()}catch(e){console.error(e)}}
+function momAcctHtml(tg,R,vdOf,top){if(!tg.length)return'';const fee=Math.max(0,(+$('fee').value||0)/100);
+  const head=`<div class="bh" style="margin-top:16px"><h3>계좌 현금으로 사면 <small class="mut" style="font-weight:400">오늘 종가 순위 상위 ${top}종목을 계좌마다 남은 현금으로 똑같이 나눠 살 때</small></h3></div>`;
+  if(!ACC)return head+'<p class="note">매매 탭 계좌를 불러오는 중이에요…</p>';
+  const blk=a=>{const held=a.id==='real'?new Set((TR.holdings||[]).filter(h=>h.qty>0).map(h=>h.ticker)):a.held,own=tg.filter(t=>held.has(t)),buy=tg.filter(t=>!held.has(t));
+    const h=`<div class="acth"><b>${esc(a.name)}</b><span class="mut">${esc(a.src)} ${a.cash==null?'–':U.usdNow(a.cash,0)}</span></div>`;
+    if(a.cash==null)return`<div class="acct">${h}<p class="note">${a.id==='real'?'키움 잔고를 아직 못 받았어요. 매매 탭 실전 계좌에서 ‘잔고 새로고침’을 누르면 여기서도 보여 줘요.':'현금 정보를 못 읽었어요.'}</p></div>`;
+    if(!buy.length)return`<div class="acct">${h}<p class="note">상위 ${top}종목을 모두 이미 갖고 있어요.</p></div>`;
+    const slot=a.cash/buy.length;let used=0;
+    const rows=buy.map(t=>{const x=R.find(z=>z.t===t),px=x.c,q=px>0?Math.floor(slot/(px*(1+fee))):0,c=q*px*(1+fee),[k,v]=vdOf(t);used+=c;
+      return`<tr><td><b>${esc(t)}</b> <small class="mut">${x.r}위</small></td><td><span class="vd2 ${k}">${esc(v)}</span></td><td class="n">${U.px(px)}</td><td class="n"><b>${q>0?U.num(q)+'주':'0주'}</b></td><td class="n">${q>0?U.usdNow(c,0):`<span class="mut">1주도 못 사요</span>`}</td></tr>`}).join('');
+    return`<div class="acct">${h}<div class="scroll"><table class="mt"><thead><tr><th>종목</th><th>판정</th><th class="n">매수 가격 <small class="mut" style="font-weight:400">오늘 종가</small></th><th class="n">수량</th><th class="n">금액 <small class="mut" style="font-weight:400">수수료 포함</small></th></tr></thead><tbody>${rows}</tbody></table></div>
+      <p class="note" style="margin-top:4px">한 종목에 ${U.usdNow(slot,0)}씩 · 다 사면 ${U.usdNow(used,0)} 쓰고 ${U.usdNow(a.cash-used,0)} 남아요${own.length?` · 이미 보유라 뺀 종목: ${own.map(esc).join(', ')}`:''}</p></div>`};
+  return head+`<div class="accts">${ACC.map(blk).join('')}</div><p class="note" style="margin-top:6px">가격은 ${KD(momBuyCtx.lastD)} 종가예요. 실제 주문은 다음 거래일 시가 근처라 수량이 1~2주 달라질 수 있어요. 키움 예수금은 결제일별 금액 중 가장 적은 값(매매 탭과 같은 기준)이고, 수수료는 백테스터 설정(${U.num(fee*100,2)}%)으로 계산해요. ‘기다려요’·‘새로 들어가진 않는 게 좋아요’ 종목은 규칙상 지금 사는 종목이 아니에요.</p>`}
+document.addEventListener('input',e=>{if(e.target.id!=='momamt')return;const v=parseFloat(e.target.value);if(!(v>0))return;let o={};try{o=JSON.parse(localStorage.getItem('mom_amt')||'{}')}catch(x){}o[U.isKrw()?'KRW':'USD']=v;try{localStorage.setItem('mom_amt',JSON.stringify(o))}catch(x){}
+  clearTimeout(drawMomBuy.t);drawMomBuy.t=setTimeout(()=>{const f=document.activeElement&&document.activeElement.id==='momamt',pos=f?document.activeElement.selectionStart:null;drawMomBuy();if(f){const i=$('momamt');i.focus();try{i.setSelectionRange(pos,pos)}catch(x){}}},500)});
 function drawBoard(){const SB=SIGB();$('sbnums').textContent=`4개 전략 모두 ${U.sigMode()==='mine'?'내 숫자':'기본 숫자'}(${U.sigLine({ma:SB.ma,rsi:SB.rsi,bb:SB.bb,macd:SB.macd})})로 계산해요. 메뉴 바의 ‘기본 숫자 | 내 숫자’를 따라요.`;if(!data.length){$('sigs').innerHTML='';return}saveSig();try{drawMom()}catch(e){console.error(e)}
   const recV=new Map((REC.out||[]).map(o=>[o.x.t,o.v])),H=new Map((TR.holdings||[]).map(h=>[h.ticker,h]));
   const rows=data.map(boardRow).filter(Boolean).sort((a,b)=>(b.nb>0)-(a.nb>0)||(b.ns>0)-(a.ns>0)||(b.nh>0)-(a.nh>0)||(a.t<b.t?-1:1));
@@ -1080,7 +1148,7 @@ function drawCond(st,P,cap,fee,slip){
 window.addEventListener('focus',()=>pullSync());setInterval(()=>pullSync(),60*1000);
 // 시작: 관심 종목·매매 기록을 읽고, 분석 대상의 CSV로 추천·신호를 계산해요 (최신이면 요청 없음)
 (async()=>{if(!window.api){$('mytrades').hidden=true;$('grp').hidden=true;$('grpsum').hidden=true;return}
-  try{[WL,INFO]=await Promise.all([window.api.wlGet(),window.api.libInfo()]);await pullSync(true);applyOpt();await loadTR();await loadAll();wlRender();await loadScope();drawFresh();
+  try{[WL,INFO]=await Promise.all([window.api.wlGet(),window.api.libInfo()]);await pullSync(true);applyOpt();await loadTR();loadAcc();await loadAll();wlRender();await loadScope();drawFresh();
     freshen('data').then(()=>freshen('all'));
     if(location.hash==='#signals')$('signals').scrollIntoView({block:'start'})}catch(e){$('err').textContent=clean(e)}
   // 자동 갱신으로 CSV가 바뀌면 다시 계산해요
