@@ -296,6 +296,30 @@ ipcMain.handle('bt:set', (_e, o) => {
   atomicWrite(btFile(), JSON.stringify(v, null, 2));
   return { ...v, me: os.hostname() };
 });
+// 포워드 테스트 기록: 보관함 폴더의 forward.json — 숫자·종목·시작일을 고정한 기록 목록 (두 컴퓨터가 같이 봐요)
+const fwFile = () => path.join(dataDir(), 'forward.json');
+function readFw() { try { const v = JSON.parse(fs.readFileSync(fwFile(), 'utf8')); return v && Array.isArray(v.records) ? v : { records: [] }; } catch (e) { return { records: [] }; } }
+const okDate = (d) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d);
+ipcMain.handle('fw:get', () => readFw());
+// o: { add: 기록 } | { id, end: 'YYYY-MM-DD' | null } | { remove: id }
+ipcMain.handle('fw:set', (_e, o) => {
+  const v = readFw();
+  if (o && o.add) {
+    const r = o.add;
+    if (!r || typeof r.id !== 'string' || !okDate(r.start) || !Array.isArray(r.tickers) || !r.tickers.length || !r.sets || !r.exp) throw new Error('포워드 기록이 올바르지 않아요');
+    if (JSON.stringify(r).length > 40000) throw new Error('포워드 기록이 너무 커요');
+    if (v.records.length >= 30) throw new Error('기록은 30개까지예요. 끝난 기록을 지우고 다시 시작해 주세요');
+    v.records.push({ ...r, host: os.hostname() });
+  } else if (o && typeof o.remove === 'string') {
+    v.records = v.records.filter((r) => r.id !== o.remove);
+  } else if (o && typeof o.id === 'string') {
+    const r = v.records.find((x) => x.id === o.id); if (!r) throw new Error('기록을 찾지 못했어요');
+    if (o.end === null) delete r.end; else if (okDate(o.end)) r.end = o.end; else throw new Error('끝낸 날짜가 올바르지 않아요');
+  } else throw new Error('포워드 기록 요청이 올바르지 않아요');
+  v.at = new Date().toISOString();
+  atomicWrite(fwFile(), JSON.stringify(v, null, 2));
+  return v;
+});
 // 공유 설정(수수료·손절·세금 등): 보관함 폴더의 prefs.json
 const pfFile = () => path.join(dataDir(), 'prefs.json');
 function readPrefs() { let p; try { p = an.prefs(JSON.parse(fs.readFileSync(pfFile(), 'utf8'))); } catch (e) { p = an.prefs({}); } applySig(p); return p; }
@@ -851,7 +875,7 @@ ipcMain.handle('kw:holdings', async () => {
 });
 
 // ---------- 백업 · 데이터 점검 ----------
-const BK_FILES = ['trades.csv', 'watchlist.json', 'prefs.json', 'bt-settings.json'];
+const BK_FILES = ['trades.csv', 'watchlist.json', 'prefs.json', 'bt-settings.json', 'forward.json'];
 const bkDir = () => path.join(dataDir(), 'backup');
 function runBackup(force) {
   const P = readPrefs(); if (!P.backup && !force) return null;
