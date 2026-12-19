@@ -277,6 +277,7 @@ input[type=checkbox],input[type=radio]{border:0!important;accent-color:var(--lin
       <div class="dt2"><h2>전략 순위 <small class="mut" style="font-size:13px;font-weight:400">전략마다 가장 좋았던 숫자</small></h2><span class="note" id="rkn" style="margin:0"></span></div>
       <div class="scroll" style="max-height:none"><div id="best"></div></div>
       <p class="note" id="bestn"></p>
+      <div class="detb" id="bulk" style="align-items:center;margin-top:10px"></div>
     </div>
     <div class="card sec">
       <div class="dt2"><h2>전체 조합 순위</h2><span class="note" id="alln" style="margin:0"></span></div>
@@ -391,7 +392,7 @@ async function run(){if(running||!DATA.length)return;running=true;$('go').disabl
   took=performance.now()-t0;runAt=new Date();$('pg').style.width='100%';$('pgt').textContent=`${U.num(N)}개 조합을 ${U.num(took/1000,1)}초 만에 계산했어요.`;
   HOLD={A:HB[si]/HB[s0],B:sp<1?HB[HB.length-1]/HB[si]-1:null,all:HB[HB.length-1]/cap-1,HB,s0,si,sp};HOLD.A-=1;
   running=false;$('go').disabled=false;SEL=null;drawAll()}
-let HOLD=null;
+let HOLD=null,BEST=[];
 const key=v=>{const s=$('sort').value;return s==='sharpe'?v.sharpe:s==='mdd'?v.mdd:(HOLD.sp<1?v.retA:v.ret)};
 const pstr=(st,P)=>PDEF[st].map(([k])=>P[k]).join(' · ');
 const plab=(st,P)=>PDEF[st].map(([k,l])=>`${l.replace(/\(.*\)/,'')} ${P[k]}`).join(', ');
@@ -407,6 +408,8 @@ function drawAll(){if(!HOLD)return;const sorted=RES.slice().sort((a,b)=>key(b)-k
     return`<tr class="rw${SEL===v?' sel':''}" data-i="${RES.indexOf(v)}"><td><span class="no m">${i+1}</span></td><td><b>${esc(STS[v.st])}</b><br>${trust(v)}</td><td class="pm">${esc(pstr(v.st,v.P))}<br><small>${esc(plab(v.st,v.P))}</small></td>
     <td><b${cl(r)}>${p1(r)}</b><span class="bar2"><i class="${r<0?'n':''}" style="width:${Math.abs(r)/mx*100}%"></i></span><br><small class="mut">보유 ${p1(A?HOLD.A:HOLD.all)}</small></td>${A?`<td><span${cl(v.retB)}>${p1(v.retB)}</span><br><small class="mut">보유 ${p1(HOLD.B)}</small></td>`:''}<td><span class="mut">${p1(dr)}</span><br><small class="up">${pp(r-dr)}</small></td><td class="dn">${p1(v.mdd)}</td><td>${U.num(v.sharpe,2)}</td><td>${v.win==null?'–':Math.round(v.win*100)+'%'}</td><td>${U.num(v.n)}</td></tr>`}).join('')}</tbody></table>`;
   $('rkn').textContent=`${$('sort').selectedOptions[0].textContent}`;
+  const pass=best.filter(v=>v.retB==null||v.retB>=HOLD.B);BEST=best;
+  $('bulk').innerHTML=best.length?`<button type="button" class="pri" data-bulk="all">4개 전략 모두 가장 좋았던 숫자로 적용</button>${A?`<button type="button" data-bulk="pass"${pass.length?'':' disabled'}>검증 통과한 전략만 적용 (${pass.length}개)</button>`:''}<span class="note" style="margin:0">백테스터의 전략별 숫자가 한꺼번에 바뀌고, 백테스터는 1위 전략(${esc(STS[best[0].st])})으로 열려요. 고르지 않은 전략은 지금 숫자 그대로예요.</span>`:'';
   const top=best[0];$('bestn').innerHTML=top?`1위는 <b>${esc(STS[top.st])} ${esc(pstr(top.st,top.P))}</b>예요. ${A?(top.retB>=HOLD.B?'숫자를 고를 때 보지 않은 검증 구간에서도 매수 후 보유보다 나았어요.':'하지만 검증 구간에서는 매수 후 보유보다 못했어요. 찾기 구간에만 맞춘 숫자일 수 있어요.'):''} ‘기본값일 때’는 백테스터 기본 숫자로 돌린 결과예요. 줄을 누르면 아래에 상세가 열려요.`:'';
   // 전체 조합
   $('fl').innerHTML=[['all','전체']].concat(Object.keys(PDEF).filter(st=>RG[st].on).map(st=>[st,STS[st]])).map(([k,l])=>`<button type="button" data-f="${k}" aria-pressed="${FL===k}">${esc(l)} <small>${U.num(k==='all'?RES.length:RES.filter(v=>v.st===k).length)}</small></button>`).join('');
@@ -458,6 +461,8 @@ function drawHM(){const on=Object.keys(PDEF).filter(st=>RG[st].on);if(!on.includ
   ${third?`<p class="note">${esc(lab[third])}는 칸마다 가장 좋았던 값을 골라 보여 줘요.</p>`:''}`}
 $('hmf').addEventListener('click',e=>{const b=e.target.closest('button[data-h]');if(!b)return;HMS=b.dataset.h;drawHM()});
 document.addEventListener('click',e=>{
+  const bk=e.target.closest('[data-bulk]');if(bk&&BEST.length){const A=HOLD.sp<1,L=bk.dataset.bulk==='pass'?BEST.filter(v=>!A||v.retB>=HOLD.B):BEST;if(!L.length)return;
+    try{localStorage.setItem('opt_apply',JSON.stringify({st:L[0].st,all:Object.fromEntries(L.map(v=>[v.st,v.P]))}))}catch(x){}location.href='backtester.html';return}
   if(e.target.closest('#apply')&&SEL){try{localStorage.setItem('opt_apply',JSON.stringify({st:SEL.st,P:SEL.P}))}catch(x){}location.href='backtester.html';return}
   if(e.target.closest('#csv')&&RES.length){const A=HOLD.sp<1,q=v=>'"'+String(v).replace(/"/g,'""')+'"',f=v=>v==null?'':(v*100).toFixed(2);
     const head=['순위','전략',...['숫자1','숫자2','숫자3'],A?'찾기 구간 수익률(%)':'수익률(%)',...(A?['검증 구간 수익률(%)']:[]),'전체 기간 수익률(%)','최대 낙폭(%)','샤프','승률(%)','거래'];
