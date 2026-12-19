@@ -191,25 +191,34 @@ const PAGES = [['today', '오늘'], ['market', '시장'], ['watch', '관심'], [
     return out;
   };
   // 4개 전략 설명 (관심 탭·백테스터 탭 공통)
-  U.STRAT_TIP = { ma: '20일 평균이 60일 평균 위로 올라서면 매수, 아래로 내려가면 매도', rsi: '14일 RSI가 30 아래로 떨어지면 매수, 70 위로 오르면 매도', bb: '종가가 아래 밴드 밑이면 매수, 가운데 선(20일 평균) 위로 돌아오면 매도', macd: 'MACD선이 시그널선 위로 올라서면 매수, 아래로 내려가면 매도' };
-  U.STRAT_HELP = () => `<details class="shelp"><summary>전략 설명</summary><div class="shelp-b">
-<p class="note" style="margin:0 0 10px">신호는 전날 종가로 계산하고, 매수·매도는 <b>다음 거래일 시가 주문</b>이에요. 보유 = 산 뒤 팔 신호가 아직 없는 상태, 관망 = 가지고 있지 않고 살 신호도 없는 상태예요. 모두 앱의 기본값 기준이에요.</p>
+  // 지금 쓰는 전략 숫자 (기본 숫자 또는 백테스터에서 바꾼 내 숫자). 화면이 받은 sigInfo로 U.setSig(info)
+  U.SIGD = { ma: { short: 20, long: 60 }, rsi: { n: 14, lo: 30, hi: 70 }, bb: { n: 20, k: 2 }, macd: { f: 12, s: 26, g: 9 } };
+  U.SIGP = U.SIGD; U.SIGI = null;
+  U.setSig = (info) => { U.SIGI = info || null; U.SIGP = (info && info.P) || U.SIGD; };
+  U.sigNums = (P, st) => { P = P || U.SIGP; const x = P[st]; return st === 'ma' ? `${x.short}·${x.long}` : st === 'rsi' ? `${x.n}·${x.lo}·${x.hi}` : st === 'bb' ? `${x.n}·${x.k}` : `${x.f}·${x.s}·${x.g}`; };
+  U.sigNote = () => `${U.SIGI && U.SIGI.mode === 'mine' ? '내 숫자' : '기본 숫자'} (${U.sigLine()}) · 메뉴 바에서 바꿔요`;
+  U.sigLine = (P) => ['ma', 'rsi', 'bb', 'macd'].map((k) => `${U.STN[k]} ${U.sigNums(P, k)}`).join(' · ');
+  Object.defineProperty(U, 'STRAT_TIP', { get: () => { const P = U.SIGP; return { ma: `${P.ma.short}일 평균이 ${P.ma.long}일 평균 위로 올라서면 매수, 아래로 내려가면 매도`, rsi: `${P.rsi.n}일 RSI가 ${P.rsi.lo} 아래로 떨어지면 매수, ${P.rsi.hi} 위로 오르면 매도`, bb: `종가가 아래 밴드 밑이면 매수, 가운데 선(${P.bb.n}일 평균) 위로 돌아오면 매도`, macd: 'MACD선이 시그널선 위로 올라서면 매수, 아래로 내려가면 매도' }; } });
+  // 전략 숫자 모드 (상단 ‘기본 숫자 | 내 숫자’). 보관함 폴더 prefs.json에 저장돼서 두 컴퓨터·알림이 같이 써요
+  U.sigMode = () => { try { return localStorage.getItem('sigp') === 'mine' ? 'mine' : 'default'; } catch (e) { return 'default'; } };
+  U.STRAT_HELP = () => { const P = U.SIGP; return `<details class="shelp"><summary>전략 설명</summary><div class="shelp-b">
+<p class="note" style="margin:0 0 10px">신호는 전날 종가로 계산하고, 매수·매도는 <b>다음 거래일 시가 주문</b>이에요. 보유 = 산 뒤 팔 신호가 아직 없는 상태, 관망 = 가지고 있지 않고 살 신호도 없는 상태예요. 숫자는 ${U.SIGI && U.SIGI.mode === 'mine' ? '백테스터에서 바꾼 내 숫자' : '앱의 기본 숫자'}예요.</p>
 <div class="shelp-g">
-<div><b>이동평균 교차</b> <small>20일 · 60일 · 추세 따라가기</small><div><span class="c buy">매수</span> 최근 20일 평균 가격이 60일 평균 위로 올라설 때 (골든크로스)</div><div><span class="c sell">매도</span> 20일 평균이 60일 평균 아래로 내려갈 때 (데드크로스)</div><div class="mut">잘 맞는 장: 한 방향으로 길게 오르는 장 · 약점: 옆으로 오르내리는 장에서 자주 속고, 신호가 늦어요</div></div>
-<div><b>RSI 과매도·과매수</b> <small>14일 · 30/70 · 반대로 사고팔기</small><div><span class="c buy">매수</span> 최근 14일 오른 폭과 내린 폭으로 계산한 RSI(0~100)가 30 아래로 떨어질 때 — 너무 많이 빠졌다고 봐요</div><div><span class="c sell">매도</span> RSI가 70 위로 올라갈 때 — 너무 많이 올랐다고 봐요</div><div class="mut">잘 맞는 장: 일정한 범위 안에서 오르내리는 장 · 약점: 강하게 떨어지는 장에서는 더 빠지고, 강하게 오르는 장에서는 너무 일찍 팔아요</div></div>
-<div><b>볼린저 밴드 역추세</b> <small>20일 · 2배 · 평균으로 돌아오기</small><div><span class="c buy">매수</span> 종가가 아래 밴드(20일 평균 − 표준편차 2배) 밑으로 내려갈 때</div><div><span class="c sell">매도</span> 종가가 가운데 선(20일 평균) 위로 돌아올 때</div><div class="mut">잘 맞는 장: 출렁이다 평균으로 돌아오는 장 · 약점: 나쁜 소식으로 계속 빠지는 종목을 일찍 사고, 큰 상승은 중간에 팔아요</div></div>
-<div><b>MACD 교차</b> <small>12 · 26 · 9 · 흐름의 힘</small><div><span class="c buy">매수</span> MACD선(12일 지수평균 − 26일 지수평균)이 그 9일 평균인 시그널선 위로 올라설 때</div><div><span class="c sell">매도</span> MACD선이 시그널선 아래로 내려갈 때</div><div class="mut">잘 맞는 장: 흐름이 바뀌는 초입 · 약점: 이동평균보다 빠르지만 그만큼 헛신호가 많아요</div></div>
+<div><b>이동평균 교차</b> <small>${P.ma.short}일 · ${P.ma.long}일 · 추세 따라가기</small><div><span class="c buy">매수</span> 최근 ${P.ma.short}일 평균 가격이 ${P.ma.long}일 평균 위로 올라설 때 (골든크로스)</div><div><span class="c sell">매도</span> ${P.ma.short}일 평균이 ${P.ma.long}일 평균 아래로 내려갈 때 (데드크로스)</div><div class="mut">잘 맞는 장: 한 방향으로 길게 오르는 장 · 약점: 옆으로 오르내리는 장에서 자주 속고, 신호가 늦어요</div></div>
+<div><b>RSI 과매도·과매수</b> <small>${P.rsi.n}일 · ${P.rsi.lo}/${P.rsi.hi} · 반대로 사고팔기</small><div><span class="c buy">매수</span> 최근 ${P.rsi.n}일 오른 폭과 내린 폭으로 계산한 RSI(0~100)가 ${P.rsi.lo} 아래로 떨어질 때 — 너무 많이 빠졌다고 봐요</div><div><span class="c sell">매도</span> RSI가 ${P.rsi.hi} 위로 올라갈 때 — 너무 많이 올랐다고 봐요</div><div class="mut">잘 맞는 장: 일정한 범위 안에서 오르내리는 장 · 약점: 강하게 떨어지는 장에서는 더 빠지고, 강하게 오르는 장에서는 너무 일찍 팔아요</div></div>
+<div><b>볼린저 밴드 역추세</b> <small>${P.bb.n}일 · ${P.bb.k}배 · 평균으로 돌아오기</small><div><span class="c buy">매수</span> 종가가 아래 밴드(${P.bb.n}일 평균 − 표준편차 ${P.bb.k}배) 밑으로 내려갈 때</div><div><span class="c sell">매도</span> 종가가 가운데 선(${P.bb.n}일 평균) 위로 돌아올 때</div><div class="mut">잘 맞는 장: 출렁이다 평균으로 돌아오는 장 · 약점: 나쁜 소식으로 계속 빠지는 종목을 일찍 사고, 큰 상승은 중간에 팔아요</div></div>
+<div><b>MACD 교차</b> <small>${P.macd.f} · ${P.macd.s} · ${P.macd.g} · 흐름의 힘</small><div><span class="c buy">매수</span> MACD선(${P.macd.f}일 지수평균 − ${P.macd.s}일 지수평균)이 그 ${P.macd.g}일 평균인 시그널선 위로 올라설 때</div><div><span class="c sell">매도</span> MACD선이 시그널선 아래로 내려갈 때</div><div class="mut">잘 맞는 장: 흐름이 바뀌는 초입 · 약점: 이동평균보다 빠르지만 그만큼 헛신호가 많아요</div></div>
 </div>
-<p class="note" style="margin:10px 0 0">추세를 따라가는 전략(이동평균·MACD)과 반대로 사고파는 전략(RSI·볼린저)은 같은 날 서로 반대 신호를 내는 일이 많아요. 요약이 ‘엇갈림’이면 한쪽 전략만 믿기보다 그 종목의 전략 예상 성적을 같이 보세요.</p></div></details>`;
+<p class="note" style="margin:10px 0 0">추세를 따라가는 전략(이동평균·MACD)과 반대로 사고파는 전략(RSI·볼린저)은 같은 날 서로 반대 신호를 내는 일이 많아요. 요약이 ‘엇갈림’이면 한쪽 전략만 믿기보다 그 종목의 전략 예상 성적을 같이 보세요.</p></div></details>`; };
   U.sum = (s) => { if (!s) return '–'; const v = Object.values(s), nb = v.filter((x) => x === 'buy').length, ns = v.filter((x) => x === 'sell').length, nh = v.filter((x) => x === 'hold').length; return nb && ns ? '엇갈림' : [nb ? '매수 ' + nb : '', ns ? '매도 ' + ns : '', nh ? '보유 ' + nh : ''].filter(Boolean).join(' · ') || '관망'; };
   U.today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
   if (!nav) return;
   nav.innerHTML = '<span class="appname">모의투자 백테스터</span><span class="verbox"><button type="button" class="ver" id="verbtn" hidden></button><button type="button" class="updbtn" id="updbtn" hidden></button></span>' + PAGES.map(([p, l]) => `<a href="${p}.html" data-page="${p}"${p === page || (page === 'optimize' && p === 'backtester') ? ' aria-current="page"' : ''}>${l}</a>`).join('') +
-    '<span class="ccy" role="group" aria-label="통화"><button type="button" data-ccy="USD">USD</button><button type="button" data-ccy="KRW">KRW</button></span><span class="fxr" id="fxr"></span><button type="button" class="qk" id="qkbtn" title="티커 검색">티커 검색 Ctrl+K</button><span class="autost" id="autost"></span>';
+    '<span class="ccy sgp" role="group" aria-label="전략 숫자" id="sgp"><button type="button" data-sigp="default">기본 숫자</button><button type="button" data-sigp="mine">내 숫자</button></span><span class="ccy" role="group" aria-label="통화"><button type="button" data-ccy="USD">USD</button><button type="button" data-ccy="KRW">KRW</button></span><span class="fxr" id="fxr"></span><button type="button" class="qk" id="qkbtn" title="티커 검색">티커 검색 Ctrl+K</button><span class="autost" id="autost"></span>';
   const css = document.createElement('style');
   css.textContent = '.qkbox{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.35);display:flex;align-items:flex-start;justify-content:center;padding-top:12vh}.qkbox>div{background:var(--card);color:var(--ink);border-radius:12px;width:min(520px,92vw);padding:12px;border:.5px solid var(--line)}.qkbox input{width:100%;min-height:42px;font-size:16px;padding:6px 10px;border:.5px solid var(--line2);border-radius:8px;background:var(--card);color:var(--ink)}.qkbox ul{list-style:none;margin:8px 0 0;padding:0;max-height:50vh;overflow:auto}.qkbox li{padding:8px 10px;border-radius:8px;cursor:pointer;display:flex;justify-content:space-between;gap:8px;font-size:14px}.qkbox li[aria-selected=true],.qkbox li:hover{background:var(--neutralbg)}.qkbox li small{color:var(--mut)}.qkbox p{font-size:12px;color:var(--mut);margin:8px 2px 0}' +
     '.shelp{margin-top:12px}.shelp summary{cursor:pointer;font-size:14px;color:var(--mut);min-height:30px}.shelp-b{font-size:14px;padding-top:6px}.shelp-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}.shelp-g>div>div{margin-top:4px}.shelp-g small{font-size:12px;color:var(--mut);font-weight:400}.shelp-g .mut{font-size:13px;color:var(--mut)}.shelp .c{font-size:12px;padding:2px 8px;border-radius:8px;white-space:nowrap;display:inline-block}.shelp .c.buy{background:var(--accbg);color:var(--buy)}.shelp .c.sell{background:var(--dangerbg);color:var(--acc)}' +
-    '.appnav .ccy{margin-left:auto;display:inline-flex;border:.5px solid var(--line2);border-radius:8px;overflow:hidden}.appnav .ccy button{border:none;border-radius:0;min-height:30px;padding:2px 10px;font-size:13px;background:transparent;color:var(--ink);cursor:pointer}.appnav .ccy button[aria-pressed=true]{background:var(--ink);color:var(--card)}.appnav .fxr{font-size:12px;color:var(--mut);margin:0 8px;white-space:nowrap}.appnav a .nb{margin-left:5px;font-size:11px;line-height:1;padding:3px 6px;border-radius:9px;background:var(--up);color:#fff;font-weight:500}' +
+    '.appnav .sgp+.ccy{margin-left:8px!important}.appnav .sgp button:disabled{opacity:.45;cursor:default}.appnav .ccy{margin-left:auto;display:inline-flex;border:.5px solid var(--line2);border-radius:8px;overflow:hidden}.appnav .ccy button{border:none;border-radius:0;min-height:30px;padding:2px 10px;font-size:13px;background:transparent;color:var(--ink);cursor:pointer}.appnav .ccy button[aria-pressed=true]{background:var(--ink);color:var(--card)}.appnav .fxr{font-size:12px;color:var(--mut);margin:0 8px;white-space:nowrap}.appnav a .nb{margin-left:5px;font-size:11px;line-height:1;padding:3px 6px;border-radius:9px;background:var(--up);color:#fff;font-weight:500}' +
     '.appnav .verbox{display:inline-flex;align-items:center;gap:6px;margin-right:12px}.appnav .ver{border:.5px solid var(--line2);background:transparent;color:var(--mut);font-size:12px;min-height:26px;padding:2px 8px;border-radius:8px;cursor:pointer;font-variant-numeric:tabular-nums}.appnav .ver:hover{background:var(--neutralbg)}.appnav .updbtn{position:relative;overflow:hidden;border:none;background:var(--link);color:light-dark(#fff,#1c1c1b);font-size:13px;font-weight:500;min-height:28px;padding:3px 12px;border-radius:8px;cursor:pointer;white-space:nowrap}.appnav .updbtn:hover{filter:brightness(1.08)}.appnav .updbtn[disabled]{cursor:default;filter:none}.appnav .updbtn .bar{position:absolute;left:0;top:0;bottom:0;background:rgba(255,255,255,.22);transition:width .3s}.appnav .updbtn span{position:relative}.appnav .updbtn.err{background:var(--warn)}' +
     '.appnav .qk{font-size:13px;color:var(--mut);min-height:32px;padding:2px 10px;border:.5px solid var(--line2);border-radius:8px;background:transparent}.appnav .autost{margin-left:8px;font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:36vw}';
   css.textContent += '.crit .rxbar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:2px 0 8px;font-size:13px}.crit .detg{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;font-size:13px}.crit .detg div{overflow-wrap:anywhere}.crit .ok{color:var(--up)}.crit .x{color:var(--down)}.crit .u{color:var(--mut)}.crit .vb{display:inline-block;padding:1px 8px;border-radius:6px;font-size:12px;background:var(--neutralbg);color:var(--mut)}.crit .vb.rec{background:var(--upbg);color:var(--up)}.crit .vb.watch{background:var(--linkbg);color:var(--link)}.crit .rv{color:var(--mut)}.crit .rxh{display:block;margin-bottom:2px;border:none;background:none;padding:0;min-height:0;font:inherit;font-weight:500;color:var(--ink);cursor:pointer;text-align:left}.crit .rxh:not(.nt)::after{content:" ▸"}.crit .cb.ex .rxh::after{content:" ▾"}.crit .rxh.nt{cursor:default}.crit .cb:not(.ex) .okl{display:none}.crit .cb.ex .rxmore{display:none}.crit .rxmore{display:block;border:none;background:none;color:var(--mut);padding:0;margin-top:2px;min-height:0;font-size:12px;cursor:pointer}';
@@ -249,6 +258,33 @@ const PAGES = [['today', '오늘'], ['market', '시장'], ['watch', '관심'], [
   // ---------- 통화 선택 ----------
   const drawCcy = () => { nav.querySelectorAll('[data-ccy]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.ccy === U.ccy())); const f = document.getElementById('fxr'); f.textContent = U.FX ? `${U.FX.rate.toLocaleString('ko-KR', { maximumFractionDigits: 1 })}원/$ · ${U.FX.date.slice(5)}` : (U.ccy() === 'KRW' ? '환율 불러오는 중…' : ''); f.title = '원/달러 일별 종가 (Yahoo, 보관함에 저장)'; };
   const fire = () => document.dispatchEvent(new CustomEvent('ccychange', { detail: { ccy: U.ccy() } }));
+  // ---------- 전략 숫자 (상단 기본 숫자 | 내 숫자): 바꾸면 모든 탭의 신호·전략 예상·알림이 그 숫자로 ----------
+  let SGM = null; // 백테스터 공유 설정의 내 숫자 {pm, at, host}
+  const sgClean = (pm) => { const D = U.SIGD, o = {}; for (const st of Object.keys(D)) { const x = (pm && pm[st]) || {}, q = {}; for (const k of Object.keys(D[st])) { const v = parseFloat(x[k]); q[k] = isFinite(v) && v > 0 ? (k === 'k' ? v : Math.round(v)) : D[st][k]; } o[st] = (st === 'ma' && q.short >= q.long) || (st === 'macd' && q.f >= q.s) || (st === 'rsi' && q.lo >= q.hi) ? { ...D[st] } : q; } return o; };
+  U.sigMine = () => (SGM && SGM.pm ? sgClean(SGM.pm) : null);
+  const drawSgp = () => {
+    const m = U.sigMode(), mine = U.sigMine(), has = !!(mine && JSON.stringify(mine) !== JSON.stringify(U.SIGD));
+    if (!U.SIGI) U.SIGP = m === 'mine' && mine ? mine : U.SIGD;
+    nav.querySelectorAll('[data-sigp]').forEach((b) => { b.setAttribute('aria-pressed', b.dataset.sigp === m); if (b.dataset.sigp === 'mine') b.disabled = !has && m !== 'mine'; });
+    const box = document.getElementById('sgp'); if (box) box.title = `신호·전략 예상·알림에 쓸 숫자 (모든 탭)\n기본 숫자: ${U.sigLine(U.SIGD)}\n내 숫자: ${has ? U.sigLine(mine) + ' (백테스터에서 바꾼 숫자)' : '아직 없어요. 백테스터·전략 최적화에서 숫자를 바꾸면 고를 수 있어요'}`;
+  };
+  nav.querySelector('#sgp').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-sigp]'); if (!b || b.disabled || b.dataset.sigp === U.sigMode()) return;
+    try { localStorage.setItem('sigp', b.dataset.sigp); } catch (x) { /* none */ }
+    U.SIGI = null; drawSgp();
+    try { if (window.api && window.api.pfSet) await window.api.pfSet({ sigParams: b.dataset.sigp }); } catch (x) { /* 다음에 다시 */ }
+    document.dispatchEvent(new CustomEvent('sigchange', { detail: { mode: b.dataset.sigp } }));
+  });
+  const sgLoad = async () => {
+    if (!window.api) { drawSgp(); return; }
+    try { const [pf, bt] = await Promise.all([window.api.pfGet ? window.api.pfGet() : null, window.api.btGet ? window.api.btGet() : null]);
+      SGM = bt && bt.s ? { pm: bt.s.pm, at: bt.at, host: bt.host } : null;
+      const m = pf && pf.prefs && pf.prefs.sigParams === 'mine' ? 'mine' : 'default', was = U.sigMode();
+      try { localStorage.setItem('sigp', m); } catch (x) { /* none */ }
+      drawSgp(); if (m !== was) document.dispatchEvent(new CustomEvent('sigchange', { detail: { mode: m } }));
+    } catch (x) { drawSgp(); }
+  };
+  drawSgp(); sgLoad(); window.addEventListener('focus', sgLoad);
   nav.querySelector('.ccy').addEventListener('click', (e) => { const b = e.target.closest('[data-ccy]'); if (!b) return; try { localStorage.setItem('ccy', b.dataset.ccy); } catch (x) { /* none */ } drawCcy(); fire(); });
   drawCcy();
   if (window.api && window.api.fxLatest) window.api.fxLatest().then((r) => { if (r) { U.FX = r; drawCcy(); if (U.ccy() === 'KRW') fire(); } else drawCcy(); }).catch(() => {});

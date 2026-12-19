@@ -31,6 +31,7 @@
         <div class="pv" id="bpv"></div>
         <div class="opt" style="margin-bottom:10px"><button type="button" id="bapply">적용</button><button type="button" id="bundo" hidden>되돌리기</button><span class="note" id="bmsg" style="margin:0"></span></div>
       </details>
+      <p class="note" id="signote" style="margin:0 0 6px"></p>
       <div class="scroll"><div id="tbl"></div></div>
       <div id="shelp"></div>
       <p class="err" id="err"></p>
@@ -188,8 +189,8 @@ function render(){
     <p class="note">${t.left>0?`공제까지 ${U.krw(t.left)} 남음 · `:''}올해 손익에 넣으려면 결제일이 12-31 이전이어야 해서 미국 시간 12-30 체결분까지예요. 선입선출로 계산한 추정치이고 RIA 같은 특례는 반영하지 않았어요. 신고는 다음 해 5월, 키움 양도세 신고대행 자료로 최종 확인하세요.${t.missingFx?` 환율을 몰라 계산에서 빠진 매도 ${t.missingFx}건이 있어요.`:''}</p>`;
 }
 function whyHtml(r){const w=r.why,s=r.signals,L=U.SIG,d={buy:'내일 시가 매수',sell:'내일 시가 매도',hold:'산 뒤 팔 신호가 없어 보유',wait:'사지 않은 상태'};
-  const t={ma:`20일선 ${U.usd(w.ma.a)} ${w.ma.a>w.ma.b?'>':'<'} 60일선 ${U.usd(w.ma.b)} — ${w.ma.a>w.ma.b?'단기 평균이 위':'단기 평균이 아래'}`,
-    rsi:`RSI ${w.rsi.toFixed(0)} — ${w.rsi<30?'30 아래(과매도)':w.rsi>70?'70 위(과매수)':'30~70 사이'}`,
+  const P=U.SIGP,t={ma:`${P.ma.short}일선 ${U.usd(w.ma.a)} ${w.ma.a>w.ma.b?'>':'<'} ${P.ma.long}일선 ${U.usd(w.ma.b)} — ${w.ma.a>w.ma.b?'단기 평균이 위':'단기 평균이 아래'}`,
+    rsi:`RSI(${P.rsi.n}일) ${w.rsi.toFixed(0)} — ${w.rsi<P.rsi.lo?P.rsi.lo+' 아래(과매도)':w.rsi>P.rsi.hi?P.rsi.hi+' 위(과매수)':P.rsi.lo+'~'+P.rsi.hi+' 사이'}`,
     bb:`종가 ${U.usd(w.bb.c)} · 아래 밴드 ${U.usd(w.bb.lo)} · 가운데 ${U.usd(w.bb.m)} · 위 밴드 ${U.usd(w.bb.u)}`,
     macd:`MACD ${w.macd.m.toFixed(2)} ${w.macd.m>w.macd.g?'>':'<'} 시그널 ${w.macd.g.toFixed(2)} — ${w.macd.m>w.macd.g?'상승 힘이 우세':'하락 힘이 우세'}`};
   return['ma','rsi','bb','macd'].map(k=>`<div class="m"><span>${U.STN[k]} · ${L[s[k]]}</span><div style="font-size:13px">${esc(t[k])}</div><small>${d[s[k]]}</small></div>`).join('')}
@@ -207,7 +208,7 @@ function drawKwa(){const k=D.kw||{},l=k.last;
   ${l.addedList&&l.addedList.length?`<div class="scroll"><table class="t"><thead><tr><th>체결일</th><th>종목</th><th>구분</th><th class="n">수량</th><th class="n">체결가</th><th class="n">수수료</th><th class="n">환율</th></tr></thead><tbody>${l.addedList.slice().reverse().map(t=>`<tr><td>${esc(t.date)}</td><td>${U.tk(t.ticker)}</td><td>${U.sg(t.side)}</td><td class="n">${+t.qty}</td><td class="n">${U.usdAt(t.price,t.date,t.fx)}</td><td class="n">${U.usdAt(t.fee,t.date,t.fx)}</td><td class="n">${t.fx?U.num(t.fx,1):'–'}</td></tr>`).join('')}</tbody></table></div>`:''}
   ${mmBad&&mmBad.length?`<div style="margin-top:10px"><b>잔고 비교</b> <span class="note">키움 잔고가 더 많으면 거래내역 기간(최근 1년)보다 먼저 산 주식일 수 있어요</span></div><div class="scroll"><table class="t"><thead><tr><th>종목</th><th class="n">앱 기록</th><th class="n">키움 잔고</th><th></th></tr></thead><tbody>${mmBad.map(m=>`<tr><td>${U.tk(m.ticker)}</td><td class="n">${U.qty(m.app)}</td><td class="n">${U.qty(m.kiwoom)}</td><td class="w st">${m.kiwoom>m.app&&m.avg?`<button type="button" class="sm" data-start="${esc(m.ticker)}">시작 잔고로 추가 (${+(m.kiwoom-m.app).toFixed(4)}주 · 매입단가 ${U.usdNow(m.avg).replace(/<[^>]+>/g,'')})</button>`:m.kiwoom>m.app?'앱에 빠진 매수가 있어요':'앱 기록이 더 많아요 · 빠진 매도가 있는지 확인'}</td></tr>`).join('')}</tbody></table></div><p class="note">시작 잔고는 ${esc(l.from)} 전날 매수로 기록해요.</p>`:mm?'<p class="note" style="color:var(--link)">✓ 키움 잔고와 앱 기록이 모두 일치해요.</p>':''}${mmFr.length?`<p class="note" style="margin-top:6px">소수점 보유: ${mmFr.map(m=>`${U.tk(m.ticker)} ${U.qty(m.app)} (키움 잔고 조회에는 원주 ${U.qty(m.kiwoom)}만 나와요 · 소수점 ${+(m.app-m.kiwoom).toFixed(4)}주)`).join(', ')} · 키움 매매내역의 소수점 체결로 기록한 값이라 정상이에요.</p>`:''}`}
 let MK=null;
-async function load(){try{D=await window.api.anWatch();render();fxFill();if(!MK&&window.api.mkPeek){try{MK=await window.api.mkPeek();render()}catch(e){/* none */}}}catch(e){$('err').textContent=U.clean(e)}}
+async function load(){try{D=await window.api.anWatch();U.setSig(D.sigInfo);$('signote').textContent='신호·전략 예상 숫자: '+U.sigNote();$('shelp').innerHTML=U.STRAT_HELP();render();fxFill();if(!MK&&window.api.mkPeek){try{MK=await window.api.mkPeek();render()}catch(e){/* none */}}}catch(e){$('err').textContent=U.clean(e)}}
 $('tbl').addEventListener('change',async e=>{const a=e.target.closest('input[data-amt]'),s=e.target.closest('select[data-st]');
   try{if(a){const v=+a.value;await window.api.wlItem(a.dataset.amt,{amount:U.isKrw()?Math.round(v/U.FX.rate*100)/100:v,manual:true})}if(s)await window.api.wlItem(s.dataset.st,{strategy:s.value});await load()}catch(x){$('err').textContent=U.clean(x)}});
 $('tbl').addEventListener('click',async e=>{const th=e.target.closest('th[data-sort]');if(th){const k=th.dataset.sort,txt=k==='tk'||k==='sec';if(!SORT||SORT.k!==k)SORT={k,d:txt?1:-1};else if(SORT.d===(txt?1:-1))SORT={k,d:-SORT.d};else SORT=null;try{localStorage.setItem('wl_sort',JSON.stringify(SORT))}catch(x){}render();return}
@@ -243,6 +244,7 @@ $('kwhold').addEventListener('click',async()=>{try{const r=await window.api.kwHo
 $('trexp').addEventListener('click',async()=>{try{const f=await window.api.trExport();if(f)$('trnote').textContent='저장했어요: '+f}catch(e){$('trnote').textContent=U.clean(e)}});
 $('trimp').addEventListener('click',async()=>{try{const r=await window.api.trImport('merge');if(r){$('trnote').textContent=`${r.imported}줄을 읽어 새 기록을 더했어요.`;load()}}catch(e){$('trnote').textContent=U.clean(e)}});
 $('shelp').innerHTML=U.STRAT_HELP();
+document.addEventListener('sigchange',()=>load());
 document.addEventListener('ccychange',()=>{if(D)render()});
 // 원화로 볼 때 지난 거래는 그날 환율로: 화면에 나온 거래 날짜의 환율을 한 번 받아 두고 다시 그려요
 let fxBusy=false;async function fxFill(){if(!U.isKrw()||fxBusy||!D)return;const ds=new Set();

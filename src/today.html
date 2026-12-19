@@ -12,7 +12,7 @@
 <nav class="appnav" id="appnav" aria-label="화면 전환"></nav>
 <script src="nav.js"></script>
 <div class="band">
-  <div class="head"><div><h1>오늘 확인할 일</h1><p class="sub" id="sub">관심 종목과 보유 종목의 손절선, 새 신호, 실적 발표, 데이터 상태를 모았어요.</p></div><div class="row"><button type="button" id="refresh">지금 데이터 갱신</button></div></div>
+  <div class="head"><div><h1>오늘 확인할 일</h1><p class="sub" id="sub">관심 종목과 보유 종목의 손절선, 새 신호, 실적 발표, 데이터 상태를 모았어요.</p><p class="note" id="signote" style="margin:2px 0 0"></p></div><div class="row"><button type="button" id="refresh">지금 데이터 갱신</button></div></div>
 </div>
 <div class="band">
   <div class="card">
@@ -97,7 +97,7 @@ function render(){
     const sm=[c('stop')?`<span class="dn">손절 ${c('stop')}</span>`:'',c('near')?`<span style="color:var(--warn)">근접 ${c('near')}</span>`:'',c('fall')?`하락 지속 ${c('fall')}`:'',c('sell')?`매도 ${c('sell')}`:'',c('buy')?`매수 ${c('buy')}`:'',c('rbuy')?`최근 매수 ${c('rbuy')}`:'',c('wsell')?`매도 참고 ${L.find(a=>a.k==='wsell').n}`:'',c('earn')?`실적 ${c('earn')}`:''].filter(Boolean).join(' · ');
     return`<section class="tsec"><div class="tsh"><h3>${t}</h3><span class="mut">${d}</span><span class="tsc">${L.length?sm||`${L.length}건`:'할 일 없음'}</span></div>${L.length?`<table class="t"><thead><tr><th>종목</th><th>무엇</th><th>내용</th><th></th></tr></thead><tbody>${L.map(row).join('')}</tbody></table>`:`<p class="mut" style="margin:6px 0 0;font-size:13px">${k==='real'?'실전 계좌는 오늘 손절·매도 신호·실적 발표가 없어요.':k==='paper'?'모의 계좌는 오늘 손절·매도 신호·실적 발표가 없어요.':k==='bt'?(BS?'관심 밖 종목에서는 오늘·최근 매수 신호가 없어요.':'아직 백테스터 신호가 없어요.'):'새 매수 신호나 데이터 문제가 없어요.'}</p>`}</section>`}).join('');
 }
-async function load(){try{D=await window.api.anWatch();render()}catch(e){$('err').textContent=U.clean(e)}}
+async function load(){try{D=await window.api.anWatch();U.setSig(D.sigInfo);render();const sn=document.getElementById('signote');if(sn)sn.textContent='신호 숫자: '+U.sigNote()}catch(e){$('err').textContent=U.clean(e)}}
 $('acts').addEventListener('click',async e=>{
   const wb=e.target.closest('button[data-wl]');if(wb){wb.disabled=true;try{const L=await window.api.wlGet();if(!L.includes(wb.dataset.wl))await window.api.wlSet(L.concat(wb.dataset.wl));wb.textContent='추가했어요';await load()}catch(x){$('err').textContent=U.clean(x);wb.disabled=false}return}
   const c=e.target.closest('button[data-copy]'),g=e.target.closest('button[data-get]');
@@ -109,6 +109,7 @@ $('refresh').addEventListener('click',async()=>{const b=$('refresh');b.disabled=
 document.addEventListener('ccychange',()=>{try{render()}catch(e){}});
 if(window.api){load();window.api.onLibChanged(load)}else $('acts').innerHTML='<div class="empty">데스크톱 앱에서 열어 주세요.</div>';
 }
+document.addEventListener('sigchange',()=>load());
 </script>
 </body>
 </html>

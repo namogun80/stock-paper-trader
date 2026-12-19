@@ -298,7 +298,10 @@ ipcMain.handle('bt:set', (_e, o) => {
 });
 // 공유 설정(수수료·손절·세금 등): 보관함 폴더의 prefs.json
 const pfFile = () => path.join(dataDir(), 'prefs.json');
-function readPrefs() { try { return an.prefs(JSON.parse(fs.readFileSync(pfFile(), 'utf8'))); } catch (e) { return an.prefs({}); } }
+function readPrefs() { let p; try { p = an.prefs(JSON.parse(fs.readFileSync(pfFile(), 'utf8'))); } catch (e) { p = an.prefs({}); } applySig(p); return p; }
+// 전략 숫자: 설정이 ‘내 숫자’면 백테스터 공유 설정(bt-settings.json)의 전략별 숫자를 써요. 읽을 때마다 맞춰요.
+function applySig(p) { const b = p.sigParams === 'mine' ? readBtShared() : null; sig.use(b && b.s && b.s.pm ? b.s.pm : null); }
+function sigInfo(p) { const b = readBtShared(), mine = b && b.s && b.s.pm ? sig.clean(b.s.pm) : null; return { mode: p.sigParams, P: sig.cur(), mine, mineAt: b ? b.at : null, mineHost: b ? b.host : null, def: sig.DEF, hasMine: !!(mine && !sig.isDef(mine)) }; }
 function writePrefs(o) {
   const cur = readPrefs(), nx = { ...cur };
   for (const k of Object.keys(an.PREF_DEF)) if (o && o[k] !== undefined) nx[k] = o[k];
@@ -556,7 +559,7 @@ function watchData() {
   const fxOf = fxOfFactory(), fxNow = fxRows().length ? fxRows()[fxRows().length - 1] : null;
   const year = new Date().getFullYear();
   return {
-    prefs: P, totalAmount, rows, error: H.error || null, trades: trs,
+    prefs: P, sigInfo: sigInfo(P), totalAmount, rows, error: H.error || null, trades: trs,
     reasons: an.reasonStats(results), twr: bR ? an.twr(trs, px, bR) : null,
     tax: an.tax(trs, year, P, fxOf), fx: fxNow ? { date: fxNow.date, rate: fxNow.close } : null,
     lastSession: store.lastSessionDate(), dataIssues: readCfg().dataIssues || null, backupAt: (readCfg().backupLast || null),
@@ -564,10 +567,10 @@ function watchData() {
     accounts: readAccts().map((a) => ({ id: a.id, name: a.name }))
   };
 }
-// 오늘 신호의 근거 값 (수정주가 기준, 기본 설정값)
+// 오늘 신호의 근거 값 (수정주가 기준, 지금 쓰는 전략 숫자)
 function whyOf(R) {
   const c = R.map((r) => r.adj), n = c.length - 1, k = R[n].close ? R[n].close / R[n].adj : 1;
-  const D = sig.DEF, bb = sig.bands(c, D.bb.n, D.bb.k), f = sig.ema(c, D.macd.f), sl = sig.ema(c, D.macd.s), m = f.map((v, i) => v - sl[i]), g = sig.ema(m, D.macd.g);
+  const D = sig.cur(), bb = sig.bands(c, D.bb.n, D.bb.k), f = sig.ema(c, D.macd.f), sl = sig.ema(c, D.macd.s), m = f.map((v, i) => v - sl[i]), g = sig.ema(m, D.macd.g);
   return { ma: { a: sig.sma(c, D.ma.short)[n] * k, b: sig.sma(c, D.ma.long)[n] * k }, rsi: sig.rsi(c, D.rsi.n)[n], bb: { c: R[n].close, lo: bb.lo[n] * k, m: bb.m[n] * k, u: bb.u[n] * k }, macd: { m: m[n] * k, g: g[n] * k } };
 }
 function strip(x) { if (!x) return null; const { eq, ...r } = x; return { ...r, tr: (x.tr || []).slice(-30) }; }
@@ -674,7 +677,7 @@ ipcMain.handle('an:stock', (_e, t) => {
   const budget = total * P.riskPct / 100;
   const bR = readRows(P.benchmark);
   return {
-    ticker: tk, prefs: P, amount, strategy: it.strategy || P.strategy, watched: W.tickers.includes(tk), hasData: !!R,
+    ticker: tk, prefs: P, sigInfo: sigInfo(P), amount, strategy: it.strategy || P.strategy, watched: W.tickers.includes(tk), hasData: !!R,
     rows: R ? an.adjRows(R.slice(-760)) : [], hist5: R ? { d: R.slice(-1300).map((r) => r.date), c: R.slice(-1300).map((r) => r.adj) } : null, bench: bR ? bR.slice(-760).map((r) => ({ d: r.date, c: r.adj })) : [],
     last, prev: R && R.length > 1 ? R[R.length - 2] : null, signals: R && R.length >= 70 ? sig.signals(R.map((r) => ({ c: r.adj }))) : null,
     expect: ex ? { from: ex.from, to: ex.to, hold: ex.hold, all: Object.fromEntries(['ma', 'rsi', 'bb', 'macd'].map((k) => [k, strip(ex[k])])) } : null,
@@ -939,6 +942,7 @@ async function autoRefresh(manual) {
 }
 const SIG_LABEL = { ma: '이동평균', rsi: 'RSI', bb: '볼린저', macd: 'MACD' };
 function notifySignals(cfg) {
+  readPrefs(); // 전략 숫자(기본·내 숫자)를 맞춰요
   if (!cfg.notify || !Notification.isSupported()) return;
   const dir = dataDir(), c = readCfg(), prev = c.lastSignals || {}, now = {}, buys = [], sells = [];
   for (const t of readWatch()) {

@@ -216,7 +216,7 @@ input[type=checkbox],input[type=radio]{border:0!important;accent-color:var(--lin
 .rank{width:100%;border-collapse:collapse;font-size:14px;min-width:760px}
 .rank th{font-size:12px;white-space:nowrap;text-align:right;padding:8px}.rank th:nth-child(-n+3){text-align:left}
 .rank td{padding:10px 8px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.rank td:nth-child(-n+3){text-align:left}
-.rank tr.rw{cursor:pointer}.rank tr.rw:hover{background:var(--bg)}.rank tr.sel{background:var(--linkbg)!important}
+.rank tr.nopass td{color:var(--mut)}.rank tr.rw{cursor:pointer}.rank tr.rw:hover{background:var(--bg)}.rank tr.sel{background:var(--linkbg)!important}
 .rank .no{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--neutralbg);font-size:13px}.rank tr:first-child .no.m{background:var(--ink);color:var(--card)}
 .rank .pm{font-size:13px}.rank .pm small{color:var(--mut)}
 .rank .tag{font-size:11px;display:inline-block;margin-top:3px}.rank .bar2{display:inline-block;width:70px;height:6px;border-radius:3px;background:var(--line);vertical-align:middle;margin-left:8px;position:relative;overflow:hidden}.rank .bar2 i{position:absolute;top:0;bottom:0;left:0;background:var(--up)}.rank .bar2 i.n{background:var(--down)}
@@ -401,22 +401,25 @@ function drawAll(){if(!HOLD)return;const sorted=RES.slice().sort((a,b)=>key(b)-k
   const A=HOLD.sp<1;
   $('info').innerHTML=[[U.num(RES.length)+'개','시뮬레이션한 조합'],[DATA.length+'종목','같은 돈 나눠 투자'],[DATES[HOLD.s0+1],`출발일 · ${U.num(DATES.length-HOLD.s0-1)}거래일`],[A?`${Math.round(HOLD.sp*100)} : ${Math.round((1-HOLD.sp)*100)}`:'안 나눔','찾기 : 검증 기간'],[U.num(took/1000,1)+'초','계산 시간'],[runAt.toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'}),'실행 시각']].map(([b,s])=>`<div><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
   // 전략 순위 (전략별 최고)
-  const best=Object.keys(PDEF).filter(st=>RG[st].on).map(st=>sorted.find(v=>v.st===st)).filter(Boolean).sort((a,b)=>key(b)-key(a));
+  // 가장 좋았던 숫자 = 검증 구간에서도 매수 후 보유보다 나은 조합 중 순위가 가장 높은 것 (과최적화 의심은 추천하지 않아요)
+  const ok=v=>!A||v.retB>=HOLD.B,on=Object.keys(PDEF).filter(st=>RG[st].on);
+  const best=on.map(st=>sorted.find(v=>v.st===st&&ok(v))).filter(Boolean).sort((a,b)=>key(b)-key(a));
+  const none=on.filter(st=>!best.some(v=>v.st===st)).map(st=>({st,raw:sorted.find(v=>v.st===st),n:RES.filter(v=>v.st===st).length}));
   const mx=Math.max(...best.map(v=>Math.abs(A?v.retA:v.ret)),.01);
   const d0=Object.fromEntries(window.__def.map(v=>[v.st,v]));
-  $('best').innerHTML=`<table class="rank"><thead><tr><th>순위</th><th>전략</th><th>가장 좋았던 숫자</th><th>${A?'찾기 구간 수익률':'수익률'}</th>${A?'<th>검증 구간</th>':''}<th>기본값일 때</th><th>최대 낙폭</th><th>샤프</th><th>승률</th><th>거래</th></tr></thead><tbody>${best.map((v,i)=>{const r=A?v.retA:v.ret,dr=A?d0[v.st].retA:d0[v.st].ret;
-    return`<tr class="rw${SEL===v?' sel':''}" data-i="${RES.indexOf(v)}"><td><span class="no m">${i+1}</span></td><td><b>${esc(STS[v.st])}</b><br>${trust(v)}</td><td class="pm">${esc(pstr(v.st,v.P))}<br><small>${esc(plab(v.st,v.P))}</small></td>
-    <td><b${cl(r)}>${p1(r)}</b><span class="bar2"><i class="${r<0?'n':''}" style="width:${Math.abs(r)/mx*100}%"></i></span><br><small class="mut">보유 ${p1(A?HOLD.A:HOLD.all)}</small></td>${A?`<td><span${cl(v.retB)}>${p1(v.retB)}</span><br><small class="mut">보유 ${p1(HOLD.B)}</small></td>`:''}<td><span class="mut">${p1(dr)}</span><br><small class="up">${pp(r-dr)}</small></td><td class="dn">${p1(v.mdd)}</td><td>${U.num(v.sharpe,2)}</td><td>${v.win==null?'–':Math.round(v.win*100)+'%'}</td><td>${U.num(v.n)}</td></tr>`}).join('')}</tbody></table>`;
-  $('rkn').textContent=`${$('sort').selectedOptions[0].textContent}`;
-  const pass=best.filter(v=>v.retB==null||v.retB>=HOLD.B);BEST=best;
-  $('bulk').innerHTML=best.length?`<button type="button" class="pri" data-bulk="all">4개 전략 모두 가장 좋았던 숫자로 적용</button>${A?`<button type="button" data-bulk="pass"${pass.length?'':' disabled'}>검증 통과한 전략만 적용 (${pass.length}개)</button>`:''}<span class="note" style="margin:0">백테스터의 전략별 숫자가 한꺼번에 바뀌고, 백테스터는 1위 전략(${esc(STS[best[0].st])})으로 열려요. 고르지 않은 전략은 지금 숫자 그대로예요.</span>`:'';
-  const top=best[0];$('bestn').innerHTML=top?`1위는 <b>${esc(STS[top.st])} ${esc(pstr(top.st,top.P))}</b>예요. ${A?(top.retB>=HOLD.B?'숫자를 고를 때 보지 않은 검증 구간에서도 매수 후 보유보다 나았어요.':'하지만 검증 구간에서는 매수 후 보유보다 못했어요. 찾기 구간에만 맞춘 숫자일 수 있어요.'):''} ‘기본값일 때’는 백테스터 기본 숫자로 돌린 결과예요. 줄을 누르면 아래에 상세가 열려요.`:'';
+  const nc=A?9:8;
+  $('best').innerHTML=`<table class="rank"><thead><tr><th>순위</th><th>전략</th><th>가장 좋았던 숫자${A?' <small class="mut" style="font-weight:400">검증 통과 중</small>':''}</th><th>${A?'찾기 구간 수익률':'수익률'}</th>${A?'<th>검증 구간</th>':''}<th>기본값일 때</th><th>최대 낙폭</th><th>샤프</th><th>승률</th><th>거래</th></tr></thead><tbody>${best.map((v,i)=>{const r=A?v.retA:v.ret,dr=A?d0[v.st].retA:d0[v.st].ret;
+    return`<tr class="rw${SEL===v?' sel':''}" data-i="${RES.indexOf(v)}"><td><span class="no m">${i+1}</span></td><td><b>${esc(STS[v.st])}</b><br>${trust(v)}</td><td class="pm">${esc(pstr(v.st,v.P))}<br><small>${esc(plab(v.st,v.P))} · 전체 ${U.num(v.rk)}위</small></td>
+    <td><b${cl(r)}>${p1(r)}</b><span class="bar2"><i class="${r<0?'n':''}" style="width:${Math.abs(r)/mx*100}%"></i></span><br><small class="mut">보유 ${p1(A?HOLD.A:HOLD.all)}</small></td>${A?`<td><span${cl(v.retB)}>${p1(v.retB)}</span><br><small class="mut">보유 ${p1(HOLD.B)}</small></td>`:''}<td><span class="mut">${p1(dr)}</span><br><small class="${r-dr>=0?'up':'dn'}">${pp(r-dr)}</small></td><td class="dn">${p1(v.mdd)}</td><td>${U.num(v.sharpe,2)}</td><td>${v.win==null?'–':Math.round(v.win*100)+'%'}</td><td>${U.num(v.n)}</td></tr>`}).join('')}${none.map(x=>`<tr class="rw nopass" data-i="${RES.indexOf(x.raw)}"><td><span class="no">–</span></td><td><b>${esc(STS[x.st])}</b><br><span class="tag no">검증 통과 없음</span></td><td colspan="${nc-1}" class="mut" style="white-space:normal;text-align:left">${U.num(x.n)}개 조합 모두 검증 구간에서 매수 후 보유(${p1(HOLD.B)})보다 못했어요. 추천하지 않고 지금 숫자를 그대로 둬요.${x.raw?` <small>(찾기 구간 1위 ${esc(pstr(x.st,x.raw.P))}: 찾기 ${p1(x.raw.retA)} · 검증 ${p1(x.raw.retB)})</small>`:''}</td></tr>`).join('')}</tbody></table>`;
+  $('rkn').textContent=`${$('sort').selectedOptions[0].textContent}`;BEST=best;
+  $('bulk').innerHTML=best.length?`<button type="button" class="pri" data-bulk="all">가장 좋았던 숫자로 적용 (${best.length}개 전략)</button><span class="note" style="margin:0">${A?'검증을 통과한 숫자만 적용해요. ':''}${none.length?`검증 통과가 없는 ${none.map(x=>esc(STS[x.st])).join(", ")} 전략은 지금 숫자 그대로 둬요. `:''}백테스터는 1위 전략(${esc(STS[best[0].st])})으로 열려요. 관심·오늘 탭과 알림에도 쓰려면 메뉴 바에서 ‘내 숫자’를 고르세요.</span>`:`<span class="note" style="margin:0">검증을 통과한 조합이 없어서 적용할 숫자가 없어요. 범위를 넓히거나 기간 나누기를 바꿔 보세요.</span>`;
+  const top=best[0];$('bestn').innerHTML=top?`1위는 <b>${esc(STS[top.st])} ${esc(pstr(top.st,top.P))}</b>예요. ${A?'찾기 구간 순위가 더 높아도 검증 구간에서 매수 후 보유보다 못한 조합(과최적화 의심)은 건너뛰고, 검증을 통과한 조합 중 가장 좋은 숫자를 골랐어요.':'기간을 나누지 않아서 검증 없이 전체 기간 1위를 골랐어요. 과거에만 맞춘 숫자일 수 있으니 기간을 나눠 보는 걸 추천해요.'} ‘기본값일 때’는 백테스터 기본 숫자로 돌린 결과예요. 줄을 누르면 아래에 상세가 열려요.`:'';
   // 전체 조합
   $('fl').innerHTML=[['all','전체']].concat(Object.keys(PDEF).filter(st=>RG[st].on).map(st=>[st,STS[st]])).map(([k,l])=>`<button type="button" data-f="${k}" aria-pressed="${FL===k}">${esc(l)} <small>${U.num(k==='all'?RES.length:RES.filter(v=>v.st===k).length)}</small></button>`).join('');
   const rows=sorted.filter(v=>FL==='all'||v.st===FL).slice(0,50);
   $('all').innerHTML=`<table class="rank"><thead><tr><th>순위</th><th>전략</th><th>숫자</th><th>${A?'찾기 구간':'수익률'}</th>${A?'<th>검증 구간</th>':''}<th>전체 기간</th><th>최대 낙폭</th><th>샤프</th><th>승률</th><th>거래</th><th></th></tr></thead><tbody>${rows.map(v=>`<tr class="rw${SEL===v?' sel':''}" data-i="${RES.indexOf(v)}"><td><span class="no">${v.rk}</span></td><td>${esc(STS[v.st])}</td><td class="pm">${esc(pstr(v.st,v.P))}</td><td><b${cl(A?v.retA:v.ret)}>${p1(A?v.retA:v.ret)}</b></td>${A?`<td${cl(v.retB)}>${p1(v.retB)}</td>`:''}<td${cl(v.ret)}>${p1(v.ret)}</td><td class="dn">${p1(v.mdd)}</td><td>${U.num(v.sharpe,2)}</td><td>${v.win==null?'–':Math.round(v.win*100)+'%'}</td><td>${U.num(v.n)}</td><td>${trust(v)}</td></tr>`).join('')}</tbody></table>`;
   $('alln').textContent=`위에서 50개 · 매수 후 보유 ${p1(A?HOLD.A:HOLD.all)}${A?` / 검증 ${p1(HOLD.B)}`:''}`;
-  if(!SEL){SEL=top;HMS=top.st}drawDetail();drawHM();
+  if(!SEL){SEL=top||(none[0]&&none[0].raw);if(SEL)HMS=SEL.st}drawDetail();drawHM();
   $('howp').innerHTML=`<b>무엇을 돌렸나:</b> 켜 둔 전략마다 왼쪽 범위의 숫자 조합을 모두 만들어(단기 &lt; 장기처럼 말이 안 되는 조합은 빼요) 백테스터와 같은 방법으로 돌렸어요. 신호는 전날 종가로 정하고 다음 날 시가에 체결, 수수료 ${U.num(fee*100,2)}%·슬리피지 ${U.num(slip*100,2)}%를 매번 빼요.<br>
   <b>공정한 비교:</b> 숫자마다 지표 준비 기간이 달라서, 가장 긴 지표가 준비된 다음 날(${esc(DATES[HOLD.s0+1])})에 모든 조합과 매수 후 보유가 같은 돈으로 함께 출발해요.<br>
   <b>찾기·검증:</b> ${A?`순위는 앞 ${Math.round(HOLD.sp*100)}% 기간(찾기) 수익률로만 매기고, 뒤 ${Math.round((1-HOLD.sp)*100)}% 기간(검증)은 결과만 보여 줘요. 검증 구간에서도 보유보다 나으면 ‘검증 통과’예요.`:'기간을 나누지 않았어요. 왼쪽에서 나누면 과거에만 맞춘 숫자를 걸러 낼 수 있어요.'}<br>
@@ -461,7 +464,7 @@ function drawHM(){const on=Object.keys(PDEF).filter(st=>RG[st].on);if(!on.includ
   ${third?`<p class="note">${esc(lab[third])}는 칸마다 가장 좋았던 값을 골라 보여 줘요.</p>`:''}`}
 $('hmf').addEventListener('click',e=>{const b=e.target.closest('button[data-h]');if(!b)return;HMS=b.dataset.h;drawHM()});
 document.addEventListener('click',e=>{
-  const bk=e.target.closest('[data-bulk]');if(bk&&BEST.length){const A=HOLD.sp<1,L=bk.dataset.bulk==='pass'?BEST.filter(v=>!A||v.retB>=HOLD.B):BEST;if(!L.length)return;
+  const bk=e.target.closest('[data-bulk]');if(bk&&BEST.length){const A=HOLD.sp<1,L=BEST;if(!L.length)return;
     try{localStorage.setItem('opt_apply',JSON.stringify({st:L[0].st,all:Object.fromEntries(L.map(v=>[v.st,v.P]))}))}catch(x){}location.href='backtester.html';return}
   if(e.target.closest('#apply')&&SEL){try{localStorage.setItem('opt_apply',JSON.stringify({st:SEL.st,P:SEL.P}))}catch(x){}location.href='backtester.html';return}
   if(e.target.closest('#csv')&&RES.length){const A=HOLD.sp<1,q=v=>'"'+String(v).replace(/"/g,'""')+'"',f=v=>v==null?'':(v*100).toFixed(2);

@@ -293,7 +293,7 @@ ALPHA,14.2,1.3,18,22,30,45,210,2.1</pre><button type="button" id="fcopy">형식 
     <div class="rsum" id="sbsum"></div>
     <div class="scroll" style="max-height:none"><div id="sigs"></div></div>
     <div id="shelp"></div>
-    <p class="note">4개 전략 모두 기본 설정값(이동평균 20·60일, RSI 14일 30/70, 볼린저 20일 2배, MACD 12·26·9)으로 계산해요. 매수·매도는 다음 거래일 시가에 체결될 주문, 보유는 가지고 있는 상태, 관망은 가지고 있지 않고 신호도 없는 상태예요. 줄을 누르면 근거가 펼쳐져요.</p>
+    <p class="note"><span id="sbnums"></span> 매수·매도는 다음 거래일 시가에 체결될 주문, 보유는 가지고 있는 상태, 관망은 가지고 있지 않고 신호도 없는 상태예요. 줄을 누르면 근거가 펼쳐져요.</p>
   </div>
   <div class="card sec" id="rec">
     <div class="head2"><h2>추천 종목 <small class="mut" style="font-size:13px;font-weight:400">종목 선정 기준 순위</small></h2><span class="rmini" id="rmini" hidden></span><button type="button" class="rfold" id="rfold" aria-expanded="true" aria-controls="recbody">▲ 접기</button></div>
@@ -645,6 +645,7 @@ $('cur').addEventListener('change',()=>{const cap=$('cap');if($('cur').value==='
 const syncCcy=()=>{if($('cur').value!==U.ccy()){$('cur').value=U.ccy();$('cur').dispatchEvent(new Event('change'))}};
 $('cur').value=U.ccy();{const cap=$('cap');if(U.ccy()==='KRW'&&+cap.value<100000)cap.value=10000000;else if(U.ccy()==='USD'&&+cap.value>=1000000)cap.value=10000}
 document.addEventListener('ccychange',syncCcy);
+document.addEventListener('sigchange',()=>{SIGC=null;if(typeof drawGroups==='function')drawGroups();if(data.length)drawBoard()});
 $('tsel').addEventListener('change',drawPx);
 $('books').addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(!b)return;const id=b.dataset.id;selBooks.has(id)?selBooks.delete(id):selBooks.add(id);b.setAttribute('aria-pressed',selBooks.has(id));saveBooks();renderRec();touched()});
 document.querySelector('.rbar').addEventListener('click',e=>{const b=e.target.closest('.rf');if(!b)return;recF=b.dataset.f;try{localStorage.setItem('bt_recf',recF)}catch(x){}drawRec()});
@@ -728,7 +729,7 @@ try{const g=localStorage.getItem('bt_group');if(g)GROUP=g;else if(localStorage.g
 const nz=t=>String(t).toUpperCase().replace(/\./g,'-');
 const GROUPS=[['내 종목',[['watch','관심 종목'],['held','내 보유'],['traded','매매한 종목']]],['종목 선정 기준 판정 (보관함 전체 기준)',[['rec','추천'],['recw','추천+관심']]],['오늘 신호 (4개 전략 중 하나라도)',[['buy','매수 신호'],['sell','매도 신호']]],['스크리너 (마지막으로 연 기간 기준)',[['up','우상향'],['flag','우상향·급락']]],['',[['all','보관함 전체']]]];
 const GLAB=Object.fromEntries(GROUPS.flatMap(g=>g[1]));GLAB.custom='직접 고른 종목';
-function sigAll(){if(SIGC)return SIGC;SIGC=new Map();for(const d of ALL){if(d.rows.length<70)continue;const sg={};for(const st of ['ma','rsi','bb','macd'])sg[st]=stateOf(targets(d.rows,st,DEFP[st]).T);SIGC.set(d.t,sg)}return SIGC}
+function sigAll(){if(SIGC)return SIGC;SIGC=new Map();for(const d of ALL){if(d.rows.length<70)continue;const sg={};for(const st of ['ma','rsi','bb','macd'])sg[st]=stateOf(targets(d.rows,st,SIGB()[st]).T);SIGC.set(d.t,sg)}return SIGC}
 function scr(){try{return JSON.parse(localStorage.getItem('scr_cache')||'null')}catch(e){return null}}
 function groupSet(g){const S=new Set(),add=t=>S.add(nz(t));
   if(g==='watch')WL.forEach(add);else if(g==='held')(TR.holdings||[]).filter(h=>h.qty>0).forEach(h=>add(h.ticker));else if(g==='traded')(TR.trades||[]).forEach(t=>add(t.ticker));
@@ -784,29 +785,32 @@ $('wlchips').addEventListener('click',e=>{const b=e.target.closest('button[data-
 $('wlbtn').addEventListener('click',()=>{const t=$('wlin').value.split(/[\s,;]+/).map(x=>x.trim().toUpperCase()).filter(x=>/^[A-Z0-9][A-Z0-9.\-]{0,20}$/.test(x));if(!t.length)return;$('wlin').value='';wlSave([...new Set(WL.concat(t))]).then(()=>{if(GROUP==='watch')loadScope()})});
 $('wlin').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('wlbtn').click()}});
 
-// ---------- 오늘의 신호판 (4개 전략, 기본 설정값) ----------
+// ---------- 오늘의 신호판 (4개 전략, 상단 ‘기본 숫자 | 내 숫자’를 따름) ----------
 const SGL={buy:'매수',sell:'매도',hold:'보유',wait:'관망'},STN={ma:'이동평균',rsi:'RSI',bb:'볼린저',macd:'MACD'};
 const DEFP=Object.fromEntries(Object.entries(PDEF).map(([k,v])=>[k,Object.fromEntries(v.map(([n,,d])=>[n,d]))]));
+// 신호판·오늘 탭 신호에 쓸 숫자: 상단이 ‘내 숫자’면 각 전략의 저장된 숫자, 아니면 기본 숫자
+const ownP=k=>{const sp=(store.pm&&store.pm[k])||{},P={};PDEF[k].forEach(([n,,d])=>{const v=parseFloat(sp[n]);P[n]=isFinite(v)&&v>0?v:d});if((k==='ma'&&P.short>=P.long)||(k==='macd'&&P.f>=P.s)||(k==='rsi'&&P.lo>=P.hi))return{...DEFP[k]};return P};
+const SIGB=()=>Object.fromEntries(Object.keys(PDEF).map(k=>[k,U.sigMode()==='mine'?ownP(k):DEFP[k]]));
 function stateOf(T){let pos=0;for(let i=1;i<T.length;i++){const w=T[i-1];if(w&&!pos)pos=1;else if(!w&&pos)pos=0}const l=T[T.length-1];return l&&!pos?'buy':!l&&pos?'sell':pos?'hold':'wait'}
 function bizDays(a,b){let n=0;const d=new Date(a+'T00:00:00Z'),e=new Date(b+'T00:00:00Z');while(d<e){d.setUTCDate(d.getUTCDate()+1);const w=d.getUTCDay();if(w&&w<6)n++}return n}
-function boardRow(d){const R0=d.rows,n=R0.length;if(n<70)return null;const kx=krwMode()&&isUSD(d.t)?fxAt(R0[n-1].d):1;const R=kx===1?R0:R0.map(x=>({...x,c:x.c*kx}));const c=R.map(x=>x.c);
-  const sg={};for(const st of ['ma','rsi','bb','macd'])sg[st]=stateOf(targets(R,st,DEFP[st]).T);
-  const s20=sma(c,20)[n-1],s60=sma(c,60)[n-1],rv=rsi(c,14)[n-1],bb=bands(c,20,2),f=ema(c,12),sl=ema(c,26),mc=f.map((v,i)=>v-sl[i]),g=ema(mc,9);
+function boardRow(d){const SB=SIGB(),R0=d.rows,n=R0.length;if(n<70)return null;const kx=krwMode()&&isUSD(d.t)?fxAt(R0[n-1].d):1;const R=kx===1?R0:R0.map(x=>({...x,c:x.c*kx}));const c=R.map(x=>x.c);
+  const sg={};for(const st of ['ma','rsi','bb','macd'])sg[st]=stateOf(targets(R,st,SB[st]).T);
+  const s20=sma(c,SB.ma.short)[n-1],s60=sma(c,SB.ma.long)[n-1],rv=rsi(c,SB.rsi.n)[n-1],bb=bands(c,SB.bb.n,SB.bb.k),f=ema(c,SB.macd.f),sl=ema(c,SB.macd.s),mc=f.map((v,i)=>v-sl[i]),g=ema(mc,SB.macd.g);
   const v=Object.values(sg),nb=v.filter(x=>x==='buy').length,ns=v.filter(x=>x==='sell').length,nh=v.filter(x=>x==='hold').length;
   const sum=nb&&ns?'엇갈림':[nb?`매수 ${nb}`:'',ns?`매도 ${ns}`:'',nh?`보유 ${nh}`:''].filter(Boolean).join(' · ')||'관망';
-  const why={ma:`20일선 ${money(s20)} ${s20>s60?'>':'<'} 60일선 ${money(s60)}`,rsi:`RSI ${rv.toFixed(1)} (30 아래 매수, 70 위 매도)`,bb:`종가 ${money(c[n-1])} · 하단 ${money(bb.lo[n-1])} · 중심 ${money(bb.m[n-1])} · 상단 ${money(bb.u[n-1])}`,macd:`MACD ${mc[n-1].toFixed(2)} ${mc[n-1]>g[n-1]?'>':'<'} 시그널 ${g[n-1].toFixed(2)}`};
+  const why={ma:`${SB.ma.short}일선 ${money(s20)} ${s20>s60?'>':'<'} ${SB.ma.long}일선 ${money(s60)}`,rsi:`RSI(${SB.rsi.n}일) ${rv.toFixed(1)} (${SB.rsi.lo} 아래 매수, ${SB.rsi.hi} 위 매도)`,bb:`종가 ${money(c[n-1])} · 하단 ${money(bb.lo[n-1])} · 중심 ${money(bb.m[n-1])} · 상단 ${money(bb.u[n-1])}`,macd:`MACD ${mc[n-1].toFixed(2)} ${mc[n-1]>g[n-1]?'>':'<'} 시그널 ${g[n-1].toFixed(2)}`};
   const late=INFO&&R[n-1].d<INFO.lastSession?bizDays(R[n-1].d,INFO.lastSession):0;
   return{t:d.t,last:R[n-1],chg:c[n-1]/c[n-2]-1,sg,nb,ns,nh,sum,why,rsi:rv,late}}
 // 오늘 탭에 넘길 신호: 분석 대상 전체, 4개 전략(기본값) + 지금 고른 전략(내 설정값이 다를 때). 오늘 매수와 최근 3거래일 매수(아직 보유 중)
 function recentOf(T,days){if(!T.length||!T[T.length-1])return null;for(let k=1;k<=days;k++){const n=T.length-k;if(n<2)break;if(stateOf(T.slice(0,n))==='buy')return{i:n-1,ago:k}}return null}
-function saveSig(){try{const st=$('strat').value,P=params(),own=JSON.stringify(P)!==JSON.stringify(DEFP[st]),items=[];let last='';
+function saveSig(){try{const st=$('strat').value,P=params(),own=JSON.stringify(P)!==JSON.stringify(SIGB()[st]),items=[];let last='';
   for(const d of data){const R=d.rows,n=R.length;if(n<70)continue;if(R[n-1].d>last)last=R[n-1].d;
-    const runs=['ma','rsi','bb','macd'].map(k=>[k,DEFP[k],false]);if(own)runs.push([st,P,true]);
+    const SB=SIGB(),runs=['ma','rsi','bb','macd'].map(k=>[k,SB[k],false]);if(own)runs.push([st,P,true]);
     for(const [k,p,mine] of runs){const T=targets(R,k,p).T,s=stateOf(T);
       if(s==='buy')items.push({t:d.t,st:k,mine,ago:0,date:R[n-1].d,close:R[n-1].c,last:R[n-1].c});
       else{const x=recentOf(T,3);if(x)items.push({t:d.t,st:k,mine,ago:x.ago,date:R[x.i].d,close:R[x.i].c,next:R[x.i+1]?{date:R[x.i+1].d,open:R[x.i+1].o}:null,last:R[n-1].c})}}}
   localStorage.setItem('bt_sig',JSON.stringify({at:new Date().toISOString(),last,scope:srcScope||'분석 대상',n:data.length,strat:st,own,items}))}catch(e){}}
-function drawBoard(){if(!data.length){$('sigs').innerHTML='';return}saveSig();
+function drawBoard(){const SB=SIGB();$('sbnums').textContent=`4개 전략 모두 ${U.sigMode()==='mine'?'내 숫자':'기본 숫자'}(${U.sigLine(SB)})로 계산해요. 메뉴 바의 ‘기본 숫자 | 내 숫자’를 따라요.`;if(!data.length){$('sigs').innerHTML='';return}saveSig();
   const recV=new Map((REC.out||[]).map(o=>[o.x.t,o.v])),H=new Map((TR.holdings||[]).map(h=>[h.ticker,h]));
   const rows=data.map(boardRow).filter(Boolean).sort((a,b)=>(b.nb>0)-(a.nb>0)||(b.ns>0)-(a.ns>0)||(b.nh>0)-(a.nh>0)||(a.t<b.t?-1:1));
   const cb=rows.filter(r=>r.nb).length,cs=rows.filter(r=>r.ns).length,ch=rows.filter(r=>!r.nb&&!r.ns&&r.nh).length;

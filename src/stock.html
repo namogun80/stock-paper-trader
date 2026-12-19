@@ -69,12 +69,13 @@ let D=null,CO=null,days=252,edit=null,TG={mine:true,avg:true,stop:true,strat:fal
 try{Object.assign(TG,JSON.parse(localStorage.getItem('st_tg')||'{}'));days=+localStorage.getItem('st_days')||252}catch(e){}
 $('back').addEventListener('click',()=>history.length>1?history.back():location.href='watch.html');
 document.title=T+' · 종목 상세';
+document.addEventListener('sigchange',()=>load());
 async function load(){
   if(!T){$('err').textContent='종목이 지정되지 않았어요. Ctrl+K로 검색해 주세요.';return}
   try{D=await window.api.anStock(T);await loadAcct();
     if(!D.hasData){$('err').textContent=T+' 시세를 받는 중…';await window.api.anEnsure(T);D=await window.api.anStock(T);$('err').textContent=''}
   }catch(e){$('err').textContent=U.clean(e);return}
-  render();loadCo(false);fxFill()}
+  U.setSig(D.sigInfo);render();loadCo(false);fxFill()}
 function render(){
   const P=D.prefs,l=D.last,h=D.holding,held=h&&h.qty>0;
   const H5=D.hist5||{d:D.rows.map(r=>r.d),c:D.rows.map(r=>r.c)},dd=U.dd(H5.d,H5.c);
@@ -141,7 +142,7 @@ function rules(){const c=U.rec(T);
   $('rules').innerHTML=U.critView(c.r,{key:T,at:c.at})}
 function bt(){const e=D.expect;$('bth').textContent=`전략 백테스트 · ${e?e.from+' ~ '+e.to:'최근 1년'} · ${U.usd0(D.amount)}`;
   if(!e){$('bt').innerHTML='<p class="note">80거래일 이상 데이터가 있어야 계산해요.</p>';return}
-  $('bt').innerHTML=`<table class="t"><thead><tr><th>전략</th><th class="n">예상</th><th class="n">최대 낙폭</th><th class="n">승률</th><th>오늘</th></tr></thead><tbody>${['ma','rsi','bb','macd'].map(k=>{const s=e.all[k];return`<tr${k===D.strategy?' style="background:var(--bg)"':''}><td>${U.STN[k]}${k===D.strategy?' <small class="mut"></small>':''}</td><td class="n ${U.cls(s.ret)}">${U.pct(s.ret,0)}</td><td class="n dn">${U.pct(s.mdd,0)}</td><td class="n">${s.win==null?'–':Math.round(s.win*100)+'%'}</td><td>${U.sg(D.signals?D.signals[k]:s.state)}</td></tr>`}).join('')}<tr><td class="mut">보유만</td><td class="n ${U.cls(e.hold.ret)}">${U.pct(e.hold.ret,0)}</td><td class="n dn">${U.pct(e.hold.mdd,0)}</td><td></td><td></td></tr></tbody></table><p class="note">키움 수수료 ${D.prefs.feePct}%·SEC Fee·슬리피지를 넣고 다음 날 시가에 체결해요.</p>`}
+  $('bt').innerHTML=`<table class="t"><thead><tr><th>전략</th><th class="n">예상</th><th class="n">최대 낙폭</th><th class="n">승률</th><th>오늘</th></tr></thead><tbody>${['ma','rsi','bb','macd'].map(k=>{const s=e.all[k];return`<tr${k===D.strategy?' style="background:var(--bg)"':''}><td>${U.STN[k]}${k===D.strategy?' <small class="mut"></small>':''}</td><td class="n ${U.cls(s.ret)}">${U.pct(s.ret,0)}</td><td class="n dn">${U.pct(s.mdd,0)}</td><td class="n">${s.win==null?'–':Math.round(s.win*100)+'%'}</td><td>${U.sg(D.signals?D.signals[k]:s.state)}</td></tr>`}).join('')}<tr><td class="mut">보유만</td><td class="n ${U.cls(e.hold.ret)}">${U.pct(e.hold.ret,0)}</td><td class="n dn">${U.pct(e.hold.mdd,0)}</td><td></td><td></td></tr></tbody></table><p class="note">전략 숫자: ${esc(U.sigNote())}<br>키움 수수료 ${D.prefs.feePct}%·SEC Fee·슬리피지를 넣고 다음 날 시가에 체결해요.</p>`}
 // ---------- 회사 ----------
 const big=v=>U.big(v);
 let NTS=null;
