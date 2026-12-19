@@ -88,7 +88,12 @@ details summary{cursor:pointer;font-size:14px;color:var(--mut);min-height:32px}
 .rbar .rf{min-height:38px;padding:6px 12px;border-radius:99px;font-size:14px}.rbar .rf[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .head2 .rfold{margin-left:auto;min-height:34px;padding:4px 12px;border-radius:99px;font-size:13px;white-space:nowrap}
 .rmini{font-size:14px;color:var(--mut);margin-left:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.rmini b{color:var(--ink);font-weight:500}.rmini .rk{color:var(--up)}
-#rmore{text-align:center;margin-top:8px}#rmore button{min-height:36px;padding:4px 16px;border-radius:99px;font-size:14px}
+#rmore,.more1{text-align:center;margin-top:8px}.more1:empty{display:none}
+.momnow{background:var(--neutralbg);border-radius:8px;padding:10px 12px;font-size:14px;line-height:1.7;margin:4px 0 12px}.momnow .pk{display:inline-block;border:.5px solid var(--up);color:var(--up);border-radius:6px;padding:0 7px;margin:0 3px 2px 0;font-weight:500}
+.momg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:20px}.momg h3{font-size:14px!important;margin:0 0 4px}@media(max-width:900px){.momg{grid-template-columns:1fr}}
+table.mt{width:100%;border-collapse:collapse;font-size:13px}table.mt td,table.mt th{padding:6px 6px;border-bottom:.5px solid var(--line);text-align:left;white-space:nowrap}table.mt th{color:var(--mut);font-weight:400}table.mt td.n,table.mt th.n{text-align:right}table.mt tr.top td{background:var(--upbg)}table.mt .in{color:var(--up)}table.mt .out{color:var(--down)}table.mt td.w{white-space:normal}
+.mt .st{font-size:11px;padding:1px 7px;border-radius:6px;white-space:nowrap}.mt .st.h{background:var(--upbg);color:var(--up)}.mt .st.b{border:.5px solid var(--up);color:var(--up)}.mt .st.s{border:.5px solid var(--down);color:var(--down)}.mt .st.x{color:var(--mut)}
+.more1 button,#rmore button{min-height:36px;padding:4px 16px;border-radius:99px;font-size:14px}
 .rbar input{width:150px;min-height:38px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;font-size:15px}
 .rleg{margin-left:auto;font-size:12px;color:var(--mut);display:flex;gap:6px;align-items:center}
 .dt{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:2px;vertical-align:middle}.dt.y{background:var(--buy)}.dt.n{background:var(--line)}.dt.u{border:1.5px solid var(--mut);width:9px;height:9px}
@@ -291,11 +296,25 @@ ALPHA,14.2,1.3,18,22,30,45,210,2.1</pre><button type="button" id="fcopy">형식 
 </div>
 <div class="band" style="padding-top:0">
   <div class="card" id="signals">
-    <div class="head2"><h2>오늘의 신호</h2><span class="note" id="sbdate" style="margin:0"></span></div>
+    <div class="head2"><h2>오늘의 신호</h2><span class="note" id="sbdate" style="margin:0"></span><span class="rmini" id="sigmini" hidden></span><button type="button" class="rfold" id="sigfold" aria-expanded="true" aria-controls="sigbody">▲ 접기</button></div>
+    <div id="sigbody">
     <div class="rsum" id="sbsum"></div>
     <div class="scroll" style="max-height:none"><div id="sigs"></div></div>
+    <div id="sigmore" class="more1"></div>
     <div id="shelp"></div>
-    <p class="note"><span id="sbnums"></span> 매수·매도는 다음 거래일 시가에 체결될 주문, 보유는 가지고 있는 상태, 관망은 가지고 있지 않고 신호도 없는 상태예요. 줄을 누르면 근거가 펼쳐져요.</p>
+    <p class="note"><span id="sbnums"></span> 매수·매도는 다음 거래일 시가에 체결될 주문, 보유는 가지고 있는 상태, 관망은 가지고 있지 않고 신호도 없는 상태예요. 줄을 누르면 근거가 펼쳐져요. 신호가 있는 종목(매수 → 매도 → 보유)부터 위에 보여요.</p>
+    </div>
+  </div>
+  <div class="card sec" id="momc">
+    <div class="head2"><h2>모멘텀 순위 <small class="mut" style="font-size:13px;font-weight:400" id="momsub"></small></h2><span class="rmini" id="mommini" hidden></span><button type="button" class="rfold" id="momfold" aria-expanded="true" aria-controls="mombody">▲ 접기</button></div>
+    <div id="mombody">
+    <div class="momnow" id="momnow"></div>
+    <div class="momg">
+      <div><h3>오늘 종가 기준 순위</h3><div class="scroll" style="max-height:none"><div id="momrank"></div></div><div id="mommore" class="more1"></div></div>
+      <div><h3>지난 상위 종목 <small class="mut" style="font-weight:400">교체일마다</small></h3><div class="scroll" style="max-height:none"><div id="momhist"></div></div><div id="momhmore" class="more1"></div></div>
+    </div>
+    <p class="note" id="momcnote"></p>
+    </div>
   </div>
   <div class="card sec" id="rec">
     <div class="head2"><h2>추천 종목 <small class="mut" style="font-size:13px;font-weight:400">종목 선정 기준 순위</small></h2><span class="rmini" id="rmini" hidden></span><button type="button" class="rfold" id="rfold" aria-expanded="true" aria-controls="recbody">▲ 접기</button></div>
@@ -871,13 +890,56 @@ function saveSig(){try{const st=$('strat').value,P=params(),own=JSON.stringify(P
       if(s==='buy')items.push({t:d.t,st:k,mine,ago:0,date:R[n-1].d,close:R[n-1].c,last:R[n-1].c});
       else{const x=recentOf(T,3);if(x)items.push({t:d.t,st:k,mine,ago:x.ago,date:R[x.i].d,close:R[x.i].c,next:R[x.i+1]?{date:R[x.i+1].d,open:R[x.i+1].o}:null,last:R[n-1].c})}}}
   localStorage.setItem('bt_sig',JSON.stringify({at:new Date().toISOString(),last,scope:srcScope||'분석 대상',n:data.length,strat:st,own,items}))}catch(e){}}
-function drawBoard(){const SB=SIGB();$('sbnums').textContent=`4개 전략 모두 ${U.sigMode()==='mine'?'내 숫자':'기본 숫자'}(${U.sigLine({ma:SB.ma,rsi:SB.rsi,bb:SB.bb,macd:SB.macd})})로 계산해요. 메뉴 바의 ‘기본 숫자 | 내 숫자’를 따라요.`;if(!data.length){$('sigs').innerHTML='';return}saveSig();
+// ---------- 오늘의 신호 접기 · 상위 10개 ----------
+let sigFold=false,sigMore=false,momFold=false,momMore=false,momHMore=false;try{sigFold=localStorage.getItem('bt_sigfold')==='1';momFold=localStorage.getItem('bt_momfold')==='1'}catch(e){}
+function sigFoldApply(){$('sigbody').hidden=sigFold;$('sigmini').hidden=!sigFold;$('sbdate').hidden=sigFold;$('sigfold').textContent=sigFold?'▼ 펼치기':'▲ 접기';$('sigfold').setAttribute('aria-expanded',!sigFold)}
+function momFoldApply(){$('mombody').hidden=momFold;$('mommini').hidden=!momFold;$('momsub').hidden=momFold;$('momfold').textContent=momFold?'▼ 펼치기':'▲ 접기';$('momfold').setAttribute('aria-expanded',!momFold)}
+$('sigfold').addEventListener('click',()=>{sigFold=!sigFold;try{localStorage.setItem('bt_sigfold',sigFold?'1':'0')}catch(x){}sigFoldApply();if(sigFold)$('signals').scrollIntoView({block:'nearest'})});
+$('sigmore').addEventListener('click',e=>{if(!e.target.closest('#sigmorebtn'))return;const was=sigMore;sigMore=!sigMore;drawBoard();if(was)$('signals').scrollIntoView({block:'start'})});
+$('momfold').addEventListener('click',()=>{momFold=!momFold;try{localStorage.setItem('bt_momfold',momFold?'1':'0')}catch(x){}momFoldApply();if(momFold)$('momc').scrollIntoView({block:'nearest'})});
+$('mommore').addEventListener('click',e=>{if(!e.target.closest('button'))return;momMore=!momMore;drawMom()});
+$('momhmore').addEventListener('click',e=>{if(!e.target.closest('button'))return;momHMore=!momHMore;drawMom()});
+// ---------- 모멘텀 순위: 오늘 종가 기준 순위 + 지난 교체일의 상위 종목 (분석 대상, 상단 ‘기본 숫자 | 내 숫자’를 따름) ----------
+const sgnP=v=>(v>=0?'+':'−')+U.num(Math.abs(v*100),1)+'%';
+function drawMom(){const P=SIGB().mom,lb=Math.round(P.lb),top=Math.round(P.top);momFoldApply();
+  $('momsub').textContent=`${srcScope||'분석 대상'} ${data.length}종목 · 최근 ${lb}거래일 수익률 · 상위 ${top}종목 · ${Math.round(P.reb)}거래일마다 교체${P.tf?' · 200일 필터':''} (${U.sigMode()==='mine'?'내 숫자':'기본 숫자'})`;
+  const D=data.filter(d=>d.rows.length>lb).map(d=>({t:d.t,rows:d.rows,fx:null}));
+  if(D.length<2){$('momnow').innerHTML=`모멘텀 순위를 매기려면 ${lb}거래일 넘는 데이터가 있는 종목이 2개 이상 필요해요.`;['momrank','momhist','mommore','momhmore'].forEach(k=>$(k).innerHTML='');$('mommini').textContent='';return}
+  const need=Math.max(lb,P.tf?200:0),from=D.reduce((m,d)=>d.rows.length>need&&(!m||d.rows[need].d<m)?d.rows[need].d:m,'')||'9999';
+  const M=momRun(D,P,1e9,0,0,from),H=M.hist,last=H[H.length-1],N=M.dates.length,lastD=M.dates[N-1];
+  // 오늘 종가 기준 순위
+  const R=D.map(d=>{const c=d.rows.map(r=>r.c),i=c.length-1,m=P.tf?sma(c,200)[i]:sma(c,200)[i];return{t:d.t,s:d.rows[i].d===lastD?c[i]/c[i-lb]-1:null,c:c[i],m,ok:!P.tf||(m!=null&&c[i]>m),late:d.rows[i].d<lastD}}).filter(x=>x.s!=null).sort((a,b)=>b.s-a.s);
+  let r2=0;R.forEach((x,i)=>{x.r=i+1;if(x.ok)x.r2=++r2});
+  const held=new Set(M.per.filter(x=>x.pos).map(x=>x.t)),pend=last&&last.a===N-1,left=last?Math.max(0,last.a+Math.round(P.reb)-(N-1)):0;
+  const pickNow=R.filter(x=>x.ok).slice(0,top).map(x=>x.t);
+  const pickLast=last?last.pick.map(k=>D[k].t):[];
+  const chip=t=>`<span class="pk">${esc(t)}</span>`;
+  $('mommini').innerHTML=`지금 보유 ${pickLast.length?pickLast.map(t=>`<b>${esc(t)}</b>`).join(', '):'없음'} · 다음 교체 ${pend?'오늘 종가':`${left}거래일 뒤`}`;
+  $('momnow').innerHTML=last?`<b>지금 들고 가는 상위 ${top}종목</b> ${pickLast.length?pickLast.map(chip).join(''):'<span class="mut">없음 (200일선 위 종목이 없어 현금)</span>'} <span class="mut">${esc(KD(last.d))} 종가로 정함</span><br>`+
+    (pend?`<b>오늘이 교체일이에요.</b> ${KD(lastD)} 종가 기준 새 상위 ${top}종목으로 ${nextOpenTxt(lastD)}에 바꿔요.`:`다음 교체: <b>${left}거래일 뒤</b> 종가 기준${left<=3?' · 곧 바뀌어요':''}. 오늘 순위대로라면 ${pickNow.map(chip).join('')}${pickNow.join()===pickLast.join()?'<span class="mut">그대로예요</span>':`<span class="mut">(${[...pickNow.filter(t=>!pickLast.includes(t)).map(t=>'+'+esc(t)),...pickLast.filter(t=>!pickNow.includes(t)).map(t=>'−'+esc(t))].join(' ')})</span>`}`)
+    :`아직 첫 교체일 전이에요. ${need}거래일 데이터가 쌓이면 시작해요.`;
+  const st=x=>{const h=pickLast.includes(x.t),now=pickNow.includes(x.t);return h&&now?'<span class="st h">보유 중</span>':h?'<span class="st s">다음 교체 때 빠짐</span>':now?'<span class="st b">다음 교체 때 매수</span>':!x.ok?'<span class="st x">200일선 아래</span>':''};
+  const RL=momMore?R:R.slice(0,RLIM);
+  $('momrank').innerHTML=`<table class="mt"><thead><tr><th>순위</th><th>종목</th><th class="n">${lb}거래일 수익률</th>${P.tf?'<th>200일선</th>':''}<th>상태</th></tr></thead><tbody>${RL.map(x=>`<tr class="${pickNow.includes(x.t)?'top':''}"><td>${x.r}</td><td><a href="stock.html?t=${encodeURIComponent(x.t)}" style="color:inherit;font-weight:500;text-decoration:none">${esc(x.t)}</a></td><td class="n"><span class="${x.s>=0?'up':'dn'}">${sgnP(x.s)}</span></td>${P.tf?`<td>${x.m==null?'–':x.ok?'<span class="up">위</span>':'<span class="dn">아래</span>'}</td>`:''}<td>${st(x)}</td></tr>`).join('')}</tbody></table>`;
+  $('mommore').innerHTML=R.length>RLIM+2?`<button type="button">${momMore?'▲ 상위 '+RLIM+'개만 보기':`▼ 나머지 ${R.length-RLIM}개 더 보기`}</button>`:'';
+  // 지난 교체일
+  const HL=H.slice().reverse(),HS=momHMore?HL:HL.slice(0,6);
+  $('momhist').innerHTML=H.length?`<table class="mt"><thead><tr><th>교체일 (종가)</th><th>상위 ${top}종목 · 수익률</th><th>바뀐 종목</th></tr></thead><tbody>${HS.map(h=>{const i=H.indexOf(h),prev=i?H[i-1].pick:[],pk=h.pick,add=pk.filter(k=>!prev.includes(k)),out=prev.filter(k=>!pk.includes(k));
+    return`<tr><td>${esc(h.d)}</td><td class="w">${pk.length?pk.map(k=>`${esc(D[k].t)} <small class="mut">${sgnP(h.sc.get(k).s)}</small>`).join(' · '):'<span class="mut">없음 (현금)</span>'}</td><td class="w">${i===0?'<span class="mut">첫 교체</span>':!add.length&&!out.length?'<span class="mut">그대로</span>':[...add.map(k=>`<span class="in">+${esc(D[k].t)}</span>`),...out.map(k=>`<span class="out">−${esc(D[k].t)}</span>`)].join(' ')}</td></tr>`}).join('')}</tbody></table>`:'<p class="note">아직 교체 기록이 없어요.</p>';
+  $('momhmore').innerHTML=HL.length>6?`<button type="button">${momHMore?'▲ 최근 6번만 보기':`▼ 이전 ${HL.length-6}번 더 보기`}</button>`:'';
+  const chg=H.slice(1).filter((h,i)=>h.pick.join()!==H[i].pick.join()).length;
+  $('momcnote').textContent=`${H.length?`${H[0].d}부터 교체일 ${H.length}번 중 ${chg}번 종목이 바뀌었어요. `:''}순위는 분석 대상 종목끼리만 비교해요. 숫자를 바꾸면 백테스터에서 모멘텀 순위 전략을 고르고 저장한 뒤 메뉴 바에서 ‘내 숫자’를 고르세요. 이 표는 추천이 아니라 전략 규칙을 그대로 따른 결과예요.`}
+function drawBoard(){const SB=SIGB();$('sbnums').textContent=`4개 전략 모두 ${U.sigMode()==='mine'?'내 숫자':'기본 숫자'}(${U.sigLine({ma:SB.ma,rsi:SB.rsi,bb:SB.bb,macd:SB.macd})})로 계산해요. 메뉴 바의 ‘기본 숫자 | 내 숫자’를 따라요.`;if(!data.length){$('sigs').innerHTML='';return}saveSig();try{drawMom()}catch(e){console.error(e)}
   const recV=new Map((REC.out||[]).map(o=>[o.x.t,o.v])),H=new Map((TR.holdings||[]).map(h=>[h.ticker,h]));
   const rows=data.map(boardRow).filter(Boolean).sort((a,b)=>(b.nb>0)-(a.nb>0)||(b.ns>0)-(a.ns>0)||(b.nh>0)-(a.nh>0)||(a.t<b.t?-1:1));
   const cb=rows.filter(r=>r.nb).length,cs=rows.filter(r=>r.ns).length,ch=rows.filter(r=>!r.nb&&!r.ns&&r.nh).length;
   $('sbsum').innerHTML=`<div class="hot"><b>${cb}</b><span>매수 신호 종목</span></div><div><b>${cs}</b><span>매도 신호 종목</span></div><div><b>${ch}</b><span>보유 유지 종목</span></div><div><b>${rows.length-cb-cs-ch}</b><span>관망 종목</span></div>`;
   const lastD=rows.reduce((m,r)=>r.last.d>m?r.last.d:m,'');$('sbdate').textContent=lastD?`${KD(lastD)} 종가 기준 → ${nextOpenTxt(lastD)} 주문 · ${srcScope||'분석 대상'} ${rows.length}종목`:'';
-  if(!rows.length){$('sigs').innerHTML='<p class="note">신호를 계산하려면 70거래일 이상의 데이터가 필요해요.</p>';return}
+  const tops=rows.filter(r=>r.nb).slice(0,5).map(r=>r.t);
+  $('sigmini').innerHTML=`매수 <b class="rk">${cb}</b> · 매도 <b>${cs}</b> · 보유 <b>${ch}</b>${tops.length?` · 매수 ${tops.map(esc).join(', ')}${cb>tops.length?' 등':''}`:''}`;sigFoldApply();
+  if(!rows.length){$('sigs').innerHTML='<p class="note">신호를 계산하려면 70거래일 이상의 데이터가 필요해요.</p>';$('sigmore').innerHTML='';return}
+  const tot=rows.length,many=tot>RLIM+2;if(many&&!sigMore)rows.splice(RLIM);
+  $('sigmore').innerHTML=many?`<button type="button" id="sigmorebtn">${sigMore?'▲ 상위 '+RLIM+'개만 보기':`▼ 나머지 ${tot-RLIM}개 더 보기`}</button>`:'';
   $('sigs').innerHTML=`<table class="sb"><thead><tr><th></th><th>종목</th><th>종가</th>${['ma','rsi','bb','macd'].map(k=>`<th title="${esc((window.U&&U.STRAT_TIP[k])||'')}">${STN[k]}</th>`).join('')}<th>요약</th><th>추천</th><th>내 보유</th></tr></thead><tbody>`+rows.map(r=>{const v=recV.get(r.t),h=H.get(r.t),open=openSig.has(r.t);
     const hv=h&&h.qty>0?`${+h.qty.toFixed(4)}주 <span class="${r.last.c>=h.avg?'up':'dn'}">${pct(r.last.c/h.avg-1)}</span>`:'–';
     return`<tr class="rw" tabindex="0" data-t="${esc(r.t)}"><td>${starBtn(r.t)}</td><td><a href="stock.html?t=${encodeURIComponent(r.t)}" style="color:inherit;font-weight:500;text-decoration:none;border-bottom:.5px dashed var(--line2)">${esc(r.t)}</a></td><td>${esc(money(r.last.c))} <span class="${r.chg>=0?'up':'dn'}">${pct(r.chg)}</span>${r.late?` <span class="stale">· 데이터 ${r.late}일 지남</span>`:''}</td>`+
