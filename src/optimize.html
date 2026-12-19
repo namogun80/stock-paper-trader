@@ -210,6 +210,7 @@ input[type=checkbox],input[type=radio]{border:0!important;accent-color:var(--lin
 .okit .sth small{color:var(--mut);font-size:12px}
 .okit .stb{border:.5px solid var(--line);border-radius:8px;padding:6px 10px 10px;margin-top:6px}
 .okit .stb.off .rng{opacity:.4}
+.okit .stb.off .tfr{opacity:.4}.tfr{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:8px;font-size:13px}.seg3{display:inline-flex;border:.5px solid var(--line2);border-radius:8px;overflow:hidden}.seg3 button{border:none;border-radius:0;min-height:28px;padding:2px 8px;font-size:12px;background:transparent;color:var(--ink)}.seg3 button[aria-pressed=true]{background:var(--ink);color:var(--card)}.tag.new{background:var(--upbg);color:var(--up);font-size:11px;padding:1px 6px}
 .prog{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin-top:8px}.prog i{display:block;height:100%;width:0;background:var(--link);transition:width .1s}
 .info{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:14px}
 .info div{background:var(--neutralbg);border-radius:8px;padding:10px 12px}.info b{display:block;font-size:18px;white-space:nowrap;font-weight:500;line-height:1.25}.info span{font-size:12px;color:var(--mut)}
@@ -238,7 +239,7 @@ input[type=checkbox],input[type=radio]{border:0!important;accent-color:var(--lin
 <div class="band">
   <a class="back" href="backtester.html">← 백테스터</a>
   <h1 style="margin-top:6px">전략 최적화</h1>
-  <p class="sub">4개 전략의 숫자(기간·기준)를 정한 범위 안에서 모두 바꿔 가며 돌려 보고, 수익률이 높은 순서로 보여 줘요. 앞 기간에서 찾은 숫자가 뒤 기간에도 통했는지 함께 확인해서, 과거에만 우연히 맞은 숫자를 걸러 내요.</p>
+  <p class="sub">5개 전략(모멘텀 순위 포함)의 숫자(기간·기준)와 200일 추세 필터 켜고 끄기를 정한 범위 안에서 모두 바꿔 가며 돌려 보고, 수익률이 높은 순서로 보여 줘요. 앞 기간에서 찾은 숫자가 뒤 기간에도 통했는지 함께 확인해서, 과거에만 우연히 맞은 숫자를 걸러 내요.</p>
 </div>
 <div class="band grid" style="padding-top:0">
   <form class="card ticket okit" id="ok" onsubmit="return false">
@@ -305,13 +306,15 @@ input[type=checkbox],input[type=radio]{border:0!important;accent-color:var(--lin
 <script>
 {
 const $=id=>document.getElementById(id),esc=U.esc;
-const STL={ma:'이동평균 교차',rsi:'RSI 과매도·과매수',bb:'볼린저 밴드 역추세',macd:'MACD 교차'},STS={ma:'이동평균',rsi:'RSI',bb:'볼린저',macd:'MACD'};
-const PDEF={ma:[['short','단기 이동평균(일)',20],['long','장기 이동평균(일)',60]],rsi:[['n','RSI 기간(일)',14],['lo','매수 기준(이하)',30],['hi','매도 기준(이상)',70]],bb:[['n','기간(일)',20],['k','표준편차 배수',2]],macd:[['f','빠른 EMA',12],['s','느린 EMA',26],['g','시그널',9]]};
-const RDEF={ma:{short:[5,50,5],long:[20,200,20]},rsi:{n:[7,21,7],lo:[20,40,5],hi:[60,80,5]},bb:{n:[10,40,5],k:[1.5,3,0.5]},macd:{f:[8,16,4],s:[20,32,4],g:[5,13,4]}};
-const DEFP=Object.fromEntries(Object.entries(PDEF).map(([k,v])=>[k,Object.fromEntries(v.map(([n,,d])=>[n,d]))]));
+const STL={ma:'이동평균 교차',rsi:'RSI 과매도·과매수',bb:'볼린저 밴드 역추세',macd:'MACD 교차',mom:'모멘텀 순위'},STS={ma:'이동평균',rsi:'RSI',bb:'볼린저',macd:'MACD',mom:'모멘텀'};
+const PDEF={ma:[['short','단기 이동평균(일)',20],['long','장기 이동평균(일)',60]],rsi:[['n','RSI 기간(일)',14],['lo','매수 기준(이하)',30],['hi','매도 기준(이상)',70]],bb:[['n','기간(일)',20],['k','표준편차 배수',2]],macd:[['f','빠른 EMA',12],['s','느린 EMA',26],['g','시그널',9]],mom:[['lb','순위 기간(거래일)',126],['top','보유 종목 수',3],['reb','교체 주기(거래일)',21]]};
+const RDEF={ma:{short:[5,50,5],long:[20,200,20]},rsi:{n:[7,21,7],lo:[20,40,5],hi:[60,80,5]},bb:{n:[10,40,5],k:[1.5,3,0.5]},macd:{f:[8,16,4],s:[20,32,4],g:[5,13,4]},mom:{lb:[63,252,63],top:[2,5,1],reb:[21,63,21]}};
+// 200일 추세 필터: both = 끈 것과 켠 것을 모두 돌려 비교, off = 끈 것만, on = 켠 것만
+const TFL={both:'끔·켬 비교',off:'끔',on:'켬'};
+const DEFP=Object.fromEntries(Object.entries(PDEF).map(([k,v])=>[k,{...Object.fromEntries(v.map(([n,,d])=>[n,d])),tf:0}]));
 let bt={};try{bt=JSON.parse(localStorage.getItem('bt')||'{}')}catch(e){}
 let RG={};try{RG=JSON.parse(localStorage.getItem('opt_rng')||'{}')}catch(e){}
-for(const k in RDEF){RG[k]={on:true,...JSON.parse(JSON.stringify(RDEF[k])),...(RG[k]||{})}}
+for(const k in RDEF){RG[k]={on:true,tf:'both',...JSON.parse(JSON.stringify(RDEF[k])),...(RG[k]||{})};if(!TFL[RG[k].tf])RG[k].tf='both'}
 // ---------- 엔진 (백테스터와 같은 계산) ----------
 const sma=(a,n)=>{const o=Array(a.length).fill(null);let s=0;a.forEach((v,i)=>{s+=v;if(i>=n)s-=a[i-n];if(i>=n-1)o[i]=s/n});return o};
 const ema=(a,n)=>{const k=2/(n+1),o=[];a.forEach((v,i)=>o.push(i?v*k+o[i-1]*(1-k):v));return o};
@@ -322,7 +325,45 @@ function targets(c,st,P){const T=[];
   else if(st==='rsi'){const r=rsi(c,P.n);let s=0;r.forEach(v=>{if(v!=null){if(v<P.lo)s=1;else if(v>P.hi)s=0}T.push(s)})}
   else if(st==='bb'){const b=bands(c,P.n,P.k);let s=0;c.forEach((v,i)=>{if(b.m[i]!=null){if(v<b.lo[i])s=1;else if(v>b.m[i])s=0}T.push(s)})}
   else{const f=ema(c,P.f),s=ema(c,P.s),m=f.map((v,i)=>v-s[i]),g=ema(m,P.g);c.forEach((v,i)=>T.push(i>=P.s&&m[i]>g[i]?1:0))}
-  const w=st==='ma'?P.long-1:st==='rsi'?P.n:st==='bb'?P.n-1:P.s;return{T,w:Math.max(0,Math.round(w))}}
+  // 200일 추세 필터: 종가가 200일 이동평균 위일 때만 원래 신호를 따라요
+  if(P.tf){const m=sma(c,200);for(let i=0;i<T.length;i++)T[i]=T[i]&&m[i]!=null&&c[i]>m[i]?1:0}
+  const w=st==='ma'?P.long-1:st==='rsi'?P.n:st==='bb'?P.n-1:P.s;return{T,w:Math.max(0,Math.round(w),P.tf?199:0)}}
+// ---------- 모멘텀 순위 (여러 종목을 함께 줄 세우는 계좌 하나) ----------
+// D=[{t,rows,fx}] · from = 첫 체결일(이날 시가부터 매매, 신호는 그 전날 종가) · P={lb,top,reb,tf}
+// reb거래일마다 최근 lb거래일 수익률로 줄 세워 상위 top종목을 다음 날 시가에 사고, 빠진 종목은 팔아요. tf면 200일선 아래 종목은 후보에서 빼요.
+// 빈 자리는 현금으로 둬요. 새로 사는 종목은 그날 계좌 전체 금액 ÷ top 만큼(남은 현금 안에서) 사요.
+function momRun(D,P,cap,fee,slip,from){
+  const dates=[...new Set(D.flatMap(d=>d.rows.map(r=>r.d)))].sort(),N=dates.length,lb=Math.max(1,Math.round(P.lb)),top=Math.max(1,Math.round(P.top)),reb=Math.max(1,Math.round(P.reb));
+  const X=D.map(d=>{const c=d.rows.map(r=>r.c);return{d,c,m:P.tf?sma(c,200):null,ix:new Map(d.rows.map((r,i)=>[r.d,i])),fx:d.fx}});
+  let f0=dates.findIndex(x=>x>=from);if(f0<1)f0=f0<0?N:1;
+  const q=D.map(()=>0),cost=D.map(()=>0),bi=D.map(()=>0),lastI=D.map(()=>-1),tr=D.map(()=>[]),S=[],hist=[];let cash=cap,want=null,sigA=-1,nextReb=f0-1;
+  const k$=(x,i)=>x.fx?x.fx[i]:1;
+  for(let a=0;a<N;a++){
+    X.forEach((x,k)=>{const i=x.ix.get(dates[a]);if(i!=null)lastI[k]=i});
+    if(want&&a>=f0){const today=X.map(x=>x.ix.get(dates[a])),H=hist[hist.length-1];
+      // 먼저 빠진 종목을 팔고
+      X.forEach((x,k)=>{const i=today[k];if(q[k]&&!want.has(k)&&i!=null){const pu=x.d.rows[i].o*(1-slip),p=pu*k$(x,i),v=q[k]*p*(1-fee);cash+=v;tr[k].push(mtr(x,k,i,'매도',p,pu,q[k],v-cost[k],v/cost[k]-1,i-bi[k],H));q[k]=0}});
+      // 계좌 전체 금액(시가 기준) ÷ top 만큼 새 종목을 사요
+      let eqv=cash;X.forEach((x,k)=>{if(q[k]){const i=today[k]!=null?today[k]:lastI[k];eqv+=q[k]*(today[k]!=null?x.d.rows[i].o:x.c[i])*k$(x,i)}});const slot=eqv/top;
+      for(const k of want){const x=X[k],i=today[k];if(q[k]||i==null)continue;const pu=x.d.rows[i].o*(1+slip),p=pu*k$(x,i),n=Math.floor(Math.min(slot,cash)/(p*(1+fee)));if(n>0){cost[k]=n*p*(1+fee);cash-=cost[k];q[k]=n;bi[k]=i;tr[k].push(mtr(x,k,i,'매수',p,pu,n,null,null,null,H))}}
+      want=null}
+    let v=cash;X.forEach((x,k)=>{if(q[k]&&lastI[k]>=0)v+=q[k]*x.c[lastI[k]]*k$(x,lastI[k])});S.push(v);
+    if(a>=f0-1&&a===nextReb){nextReb=a+reb;sigA=a;
+      const sc=X.map((x,k)=>{const i=x.ix.get(dates[a]);if(i==null||i<lb)return null;const s=x.c[i]/x.c[i-lb]-1,ok=!P.tf||(x.m[i]!=null&&x.c[i]>x.m[i]);return{k,s,ok}}).filter(Boolean).sort((p1,p2)=>p2.s-p1.s);
+      sc.forEach((z,r)=>z.r=r+1);sc.filter(z=>z.ok).forEach((z,r)=>z.r2=r+1);const pick=sc.filter(z=>z.ok).slice(0,top);want=new Set(pick.map(z=>z.k));
+      hist.push({a,d:dates[a],sc:new Map(sc.map(z=>[z.k,z])),pick:pick.map(z=>z.k),n:sc.length,ne:sc.filter(z=>z.ok).length})}}
+  // 마지막 날 종가로 정한 다음 교체 (아직 체결 안 됨)
+  const pend=want&&sigA===N-1?want:null;
+  const per=X.map((x,k)=>{const i=lastI[k],real=tr[k].filter(t=>t.pnl!=null).reduce((s,t)=>s+t.pnl,0),open=q[k]&&i>=0?q[k]*x.c[i]*k$(x,i)-cost[k]:0;
+    const sig=pend?(pend.has(k)&&!q[k]?'buy':!pend.has(k)&&q[k]?'sell':q[k]?'hold':'wait'):q[k]?'hold':'wait';
+    return{t:x.d.t,tr:tr[k],q:q[k],pos:q[k]>0,sig,pnl:real+open}});
+  return{dates,S,f0,per,hist,tr:tr.flat()};
+  function mtr(x,k,i,side,p,pu,n,pnl,pr,hd,H){const z=H.sc.get(k),sd=H.d,si=x.ix.get(sd);
+    return{d:x.d.rows[i].d,t:x.d.t,side,p,pu,fx:x.fx?x.fx[i]:null,q:n,pnl,pr,hd,i,sd,sfx:x.fx&&si!=null?x.fx[si]:null,carry:false,
+      why:()=>side==='매수'?{tag:`모멘텀 ${z?(P.tf?z.r2:z.r):'–'}위`,txt:`최근 ${lb}거래일 수익률 ${z?(z.s>=0?'+':'−')+U.num(Math.abs(z.s*100),1)+'%':'–'}로 ${P.tf?`200일선 위 ${H.ne}종목`:`${H.n}종목`} 중 ${z?(P.tf?z.r2:z.r):'–'}위 — 상위 ${top}종목에 들었어요`}
+        :{tag:z&&!z.ok?'200일선 아래':'순위 밖',txt:z?(!z.ok?`종가가 200일 이동평균 아래로 내려가 후보에서 빠졌어요 (수익률 ${z.s>=0?'+':'−'}${U.num(Math.abs(z.s*100),1)}% · ${z.r}위)`:`최근 ${lb}거래일 수익률 ${z.s>=0?'+':'−'}${U.num(Math.abs(z.s*100),1)}%로 ${H.n}종목 중 ${z.r}위 — 상위 ${top}종목에서 빠졌어요`):'순위를 매길 종가가 없어 팔았어요'}}}
+}
+
 // 같은 출발일(가장 긴 지표가 준비된 다음 날)에서 모든 조합을 시작해야 공정하게 비교돼요
 function backtest(sr,st,P,cash0,fee,slip,fx,s0){const R=sr.rows,c=sr.c||(sr.c=R.map(r=>r.c)),{T}=targets(c,st,P),k=i=>fx?fx[i]:1;let cash=cash0,q=0,cost=0,bi=0;const eq=[],tr=[];
   for(let i=0;i<R.length;i++){if(i>s0){const want=T[i-1];
@@ -354,21 +395,24 @@ async function load(){
   drawSetup();run()}
 function combos(st){const g=RG[st],keys=PDEF[st].map(p=>p[0]);let out=[{}];
   for(const k of keys){const [a,b,s]=g[k],vals=[];for(let v=a;v<=b+1e-9;v+=s)vals.push(+v.toFixed(2));out=out.flatMap(o=>vals.map(v=>({...o,[k]:v})))}
-  return out.filter(P=>!(st==='ma'&&P.short>=P.long)&&!(st==='macd'&&P.f>=P.s)&&!(st==='rsi'&&P.lo>=P.hi))}
-function warm(st,P){return st==='ma'?P.long:st==='rsi'?P.n+1:st==='bb'?P.n:st==='macd'?P.s+1:0}
+  const tfs=g.tf==='on'?[1]:g.tf==='off'?[0]:[0,1];out=out.flatMap(o=>tfs.map(tf=>({...o,tf})));
+  return out.filter(P=>!(st==='ma'&&P.short>=P.long)&&!(st==='macd'&&P.f>=P.s)&&!(st==='rsi'&&P.lo>=P.hi)&&!(st==='mom'&&(P.top<1||P.top>=DATA.length||P.lb<20)))}
+function warm(st,P){return Math.max(st==='ma'?P.long:st==='rsi'?P.n+1:st==='bb'?P.n:st==='macd'?P.s+1:st==='mom'?P.lb:0,P.tf?200:0)}
 function s0Of(){const on=Object.keys(PDEF).filter(st=>RG[st].on);return Math.max(...on.flatMap(st=>combos(st).map(P=>warm(st,P))),warm('ma',DEFP.ma),warm('macd',DEFP.macd))}
 const siOf=(s0,sp)=>sp<1?s0+1+Math.floor((DATES.length-s0-1)*sp):DATES.length-1;
 function drawSetup(){
   $('ranges').innerHTML=Object.keys(PDEF).map(st=>{const g=RG[st],n=combos(st).length;
-    return`<div class="stb${g.on?'':' off'}" data-st="${st}"><div class="sth" style="margin-top:0"><label><input type="checkbox" data-on="${st}"${g.on?' checked':''}> ${esc(STL[st])}</label><small>조합 ${U.num(n)}개</small></div>
+    return`<div class="stb${g.on?'':' off'}" data-st="${st}"><div class="sth" style="margin-top:0"><label><input type="checkbox" data-on="${st}"${g.on?' checked':''}> ${esc(STL[st])}${st==='mom'?' <span class="tag new">새 전략</span>':''}</label><small>조합 ${U.num(n)}개</small></div>
     <div class="rng"><span class="hd" style="text-align:right">최소</span><span class="hd" style="text-align:right">최대</span><span class="hd" style="text-align:right">간격</span></div>
-    ${PDEF[st].map(([k,l,d])=>`<div style="font-size:13px;margin-top:6px">${esc(l)} <small class="mut">기본 ${d}</small></div><div class="rng">${[0,1,2].map(j=>`<input type="number" data-r="${st}.${k}.${j}" value="${g[k][j]}" step="${st==='bb'&&k==='k'?0.1:1}" min="0" aria-label="${esc(l)} ${['최소','최대','간격'][j]}">`).join('')}</div>`).join('')}</div>`}).join('');
+    ${PDEF[st].map(([k,l,d])=>`<div style="font-size:13px;margin-top:6px">${esc(l)} <small class="mut">기본 ${d}</small></div><div class="rng">${[0,1,2].map(j=>`<input type="number" data-r="${st}.${k}.${j}" value="${g[k][j]}" step="${st==='bb'&&k==='k'?0.1:1}" min="0" aria-label="${esc(l)} ${['최소','최대','간격'][j]}">`).join('')}</div>`).join('')}
+    <div class="tfr"><span>200일 추세 필터</span><span class="seg3" role="group" aria-label="${esc(STS[st])} 200일 추세 필터">${Object.entries(TFL).map(([v,l])=>`<button type="button" data-tf="${st}.${v}" aria-pressed="${g.tf===v}">${l}</button>`).join('')}</span></div>${st==='mom'&&DATA.length&&DATA.length<6?`<p class="note" style="margin:6px 0 0">분석 대상이 ${DATA.length}종목이라 순위 효과가 작아요. 10종목 이상을 권해요.</p>`:''}</div>`}).join('');
   const tot=Object.keys(PDEF).filter(st=>RG[st].on).reduce((a,st)=>a+combos(st).length,0);
   $('go').textContent=`시뮬레이션 실행 (조합 ${U.num(tot)}개 × ${DATA.length}종목)`;
   const sp=+$('split').value,s0=DATES.length?s0Of():0,si=siOf(s0,sp);
   $('splitd').textContent=DATES.length?(sp<1?`출발 ${DATES[s0+1]} · 찾기 ~ ${DATES[si-1]} · 검증 ${DATES[si]} ~ ${DATES[DATES.length-1]}. 순위는 찾기 구간 수익률로 매기고, 검증 구간은 숫자를 고를 때 보지 않은 기간이에요.`:'전체 기간 수익률로 순위를 매겨요. 과거에만 맞춘 숫자를 고를 위험이 커요.'):'';
   cap=krw()?Math.max(1,+(bt.cap||0))>=100000?+bt.cap:10000000:+(bt.cap||0)>0&&+bt.cap<1000000?+bt.cap:10000;fee=(+(bt.fee??0.1))/100;slip=(+(bt.slip??0.05))/100;
   $('acct').textContent=`초기 자금 ${money(cap)} · 수수료 ${U.num(fee*100,2)}% · 슬리피지 ${U.num(slip*100,2)}% (백테스터 설정과 같아요)`}
+$('ranges').addEventListener('click',e=>{const b=e.target.closest('[data-tf]');if(!b)return;const[st,v]=b.dataset.tf.split('.');RG[st].tf=v;try{localStorage.setItem('opt_rng',JSON.stringify(RG))}catch(x){}drawSetup()});
 $('ranges').addEventListener('input',e=>{const i=e.target;if(i.dataset.on){RG[i.dataset.on].on=i.checked}else if(i.dataset.r){const[st,k,j]=i.dataset.r.split('.');RG[st][k][+j]=parseFloat(i.value)||0}
   try{localStorage.setItem('opt_rng',JSON.stringify(RG))}catch(x){}drawSetup()});
 $('split').addEventListener('change',()=>{drawSetup();run()});$('sort').addEventListener('change',()=>{drawAll()});
@@ -380,7 +424,9 @@ async function run(){if(running||!DATA.length)return;running=true;$('go').disabl
   const s0=s0Of();
   const fxs=DATA.map(d=>krw()&&isUSD(d.t)?d.rows.map(r=>fxAt(r.d)):null),per=cap/DATA.length,sp=+$('split').value,si=siOf(s0,sp);
   const HB=DATES.map(()=>0);DATA.forEach((d,k)=>holdCurve(d,per,fee,slip,fxs[k],s0).forEach((v,i)=>HB[i]+=v));
-  const sim=(st,P,keep)=>{const rs=DATA.map((d,k)=>backtest(d,st,P,per,fee,slip,fxs[k],s0)),S=DATES.map((_,i)=>rs.reduce((a,r)=>a+r.eq[i],0));
+  const sim=(st,P,keep)=>{let rs,S;
+    if(st==='mom'){const M=momRun(DATA.map((d,k)=>({t:d.t,rows:d.rows,fx:fxs[k]})),P,cap,fee,slip,DATES[s0+1]);S=M.S;rs=M.per.map(x=>({eq:[per+x.pnl],tr:x.tr}))}
+    else{rs=DATA.map((d,k)=>backtest(d,st,P,per,fee,slip,fxs[k],s0));S=DATES.map((_,i)=>rs.reduce((a,r)=>a+r.eq[i],0))}
     let pk=0,mdd=0;S.forEach(v=>{pk=Math.max(pk,v);mdd=Math.min(mdd,v/pk-1)});const dr=S.slice(s0+1).map((v,i)=>v/S[s0+i]-1),mu=dr.reduce((a,b)=>a+b,0)/dr.length,sd=Math.sqrt(dr.reduce((a,b)=>a+(b-mu)**2,0)/dr.length);
     const tr=rs.flatMap(r=>r.tr),cl2=tr.filter(t=>t.pnl!=null);
     const o={st,P,retA:S[si]/cap-1,retB:sp<1?S[S.length-1]/S[si]-1:null,ret:S[S.length-1]/cap-1,mdd,sharpe:sd?mu/sd*Math.sqrt(252):0,n:tr.length,win:cl2.length?cl2.filter(t=>t.pnl>0).length/cl2.length:null};
@@ -394,8 +440,8 @@ async function run(){if(running||!DATA.length)return;running=true;$('go').disabl
   running=false;$('go').disabled=false;SEL=null;drawAll()}
 let HOLD=null,BEST=[];
 const key=v=>{const s=$('sort').value;return s==='sharpe'?v.sharpe:s==='mdd'?v.mdd:(HOLD.sp<1?v.retA:v.ret)};
-const pstr=(st,P)=>PDEF[st].map(([k])=>P[k]).join(' · ');
-const plab=(st,P)=>PDEF[st].map(([k,l])=>`${l.replace(/\(.*\)/,'')} ${P[k]}`).join(', ');
+const pstr=(st,P)=>PDEF[st].map(([k])=>P[k]).join(' · ')+(P.tf?' +200일 필터':'');
+const plab=(st,P)=>PDEF[st].map(([k,l])=>`${l.replace(/\(.*\)/,'')} ${P[k]}`).join(', ')+`, 200일 추세 필터 ${P.tf?'켬':'끔'}`;
 const trust=v=>v.retB==null?'<span class="tag no">검증 안 함</span>':v.retB>=HOLD.B?'<span class="tag ok">검증 통과</span>':v.retB>=0?'<span class="tag wn">검증 때 보유보다 낮음</span>':'<span class="tag wn">검증 때 손실 · 과최적화 의심</span>';
 function drawAll(){if(!HOLD)return;const sorted=RES.slice().sort((a,b)=>key(b)-key(a));sorted.forEach((v,i)=>v.rk=i+1);
   const A=HOLD.sp<1;
@@ -451,7 +497,7 @@ function drawDetail(){const v=SEL;if(!v){$('detail').innerHTML='';return}const f
 // ---------- 숫자 지도 ----------
 function drawHM(){const on=Object.keys(PDEF).filter(st=>RG[st].on);if(!on.includes(HMS))HMS=SEL?SEL.st:on[0];
   $('hmf').innerHTML=on.map(st=>`<button type="button" data-h="${st}" aria-pressed="${HMS===st}">${esc(STS[st])}</button>`).join('');
-  const ks=PDEF[HMS].map(p=>p[0]),[kx,ky]=HMS==='rsi'?['lo','hi']:HMS==='macd'?['f','s']:[ks[1],ks[0]],A=HOLD.sp<1;
+  const ks=PDEF[HMS].map(p=>p[0]),[kx,ky]=HMS==='rsi'?['lo','hi']:HMS==='macd'?['f','s']:HMS==='mom'?['lb','top']:[ks[1],ks[0]],A=HOLD.sp<1;
   const lab=Object.fromEntries(PDEF[HMS].map(([k,l])=>[k,l]));
   const vs=RES.filter(v=>v.st===HMS),X=[...new Set(vs.map(v=>v.P[kx]))].sort((a,b)=>a-b),Y=[...new Set(vs.map(v=>v.P[ky]))].sort((a,b)=>b-a);
   const cell=(x,yv)=>vs.filter(v=>v.P[kx]===x&&v.P[ky]===yv).reduce((a,b)=>!a||key(b)>key(a)?b:a,null);
@@ -461,15 +507,15 @@ function drawHM(){const on=Object.keys(PDEF).filter(st=>RG[st].on);if(!on.includ
   $('hmt').textContent=`가로 ${lab[kx]} · 세로 ${lab[ky]}`;
   $('hm').innerHTML=`<div class="hm" style="grid-template-columns:44px repeat(${X.length},minmax(0,1fr))">${Y.map(yv=>`<div class="ax">${yv}</div>`+X.map(x=>{const v=cell(x,yv);if(!v)return'<div></div>';const t=r(v),a=Math.abs(t)/mx;return`<button type="button" class="c${v===SEL?' cur':''}" data-i="${RES.indexOf(v)}" style="background:${col(t)};color:${a>.55?'#fff':'var(--ink)'}" title="${esc(plab(HMS,v.P))} · ${p1(t)}">${(t*100).toFixed(0)}</button>`}).join('')).join('')}<div></div>${X.map(x=>`<div class="ax">${x}</div>`).join('')}</div>
   <div class="hmleg"><span>손실</span><i style="background:linear-gradient(90deg,var(--down),var(--card),var(--up))"></i><span>수익 (칸 숫자 = ${A?'찾기 구간 ':''}수익률 %)</span></div>
-  ${third?`<p class="note">${esc(lab[third])}는 칸마다 가장 좋았던 값을 골라 보여 줘요.</p>`:''}`}
+  ${third||RG[HMS].tf==='both'?`<p class="note">${[third?esc(lab[third]):'',RG[HMS].tf==='both'?'200일 추세 필터(끔·켬)':''].filter(Boolean).join('와 ')}는 칸마다 가장 좋았던 값을 골라 보여 줘요.</p>`:''}`}
 $('hmf').addEventListener('click',e=>{const b=e.target.closest('button[data-h]');if(!b)return;HMS=b.dataset.h;drawHM()});
 document.addEventListener('click',e=>{
   const bk=e.target.closest('[data-bulk]');if(bk&&BEST.length){const A=HOLD.sp<1,L=BEST;if(!L.length)return;
     try{localStorage.setItem('opt_apply',JSON.stringify({st:L[0].st,all:Object.fromEntries(L.map(v=>[v.st,v.P]))}))}catch(x){}location.href='backtester.html';return}
   if(e.target.closest('#apply')&&SEL){try{localStorage.setItem('opt_apply',JSON.stringify({st:SEL.st,P:SEL.P}))}catch(x){}location.href='backtester.html';return}
   if(e.target.closest('#csv')&&RES.length){const A=HOLD.sp<1,q=v=>'"'+String(v).replace(/"/g,'""')+'"',f=v=>v==null?'':(v*100).toFixed(2);
-    const head=['순위','전략',...['숫자1','숫자2','숫자3'],A?'찾기 구간 수익률(%)':'수익률(%)',...(A?['검증 구간 수익률(%)']:[]),'전체 기간 수익률(%)','최대 낙폭(%)','샤프','승률(%)','거래'];
-    const rows=RES.slice().sort((a,b)=>a.rk-b.rk).map(v=>{const ps=PDEF[v.st].map(([k,l])=>l.replace(/\(.*\)/,'')+' '+v.P[k]);while(ps.length<3)ps.push('');return[v.rk,STS[v.st],...ps,f(A?v.retA:v.ret),...(A?[f(v.retB)]:[]),f(v.ret),f(v.mdd),v.sharpe.toFixed(2),f(v.win),v.n].map(q).join(',')});
+    const head=['순위','전략',...['숫자1','숫자2','숫자3'],'200일 추세 필터',A?'찾기 구간 수익률(%)':'수익률(%)',...(A?['검증 구간 수익률(%)']:[]),'전체 기간 수익률(%)','최대 낙폭(%)','샤프','승률(%)','거래'];
+    const rows=RES.slice().sort((a,b)=>a.rk-b.rk).map(v=>{const ps=PDEF[v.st].map(([k,l])=>l.replace(/\(.*\)/,'')+' '+v.P[k]);while(ps.length<3)ps.push('');return[v.rk,STS[v.st],...ps,v.P.tf?'켬':'끔',f(A?v.retA:v.ret),...(A?[f(v.retB)]:[]),f(v.ret),f(v.mdd),v.sharpe.toFixed(2),f(v.win),v.n].map(q).join(',')});
     const blob=new Blob(['\ufeff'+[head.map(q).join(',')].concat(rows).join('\r\n')],{type:'text/csv'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`strategy-optimize_${DATES[DATES.length-1]}.csv`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
 });
 document.addEventListener('ccychange',()=>{drawSetup();run()});

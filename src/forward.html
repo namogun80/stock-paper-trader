@@ -140,6 +140,7 @@ td.why{min-width:240px;max-width:420px;font-size:13px;line-height:1.45}td.why .w
 .bkbox .bookpick{flex-direction:column;flex-wrap:nowrap;gap:6px;margin:0}.bkbox .bookpick button[aria-pressed=false]{background:var(--bg)!important;color:var(--ink)!important}.bkbox .bookpick button{display:grid;grid-template-columns:18px minmax(110px,160px) 1fr auto;gap:10px;align-items:center;width:100%;min-height:44px;padding:8px 14px;border-radius:8px!important;border:.5px solid var(--line)!important;background:var(--bg);color:var(--ink);font-size:14px}.bkbox .bookpick button b{font-weight:500}.bkbox .bookpick button .bt{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bkbox .bookpick button .bn{font-size:12px;color:var(--mut)}.bkbox .bookpick .ck{width:14px;height:14px;border:1.5px solid var(--mut);border-radius:3px;display:block}.bkbox .bookpick button[aria-pressed=true]{background:var(--linkbg)!important;color:var(--ink)!important;border-color:var(--link)!important}.bkbox .bookpick button[aria-pressed=true] .ck{background:var(--link);border-color:var(--link)}.bkbox .bookpick button:hover{border-color:var(--line2)!important}
 .bktop{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}.bkbtn{display:flex;gap:6px}.bkbtn button{min-height:30px;padding:2px 12px;font-size:13px}
 </style>
+<style>.newt{font-size:11px;color:var(--up);border:.5px solid var(--up);border-radius:6px;padding:0 5px;margin-left:2px}</style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
@@ -261,7 +262,7 @@ input[type=checkbox],input[type=radio]{border:0!important;accent-color:var(--lin
 <div class="band">
   <a class="back" href="backtester.html">← 백테스터</a>
   <h1 style="margin-top:6px">포워드 테스트 <small class="mut" style="font-size:14px;font-weight:400">앞으로의 데이터로 전략 검증</small></h1>
-  <p class="sub">지금 쓰는 숫자와 종목을 오늘 날짜로 고정해 두고, 그 뒤에 새로 생기는 종가로만 4개 전략을 가상으로 매매해요. 백테스트는 이미 답을 아는 시험이라 숫자를 과거에 맞추기 쉽지만, 기록 시작 뒤의 데이터는 숫자를 정할 때 없던 데이터라 속일 수 없어요.</p>
+  <p class="sub">지금 쓰는 숫자와 종목을 오늘 날짜로 고정해 두고, 그 뒤에 새로 생기는 종가로만 전략들(이동평균·RSI·볼린저·MACD·모멘텀 순위)을 가상으로 매매해요. 백테스트는 이미 답을 아는 시험이라 숫자를 과거에 맞추기 쉽지만, 기록 시작 뒤의 데이터는 숫자를 정할 때 없던 데이터라 속일 수 없어요.</p>
 </div>
 <div class="band grid" style="padding-top:0">
   <div class="card ticket fw" id="side">
@@ -310,8 +311,10 @@ input[type=checkbox],input[type=radio]{border:0!important;accent-color:var(--lin
 <script>
 {
 const $=id=>document.getElementById(id),esc=U.esc;
-const STS={ma:'이동평균',rsi:'RSI',bb:'볼린저',macd:'MACD'},SK=['ma','rsi','bb','macd'];
-const PDEF={ma:[['short','단기',20],['long','장기',60]],rsi:[['n','기간',14],['lo','매수',30],['hi','매도',70]],bb:[['n','기간',20],['k','배수',2]],macd:[['f','빠른',12],['s','느린',26],['g','시그널',9]]};
+const STS={ma:'이동평균',rsi:'RSI',bb:'볼린저',macd:'MACD',mom:'모멘텀'},SK=['ma','rsi','bb','macd','mom'];
+// 기록에 들어 있는 전략만 (모멘텀이 생기기 전 기록은 4개)
+const SKr=r=>SK.filter(st=>r.sets.def[st]&&r.sets.mine[st]);
+const PDEF={ma:[['short','단기',20],['long','장기',60]],rsi:[['n','기간',14],['lo','매수',30],['hi','매도',70]],bb:[['n','기간',20],['k','배수',2]],macd:[['f','빠른',12],['s','느린',26],['g','시그널',9]],mom:[['lb','기간',126],['top','종목',3],['reb','교체',21]]};
 const DEFP=U.SIGD;
 const MIN_N=20,OK_N=60,SURE_N=120,Z=1.645;
 // ---------- 엔진 (백테스터·전략 최적화와 같은 계산) ----------
@@ -324,8 +327,46 @@ function targets(c,st,P){const T=[];
   else if(st==='rsi'){const r=rsi(c,P.n);let s=0;r.forEach(v=>{if(v!=null){if(v<P.lo)s=1;else if(v>P.hi)s=0}T.push(s)})}
   else if(st==='bb'){const b=bands(c,P.n,P.k);let s=0;c.forEach((v,i)=>{if(b.m[i]!=null){if(v<b.lo[i])s=1;else if(v>b.m[i])s=0}T.push(s)})}
   else{const f=ema(c,P.f),s=ema(c,P.s),m=f.map((v,i)=>v-s[i]),g=ema(m,P.g);c.forEach((v,i)=>T.push(i>=P.s&&m[i]>g[i]?1:0))}
+  // 200일 추세 필터 (예전 기록에는 tf가 없어서 꺼진 채로 계산돼요)
+  if(P.tf){const m=sma(c,200);for(let i=0;i<T.length;i++)T[i]=T[i]&&m[i]!=null&&c[i]>m[i]?1:0}
   return T}
-const warm=(st,P)=>st==='ma'?P.long:st==='rsi'?P.n+1:st==='bb'?P.n:P.s+1;
+const warm=(st,P)=>Math.max(st==='ma'?P.long:st==='rsi'?P.n+1:st==='bb'?P.n:st==='mom'?P.lb:P.s+1,P.tf?200:0);
+// ---------- 모멘텀 순위 (여러 종목을 함께 줄 세우는 계좌 하나) ----------
+// D=[{t,rows,fx}] · from = 첫 체결일(이날 시가부터 매매, 신호는 그 전날 종가) · P={lb,top,reb,tf}
+// reb거래일마다 최근 lb거래일 수익률로 줄 세워 상위 top종목을 다음 날 시가에 사고, 빠진 종목은 팔아요. tf면 200일선 아래 종목은 후보에서 빼요.
+// 빈 자리는 현금으로 둬요. 새로 사는 종목은 그날 계좌 전체 금액 ÷ top 만큼(남은 현금 안에서) 사요.
+function momRun(D,P,cap,fee,slip,from){
+  const dates=[...new Set(D.flatMap(d=>d.rows.map(r=>r.d)))].sort(),N=dates.length,lb=Math.max(1,Math.round(P.lb)),top=Math.max(1,Math.round(P.top)),reb=Math.max(1,Math.round(P.reb));
+  const X=D.map(d=>{const c=d.rows.map(r=>r.c);return{d,c,m:P.tf?sma(c,200):null,ix:new Map(d.rows.map((r,i)=>[r.d,i])),fx:d.fx}});
+  let f0=dates.findIndex(x=>x>=from);if(f0<1)f0=f0<0?N:1;
+  const q=D.map(()=>0),cost=D.map(()=>0),bi=D.map(()=>0),lastI=D.map(()=>-1),tr=D.map(()=>[]),S=[],hist=[];let cash=cap,want=null,sigA=-1,nextReb=f0-1;
+  const k$=(x,i)=>x.fx?x.fx[i]:1;
+  for(let a=0;a<N;a++){
+    X.forEach((x,k)=>{const i=x.ix.get(dates[a]);if(i!=null)lastI[k]=i});
+    if(want&&a>=f0){const today=X.map(x=>x.ix.get(dates[a])),H=hist[hist.length-1];
+      // 먼저 빠진 종목을 팔고
+      X.forEach((x,k)=>{const i=today[k];if(q[k]&&!want.has(k)&&i!=null){const pu=x.d.rows[i].o*(1-slip),p=pu*k$(x,i),v=q[k]*p*(1-fee);cash+=v;tr[k].push(mtr(x,k,i,'매도',p,pu,q[k],v-cost[k],v/cost[k]-1,i-bi[k],H));q[k]=0}});
+      // 계좌 전체 금액(시가 기준) ÷ top 만큼 새 종목을 사요
+      let eqv=cash;X.forEach((x,k)=>{if(q[k]){const i=today[k]!=null?today[k]:lastI[k];eqv+=q[k]*(today[k]!=null?x.d.rows[i].o:x.c[i])*k$(x,i)}});const slot=eqv/top;
+      for(const k of want){const x=X[k],i=today[k];if(q[k]||i==null)continue;const pu=x.d.rows[i].o*(1+slip),p=pu*k$(x,i),n=Math.floor(Math.min(slot,cash)/(p*(1+fee)));if(n>0){cost[k]=n*p*(1+fee);cash-=cost[k];q[k]=n;bi[k]=i;tr[k].push(mtr(x,k,i,'매수',p,pu,n,null,null,null,H))}}
+      want=null}
+    let v=cash;X.forEach((x,k)=>{if(q[k]&&lastI[k]>=0)v+=q[k]*x.c[lastI[k]]*k$(x,lastI[k])});S.push(v);
+    if(a>=f0-1&&a===nextReb){nextReb=a+reb;sigA=a;
+      const sc=X.map((x,k)=>{const i=x.ix.get(dates[a]);if(i==null||i<lb)return null;const s=x.c[i]/x.c[i-lb]-1,ok=!P.tf||(x.m[i]!=null&&x.c[i]>x.m[i]);return{k,s,ok}}).filter(Boolean).sort((p1,p2)=>p2.s-p1.s);
+      sc.forEach((z,r)=>z.r=r+1);sc.filter(z=>z.ok).forEach((z,r)=>z.r2=r+1);const pick=sc.filter(z=>z.ok).slice(0,top);want=new Set(pick.map(z=>z.k));
+      hist.push({a,d:dates[a],sc:new Map(sc.map(z=>[z.k,z])),pick:pick.map(z=>z.k),n:sc.length,ne:sc.filter(z=>z.ok).length})}}
+  // 마지막 날 종가로 정한 다음 교체 (아직 체결 안 됨)
+  const pend=want&&sigA===N-1?want:null;
+  const per=X.map((x,k)=>{const i=lastI[k],real=tr[k].filter(t=>t.pnl!=null).reduce((s,t)=>s+t.pnl,0),open=q[k]&&i>=0?q[k]*x.c[i]*k$(x,i)-cost[k]:0;
+    const sig=pend?(pend.has(k)&&!q[k]?'buy':!pend.has(k)&&q[k]?'sell':q[k]?'hold':'wait'):q[k]?'hold':'wait';
+    return{t:x.d.t,tr:tr[k],q:q[k],pos:q[k]>0,sig,pnl:real+open}});
+  return{dates,S,f0,per,hist,tr:tr.flat()};
+  function mtr(x,k,i,side,p,pu,n,pnl,pr,hd,H){const z=H.sc.get(k),sd=H.d,si=x.ix.get(sd);
+    return{d:x.d.rows[i].d,t:x.d.t,side,p,pu,fx:x.fx?x.fx[i]:null,q:n,pnl,pr,hd,i,sd,sfx:x.fx&&si!=null?x.fx[si]:null,carry:false,
+      why:()=>side==='매수'?{tag:`모멘텀 ${z?(P.tf?z.r2:z.r):'–'}위`,txt:`최근 ${lb}거래일 수익률 ${z?(z.s>=0?'+':'−')+U.num(Math.abs(z.s*100),1)+'%':'–'}로 ${P.tf?`200일선 위 ${H.ne}종목`:`${H.n}종목`} 중 ${z?(P.tf?z.r2:z.r):'–'}위 — 상위 ${top}종목에 들었어요`}
+        :{tag:z&&!z.ok?'200일선 아래':'순위 밖',txt:z?(!z.ok?`종가가 200일 이동평균 아래로 내려가 후보에서 빠졌어요 (수익률 ${z.s>=0?'+':'−'}${U.num(Math.abs(z.s*100),1)}% · ${z.r}위)`:`최근 ${lb}거래일 수익률 ${z.s>=0?'+':'−'}${U.num(Math.abs(z.s*100),1)}%로 ${H.n}종목 중 ${z.r}위 — 상위 ${top}종목에서 빠졌어요`):'순위를 매길 종가가 없어 팔았어요'}}}
+}
+
 // s0 다음 날부터 매매 (s0 = 출발 전날). 지표는 그 전 데이터로도 계산해요
 function sim1(d,st,P,cash0,fee,slip,fx,s0){const R=d.rows,T=targets(d.c,st,P),k=i=>fx?fx[i]:1;let cash=cash0,q=0,cost=0,bi=0;const eq=[],tr=[];
   for(let i=0;i<R.length;i++){if(i>s0){const want=T[i-1];
@@ -339,6 +380,9 @@ function merge(items,from){const dates=[...new Set(items.flatMap(x=>x.d.rows.map
   const S=dates.map(d=>{let s=0;items.forEach((x,k)=>{const R=x.d.rows;while(idx[k]+1<R.length&&R[idx[k]+1].d<=d)idx[k]++;s+=idx[k]<0?x.cash0:x.eq[idx[k]]});return s});return{dates,S}}
 // D: [{t,rows,c,s0,fx}] · 종목마다 같은 돈(cap/종목 수)
 function account(D,cap,fee,slip,from,st,P){const per=cap/D.length;
+  if(st==='mom'){// 모멘텀: 종목들을 한 계좌로 함께 매매. 첫 체결일 = 각 종목 출발일 중 가장 이른 날(단 from 이후)
+    let tf=D.reduce((a,d)=>{const x=d.rows[d.s0+1].d;return!a||x<a?x:a},'');if(tf<from)tf=from;
+    const M=momRun(D,P,cap,fee,slip,tf),i0=M.dates.findIndex(d=>d>=from);return{S:M.S.slice(i0),dates:M.dates.slice(i0),tr:M.tr,open:M.per.filter(x=>x.pos).length}}
   const items=D.map(d=>st?{d,cash0:per,...sim1(d,st,P,per,fee,slip,d.fx,d.s0)}:{d,cash0:per,eq:hold1(d,per,fee,slip,d.fx,d.s0),tr:[]});
   const m=merge(items,from);return{S:m.S,dates:m.dates,tr:items.flatMap(x=>x.tr),open:items.filter(x=>x.pos).length}}
 const stats=(S,s0)=>{const lr=[];for(let i=s0+1;i<S.length;i++)lr.push(Math.log(S[i]/S[i-1]));const mu=lr.reduce((a,b)=>a+b,0)/Math.max(1,lr.length),sd=Math.sqrt(lr.reduce((a,b)=>a+(b-mu)**2,0)/Math.max(1,lr.length));
@@ -352,7 +396,7 @@ const money=v=>krw()?U.krw(v):U.usdRaw(v);
 const r1=v=>Math.round(v*1000)/1000,p1=v=>v==null||!isFinite(v)?'–':(r1(v)>0?'+':r1(v)<0?'−':'')+U.num(Math.abs(v*100),1)+'%';
 const pp=v=>v==null||!isFinite(v)?'–':(r1(v)>0?'+':r1(v)<0?'−':'')+U.num(Math.abs(v*100),1)+'%p';
 const cl=v=>r1(v)<0?' class="dn"':r1(v)>0?' class="up"':'';
-const pstr=(st,P)=>PDEF[st].map(([k])=>P[k]).join('·');
+const pstr=(st,P)=>PDEF[st].map(([k])=>P[k]).join('·')+(P.tf?' +200일 필터':'');
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const sets=r=>same(r.sets.def,r.sets.mine)?['def']:['def','mine'];
 const SETL={def:'기본',mine:'내 숫자'};
@@ -361,11 +405,11 @@ function src(){let s=null;try{s=JSON.parse(localStorage.getItem('fw_src')||'null
 function acct(){const kc=krw(),c=+(BT.cap||0);return{fee:(+(BT.fee??0.1))/100,slip:(+(BT.slip??0.05))/100,cap:kc?(c>=100000?c:10000000):(c>0&&c<1000000?c:10000),kc}}
 async function libGet(ts){const need=ts.filter(t=>!LIB.has(t));if(need.length&&window.api){const r=await window.api.libLoad(need,{cacheOnly:true});r.forEach(x=>{if(x&&x.rows)LIB.set(x.sym.replace(/\.US$/,''),x.rows)})}return ts.map(t=>({t,rows:LIB.get(t)||[]}))}
 const fxOf=(rows,t,kc)=>kc&&isUSD(t)?rows.map(r=>fxAt(r.d)):null;
-const W0=r=>Math.max(...SK.flatMap(st=>[warm(st,r.sets.def[st]),warm(st,r.sets.mine[st])]));
+const W0=r=>Math.max(...SKr(r).flatMap(st=>[warm(st,r.sets.def[st]),warm(st,r.sets.mine[st])]));
 async function load(){
   if(window.api){try{const b=await window.api.btGet();BT=(b&&b.s)||{}}catch(e){}}
   if(!BT.cap)try{BT=JSON.parse(localStorage.getItem('bt')||'{}')}catch(e){}
-  MINE=U.sigMine?U.sigMine():null;if(!MINE&&BT.pm){MINE={};for(const st of SK){const x=BT.pm[st]||{},q={};for(const [k,,d] of PDEF[st]){const v=parseFloat(x[k]);q[k]=isFinite(v)&&v>0?v:d}MINE[st]=q}}
+  MINE=U.sigMine?U.sigMine():null;if(!MINE&&BT.pm){MINE={};for(const st of SK){const x=BT.pm[st]||{},q={};for(const [k,,d] of PDEF[st]){const v=parseFloat(x[k]);q[k]=isFinite(v)&&v>0?v:d}q.tf=x.tf==='1'||x.tf===1?1:0;MINE[st]=q}}
   if(window.api)try{const f=(await window.api.libLoad(['USDKRW.FX'],{cacheOnly:true}))[0];if(f&&f.rows&&f.rows.length)FX=f.rows.map(v=>({d:v.d,c:v.c}))}catch(e){}
   if(window.api&&window.api.fwGet)try{const r=await window.api.fwGet();REC=(r&&r.records)||[]}catch(e){$('err').textContent=U.clean(e)}
   if(window.api)try{WL=await window.api.wlGet();const T=await window.api.trList();TRS=[...new Set(((T&&T.trades)||[]).map(t=>String(t.ticker).toUpperCase()))]}catch(e){}
@@ -375,7 +419,9 @@ async function load(){
 // 기록은 늘 보관함 전체 종목으로 쌓아요. 볼 때 분석 대상을 골라요
 async function target(){if(!window.api)return[];const L=await window.api.libList();return L.map(x=>x.sym.replace(/\.US$/,'')).filter(t=>!/USDKRW/.test(t))}
 async function drawFrz(){const ts=await target(),A=acct(),m=MINE||DEFP,has=!same(m,DEFP);
-  $('frz').innerHTML=`<b>보관함 전체 ${U.num(ts.length)}종목</b> <span class="mut">백테스터 분석 대상과 상관없이 전체를 쌓아요. 볼 때 분석 대상을 골라요</span><br>
+  const old=REC.filter(x=>!x.end&&!x.sets.def.mom).length;
+  $('startn').innerHTML=`시작하면 숫자·종목·자금을 바꿀 수 없어요. 숫자를 바꿨으면 새 기록을 하나 더 시작하세요. 이전 기록은 그대로 쌓여요.${old?` <b>진행 중인 기록 ${old}개는 4개 전략만 있어요.</b> 모멘텀 순위와 200일 추세 필터를 앞으로의 데이터로 검증하려면 새 기록을 시작하세요.`:''}`;
+  $('frz').innerHTML=`<b>5개 전략</b> <span class="mut">이동평균 · RSI · 볼린저 · MACD · 모멘텀 순위 <span class="newt">새</span></span><br><b>보관함 전체 ${U.num(ts.length)}종목</b> <span class="mut">백테스터 분석 대상과 상관없이 전체를 쌓아요. 볼 때 분석 대상을 골라요</span><br>
   기본 숫자 <span class="mut">${esc(U.sigLine(DEFP))}</span><br>
   내 숫자 <span class="mut">${has?esc(U.sigLine(m)):'기본 숫자와 같아요 (기본 숫자만 기록)'}</span><br>
   자금 ${esc(money(A.cap))} <span class="mut">(고른 분석 대상 종목에 같은 돈으로 나눠요)</span> · 수수료 ${U.num(A.fee*100,2)}% · 슬리피지 ${U.num(A.slip*100,2)}% <span class="mut">(백테스터 설정)</span>`;
@@ -385,16 +431,17 @@ async function startRec(){const ts=await target();if(!ts.length)return;$('err').
     const A=acct(),m=MINE||DEFP,S={def:JSON.parse(JSON.stringify(DEFP)),mine:JSON.parse(JSON.stringify(m))};
     const last=L.reduce((a,d)=>{const l=d.rows[d.rows.length-1].d;return l>a?l:a},''),fx0=FX?fxAt(last):null;
     const rec={id:Date.now().toString(36),at:new Date().toISOString(),start:last,label:'보관함 전체',tickers:L.map(d=>d.t),cap:{USD:A.kc?A.cap/fx0:A.cap,KRW:A.kc?A.cap:(fx0?A.cap*fx0:null)},fee:A.fee,slip:A.slip,sets:S};
-    const r=window.api&&window.api.fwSet?await window.api.fwSet({add:rec}):{records:REC.concat(rec)};REC=r.records;CUR=rec.id;SEL=same(S.def,S.mine)?'def.ma':'mine.ma';CACHE.clear();await calc()}
+    const r=window.api&&window.api.fwSet?await window.api.fwSet({add:rec}):{records:REC.concat(rec)};REC=r.records;CUR=rec.id;SEL=same(S.def,S.mine)?'def.ma':'mine.ma';CACHE.clear();await calc();drawFrz()}
   catch(e){$('err').textContent=U.clean(e)}$('start').disabled=false}
 $('start').addEventListener('click',startRec);
 // ---------- 기록 목록 ----------
-function drawRecs(){$('recs').innerHTML=REC.length?REC.slice().reverse().map(r=>`<button type="button" data-rec="${esc(r.id)}" aria-pressed="${r.id===CUR}"><span>${esc(r.start)} 시작 · ${esc(r.label)} ${U.num(r.tickers.length)}종목</span><span class="st${r.end?' end':''}">${r.end?'끝냄':'진행 중'}</span><small>${same(r.sets.def,r.sets.mine)?'기본 숫자만':'기본 숫자 + 내 숫자'} · ${esc(String(r.host||''))}</small></button>`).join(''):'<p class="note" style="margin:0">아직 기록이 없어요. 아래에서 시작하세요.</p>';
+function drawRecs(){$('recs').innerHTML=REC.length?REC.slice().reverse().map(r=>`<button type="button" data-rec="${esc(r.id)}" aria-pressed="${r.id===CUR}"><span>${esc(r.start)} 시작 · ${esc(r.label)} ${U.num(r.tickers.length)}종목</span><span class="st${r.end?' end':''}">${r.end?'끝냄':'진행 중'}</span><small>${SKr(r).length}개 전략 · ${same(r.sets.def,r.sets.mine)?'기본 숫자만':'기본 숫자 + 내 숫자'} · ${esc(String(r.host||''))}</small></button>`).join(''):'<p class="note" style="margin:0">아직 기록이 없어요. 아래에서 시작하세요.</p>';
   const r=REC.find(x=>x.id===CUR);if(!r){$('recinfo').innerHTML='';return}
   const sm=same(r.sets.def,r.sets.mine);
   $('recinfo').innerHTML=`<div class="sect"><h3>고정한 조건</h3><dl><dt>시작일</dt><dd>${esc(r.start)} 종가까지 · ${esc(String(r.at).slice(0,16).replace('T',' '))} 기록${r.end?`<br>${esc(r.end)}에 끝냄`:''}</dd><dt>종목</dt><dd>${esc(r.label)} ${U.num(r.tickers.length)}종목 <details style="display:inline"><summary style="display:inline;font-size:12px;min-height:0">목록</summary><span class="mut">${esc(r.tickers.join(', '))}</span></details></dd>
   <dt>기본 숫자</dt><dd>${esc(U.sigLine(r.sets.def))}</dd><dt>내 숫자</dt><dd>${sm?'<span class="mut">기본 숫자와 같아요</span>':esc(U.sigLine(r.sets.mine))}</dd>
   <dt>자금</dt><dd>${esc(krw()&&r.cap.KRW?U.krw(r.cap.KRW):U.usdRaw(r.cap.USD))}${krw()&&r.cap.KRW?` <small class="mut">${esc(U.usdRaw(r.cap.USD,0))}</small>`:''} · 수수료 ${U.num(r.fee*100,2)}% · 슬리피지 ${U.num(r.slip*100,2)}%</dd>
+  <dt>전략</dt><dd>${SKr(r).map(st=>STS[st]).join(' · ')}${r.sets.def.mom?'':'<br><span class="mut">모멘텀 순위·200일 추세 필터가 생기기 전에 시작한 기록이에요. 이 기록은 그대로 이어지고, 새 전략은 아래에서 기록을 하나 더 시작하면 함께 쌓여요.</span>'}</dd>
   <dt>예상 근거</dt><dd>시작일 전 종가로 한 백테스트 · 분석 대상을 바꾸면 그 종목들로 다시 계산</dd></dl>
   <div class="acts">${r.end?'<button type="button" id="reopen">다시 이어 가기</button>':'<button type="button" id="endr" title="오늘까지의 결과로 멈춰요. 기록은 남아요">기록 끝내기</button>'}<button type="button" id="delr">삭제</button></div></div>`}
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-rec]');if(b){CUR=b.dataset.rec;const r=REC.find(x=>x.id===CUR);if(r&&same(r.sets.def,r.sets.mine)&&SEL.startsWith('mine'))SEL='def'+SEL.slice(4);calc();return}
@@ -410,7 +457,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-scope]');i
 // ---------- 계산 ----------
 const CACHE=new Map();
 async function calc(){drawRecs();const r=REC.find(x=>x.id===CUR);drawScope(r);
-  if(!r){OUT=null;$('info').innerHTML='';$('meterw').innerHTML='';$('verdict').className='verdict';$('verdict').innerHTML=`<div class="empty"><b>아직 포워드 기록이 없어요</b>왼쪽 ‘지금 숫자로 기록 시작’을 누르면 오늘부터 보관함 전체 종목으로 4개 전략의 가상 매매를 쌓아 가요.<br>의미 있는 결과는 약 3달(60거래일) 뒤부터 볼 수 있어요.</div>`;$('tabn').textContent='';$('tabnote').textContent='';$('lower').querySelectorAll('.card:not(.how)').forEach(c=>c.hidden=true);$('chc').hidden=true;return}
+  if(!r){OUT=null;$('info').innerHTML='';$('meterw').innerHTML='';$('verdict').className='verdict';$('verdict').innerHTML=`<div class="empty"><b>아직 포워드 기록이 없어요</b>왼쪽 ‘지금 숫자로 기록 시작’을 누르면 오늘부터 보관함 전체 종목으로 5개 전략의 가상 매매를 쌓아 가요.<br>의미 있는 결과는 약 3달(60거래일) 뒤부터 볼 수 있어요.</div>`;$('tabn').textContent='';$('tabnote').textContent='';$('lower').querySelectorAll('.card:not(.how)').forEach(c=>c.hidden=true);$('chc').hidden=true;return}
   $('lower').querySelectorAll('.card').forEach(c=>c.hidden=false);$('chc').hidden=false;
   if(!scopes().some(z=>z[0]===SCOPE))SCOPE='all';
   const sc=scopeList(r),kc=!!(krw()&&r.cap.KRW),key=[r.id,r.end||'',sc.key,sc.ts.join(),kc].join('|');
@@ -427,7 +474,7 @@ async function calc(){drawRecs();const r=REC.find(x=>x.id===CUR);drawScope(r);
   const ex=(st,P)=>stats(account(B,cap,r.fee,r.slip,bFrom,st,P).S,0);
   const H=account(F,cap,r.fee,r.slip,r.start);OUT.dates=H.dates;OUT.s0=0;OUT.n=H.dates.length-1;OUT.last=H.dates[H.dates.length-1];
   OUT.rows.hold={S:H.S,tr:[],st2:stats(H.S,0),e:ex()};
-  for(const k of sets(r))for(const st of SK){const a=account(F,cap,r.fee,r.slip,r.start,st,r.sets[k][st]);OUT.rows[k+'.'+st]={k,st,S:a.S,tr:a.tr,open:a.open,st2:stats(a.S,0),e:ex(st,r.sets[k][st])}}
+  for(const k of sets(r))for(const st of SKr(r)){const a=account(F,cap,r.fee,r.slip,r.start,st,r.sets[k][st]);OUT.rows[k+'.'+st]={k,st,S:a.S,tr:a.tr,open:a.open,st2:stats(a.S,0),e:ex(st,r.sets[k][st])}}
   CACHE.set(key,OUT);if(!OUT.rows[SEL])SEL='def.'+SEL.split('.')[1];drawAll()}
 // 같은 거래일 수 n이 지났을 때 기대 수익률과 90% 범위 (하루 로그 수익률의 평균·표준편차로)
 const expect=(e,n)=>({mid:Math.exp(e.mu*n)-1,lo:Math.exp(e.mu*n-Z*e.sd*Math.sqrt(n))-1,hi:Math.exp(e.mu*n+Z*e.sd*Math.sqrt(n))-1});
@@ -438,19 +485,19 @@ function drawAll(){const O=OUT,r=O.r,n=O.n||0,on=sets(r).length>1;
   $('meterw').innerHTML=`<div class="meter"><i style="width:${pct*100}%"></i><s style="left:${MIN_N/SURE_N*100}%"></s><s style="left:${OK_N/SURE_N*100}%"></s></div><div class="mlab"><span style="left:0">시작</span><span style="left:${MIN_N/SURE_N*100}%">20 판정 시작</span><span style="left:${OK_N/SURE_N*100}%">60 판단 가능 (약 3달)</span><span style="left:100%">120 더 확실 (약 6달)</span></div>`;
   if(!n||!O.bt){$('verdict').className='verdict';$('verdict').innerHTML=!O.N?`<div class="vh"><b>${esc(O.sc.label)}에는 이 기록으로 계산할 종목이 아직 없어요</b></div><p class="vnote">시작일 다음 거래일 종가가 들어오면 계산을 시작해요. 자동 갱신이 매일 종가를 받아 와요.</p>`:!O.bt?`<div class="vh"><b>시작일 전 데이터가 1년 넘는 종목이 없어 백테스트 예상을 만들 수 없어요</b></div>`:`<div class="vh"><b>${esc(r.start)} 다음 거래일 종가가 들어오면 계산을 시작해요</b></div><p class="vnote">자동 갱신이 매일 종가를 받아 와요. 오늘은 기록만 저장됐어요.</p>`;$('tab').innerHTML='';$('tabn').textContent='';$('tabnote').textContent='';$('lower').querySelectorAll('.card:not(.how)').forEach(c=>c.hidden=true);$('chc').hidden=true;return}
   // 행 계산
-  const R=[];for(const st of SK)for(const k of sets(r)){const o=O.rows[k+'.'+st],x=expect(o.e,n),j=judge(o.st2.ret,x,n);o.x=x;o.j=j;R.push(o)}
+  const R=[];for(const st of SKr(r))for(const k of sets(r)){const o=O.rows[k+'.'+st],x=expect(o.e,n),j=judge(o.st2.ret,x,n);o.x=x;o.j=j;R.push(o)}
   const h=O.rows.hold,hx=expect(h.e,n);h.x=hx;
   // 한 줄 판정
   const sus=R.filter(o=>o.j.v<0),good=R.filter(o=>o.j.v>0),best=R.slice().sort((a,b)=>b.st2.ret-a.st2.ret)[0];
-  const mineWin=on?SK.filter(st=>O.rows['mine.'+st].st2.ret>O.rows['def.'+st].st2.ret):[];
+  const mineWin=on?SKr(r).filter(st=>O.rows['mine.'+st].st2.ret>O.rows['def.'+st].st2.ret):[];
   const beat=R.filter(o=>o.st2.ret>h.st2.ret).length;
   let cls='good',head;
   if(n<MIN_N){cls='mid';head=`${U.num(n)}거래일째예요. ${MIN_N}거래일이 지나면 판정을 시작해요`}
   else if(sus.length){cls='mid';head=`${sus.map(o=>`${STS[o.st]} ${SETL[o.k]}`).join(', ')}${sus.length>1?'는':'는'} 예상보다 많이 낮아요 · 과최적화 의심`}
-  else head=`${on?'8':'4'}개 모두 백테스트 예상 범위 안이에요${good.length?` (${good.length}개는 예상보다 좋음)`:''}`;
+  else head=`${R.length}개 모두 백테스트 예상 범위 안이에요${good.length?` (${good.length}개는 예상보다 좋음)`:''}`;
   $('verdict').className='verdict '+cls;
   $('verdict').innerHTML=`<div class="vh"><b>${esc(head)}</b><span class="mut">${esc(O.sc.label)} ${U.num(O.N)}종목 · ${esc(r.start)} 다음 날부터 ${U.num(n)}거래일</span></div>
-  <div class="vrow">${on?`<span>최적화 효과: <b>내 숫자가 ${mineWin.length}/4개 전략에서 기본 숫자보다 나았어요</b>${mineWin.length?` <span class="mut">(${mineWin.map(s=>STS[s]).join(', ')})</span>`:''}</span>`:'<span class="mut">이 기록은 기본 숫자만 있어요. 내 숫자를 바꾼 뒤 새 기록을 시작하면 최적화 효과를 비교할 수 있어요.</span>'}
+  <div class="vrow">${on?`<span>최적화 효과: <b>내 숫자가 ${mineWin.length}/${SKr(r).length}개 전략에서 기본 숫자보다 나았어요</b>${mineWin.length?` <span class="mut">(${mineWin.map(s=>STS[s]).join(', ')})</span>`:''}</span>`:'<span class="mut">이 기록은 기본 숫자만 있어요. 내 숫자를 바꾼 뒤 새 기록을 시작하면 최적화 효과를 비교할 수 있어요.</span>'}
   <span>가장 좋음: <b>${STS[best.st]} ${SETL[best.k]} <span${cl(best.st2.ret)}>${p1(best.st2.ret)}</span></b></span><span>매수 후 보유 <b${cl(h.st2.ret)}>${p1(h.st2.ret)}</b> · 보유보다 나은 것 ${beat}/${R.length}개</span></div>
   ${n<OK_N?`<p class="vnote">아직 ${U.num(n)}거래일이라 예상 범위가 넓어요. 운으로도 이만큼 오르내릴 수 있어서, ${OK_N}거래일(약 3달)까지는 참고만 하세요.</p>`:''}`;
   // 표

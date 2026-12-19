@@ -167,7 +167,7 @@ const PAGES = [['today', '오늘'], ['market', '시장'], ['watch', '관심'], [
   U.ddDays = (n) => (n <= 0 ? '오늘' : n + '일 전');
   U.cls = (v) => (v == null || !isFinite(v) ? '' : v > 0 ? 'up' : v < 0 ? 'dn' : '');
   U.SIG = { buy: '매수', sell: '매도', hold: '보유', wait: '관망' };
-  U.STN = { ma: '이동평균', rsi: 'RSI', bb: '볼린저', macd: 'MACD' };
+  U.STN = { ma: '이동평균', rsi: 'RSI', bb: '볼린저', macd: 'MACD', mom: '모멘텀' };
   U.sg = (s) => `<span class="c ${s}">${U.SIG[s] || '–'}</span>`;
   U.tk = (t) => `<a class="tk" href="stock.html?t=${encodeURIComponent(t)}">${U.esc(t)}</a>`;
   U.kwFrac = (m) => m && m.app > m.kiwoom && m.app - m.kiwoom < 1 && Math.floor(m.app + 1e-9) === Math.round(m.kiwoom);
@@ -192,22 +192,25 @@ const PAGES = [['today', '오늘'], ['market', '시장'], ['watch', '관심'], [
   };
   // 4개 전략 설명 (관심 탭·백테스터 탭 공통)
   // 지금 쓰는 전략 숫자 (기본 숫자 또는 백테스터에서 바꾼 내 숫자). 화면이 받은 sigInfo로 U.setSig(info)
-  U.SIGD = { ma: { short: 20, long: 60 }, rsi: { n: 14, lo: 30, hi: 70 }, bb: { n: 20, k: 2 }, macd: { f: 12, s: 26, g: 9 } };
+  // tf = 200일 추세 필터(1 켬). mom = 모멘텀 순위 (lb 지난 거래일 수익률로 줄 세워 top종목, reb거래일마다 교체)
+  U.SIGD = { ma: { short: 20, long: 60, tf: 0 }, rsi: { n: 14, lo: 30, hi: 70, tf: 0 }, bb: { n: 20, k: 2, tf: 0 }, macd: { f: 12, s: 26, g: 9, tf: 0 }, mom: { lb: 126, top: 3, reb: 21, tf: 0 } };
   U.SIGP = U.SIGD; U.SIGI = null;
   U.setSig = (info) => { U.SIGI = info || null; U.SIGP = (info && info.P) || U.SIGD; };
-  U.sigNums = (P, st) => { P = P || U.SIGP; const x = P[st]; return st === 'ma' ? `${x.short}·${x.long}` : st === 'rsi' ? `${x.n}·${x.lo}·${x.hi}` : st === 'bb' ? `${x.n}·${x.k}` : `${x.f}·${x.s}·${x.g}`; };
+  U.sigNums = (P, st) => { P = P || U.SIGP; const x = P[st] || U.SIGD[st]; return (st === 'ma' ? `${x.short}·${x.long}` : st === 'rsi' ? `${x.n}·${x.lo}·${x.hi}` : st === 'bb' ? `${x.n}·${x.k}` : st === 'mom' ? `${x.lb}일·${x.top}종목·${x.reb}일마다` : `${x.f}·${x.s}·${x.g}`) + (x.tf ? ' +200일 필터' : ''); };
   U.sigNote = () => `${U.SIGI && U.SIGI.mode === 'mine' ? '내 숫자' : '기본 숫자'} (${U.sigLine()}) · 메뉴 바에서 바꿔요`;
-  U.sigLine = (P) => ['ma', 'rsi', 'bb', 'macd'].map((k) => `${U.STN[k]} ${U.sigNums(P, k)}`).join(' · ');
-  Object.defineProperty(U, 'STRAT_TIP', { get: () => { const P = U.SIGP; return { ma: `${P.ma.short}일 평균이 ${P.ma.long}일 평균 위로 올라서면 매수, 아래로 내려가면 매도`, rsi: `${P.rsi.n}일 RSI가 ${P.rsi.lo} 아래로 떨어지면 매수, ${P.rsi.hi} 위로 오르면 매도`, bb: `종가가 아래 밴드 밑이면 매수, 가운데 선(${P.bb.n}일 평균) 위로 돌아오면 매도`, macd: 'MACD선이 시그널선 위로 올라서면 매수, 아래로 내려가면 매도' }; } });
+  U.sigLine = (P) => ['ma', 'rsi', 'bb', 'macd', 'mom'].filter((k) => !P || P[k]).map((k) => `${U.STN[k]} ${U.sigNums(P, k)}`).join(' · ');
+  Object.defineProperty(U, 'STRAT_TIP', { get: () => { const P = U.SIGP; return { ma: `${P.ma.short}일 평균이 ${P.ma.long}일 평균 위로 올라서면 매수, 아래로 내려가면 매도`, rsi: `${P.rsi.n}일 RSI가 ${P.rsi.lo} 아래로 떨어지면 매수, ${P.rsi.hi} 위로 오르면 매도`, bb: `종가가 아래 밴드 밑이면 매수, 가운데 선(${P.bb.n}일 평균) 위로 돌아오면 매도`, macd: 'MACD선이 시그널선 위로 올라서면 매수, 아래로 내려가면 매도', mom: `${(P.mom || U.SIGD.mom).reb}거래일마다 최근 ${(P.mom || U.SIGD.mom).lb}거래일 수익률 상위 ${(P.mom || U.SIGD.mom).top}종목을 보유` }; } });
   // 전략 숫자 모드 (상단 ‘기본 숫자 | 내 숫자’). 보관함 폴더 prefs.json에 저장돼서 두 컴퓨터·알림이 같이 써요
   U.sigMode = () => { try { return localStorage.getItem('sigp') === 'mine' ? 'mine' : 'default'; } catch (e) { return 'default'; } };
-  U.STRAT_HELP = () => { const P = U.SIGP; return `<details class="shelp"><summary>전략 설명</summary><div class="shelp-b">
+  U.STRAT_HELP = () => { const P = { ...U.SIGD, ...U.SIGP }; return `<details class="shelp"><summary>전략 설명</summary><div class="shelp-b">
 <p class="note" style="margin:0 0 10px">신호는 전날 종가로 계산하고, 매수·매도는 <b>다음 거래일 시가 주문</b>이에요. 보유 = 산 뒤 팔 신호가 아직 없는 상태, 관망 = 가지고 있지 않고 살 신호도 없는 상태예요. 숫자는 ${U.SIGI && U.SIGI.mode === 'mine' ? '백테스터에서 바꾼 내 숫자' : '앱의 기본 숫자'}예요.</p>
 <div class="shelp-g">
 <div><b>이동평균 교차</b> <small>${P.ma.short}일 · ${P.ma.long}일 · 추세 따라가기</small><div><span class="c buy">매수</span> 최근 ${P.ma.short}일 평균 가격이 ${P.ma.long}일 평균 위로 올라설 때 (골든크로스)</div><div><span class="c sell">매도</span> ${P.ma.short}일 평균이 ${P.ma.long}일 평균 아래로 내려갈 때 (데드크로스)</div><div class="mut">잘 맞는 장: 한 방향으로 길게 오르는 장 · 약점: 옆으로 오르내리는 장에서 자주 속고, 신호가 늦어요</div></div>
 <div><b>RSI 과매도·과매수</b> <small>${P.rsi.n}일 · ${P.rsi.lo}/${P.rsi.hi} · 반대로 사고팔기</small><div><span class="c buy">매수</span> 최근 ${P.rsi.n}일 오른 폭과 내린 폭으로 계산한 RSI(0~100)가 ${P.rsi.lo} 아래로 떨어질 때 — 너무 많이 빠졌다고 봐요</div><div><span class="c sell">매도</span> RSI가 ${P.rsi.hi} 위로 올라갈 때 — 너무 많이 올랐다고 봐요</div><div class="mut">잘 맞는 장: 일정한 범위 안에서 오르내리는 장 · 약점: 강하게 떨어지는 장에서는 더 빠지고, 강하게 오르는 장에서는 너무 일찍 팔아요</div></div>
 <div><b>볼린저 밴드 역추세</b> <small>${P.bb.n}일 · ${P.bb.k}배 · 평균으로 돌아오기</small><div><span class="c buy">매수</span> 종가가 아래 밴드(${P.bb.n}일 평균 − 표준편차 ${P.bb.k}배) 밑으로 내려갈 때</div><div><span class="c sell">매도</span> 종가가 가운데 선(${P.bb.n}일 평균) 위로 돌아올 때</div><div class="mut">잘 맞는 장: 출렁이다 평균으로 돌아오는 장 · 약점: 나쁜 소식으로 계속 빠지는 종목을 일찍 사고, 큰 상승은 중간에 팔아요</div></div>
 <div><b>MACD 교차</b> <small>${P.macd.f} · ${P.macd.s} · ${P.macd.g} · 흐름의 힘</small><div><span class="c buy">매수</span> MACD선(${P.macd.f}일 지수평균 − ${P.macd.s}일 지수평균)이 그 ${P.macd.g}일 평균인 시그널선 위로 올라설 때</div><div><span class="c sell">매도</span> MACD선이 시그널선 아래로 내려갈 때</div><div class="mut">잘 맞는 장: 흐름이 바뀌는 초입 · 약점: 이동평균보다 빠르지만 그만큼 헛신호가 많아요</div></div>
+<div><b>모멘텀 순위</b> <small>${P.mom.lb}일 · 상위 ${P.mom.top}종목 · ${P.mom.reb}거래일마다 · 여러 종목 함께</small><div><span class="c buy">매수</span> ${P.mom.reb}거래일마다 분석 대상 종목을 최근 ${P.mom.lb}거래일 수익률로 줄 세워 상위 ${P.mom.top}종목을 사요</div><div><span class="c sell">매도</span> 다음 교체일에 상위 ${P.mom.top}종목에서 빠진 종목을 팔아요</div><div class="mut">잘 맞는 장: 강한 종목이 계속 강한 장 · 약점: 급반전 때 늦게 바꾸고, 종목 수가 적으면(5개 미만) 효과가 작아요. 종목 하나로는 신호를 낼 수 없어 백테스터·전략 최적화·포워드 테스트에서만 써요</div></div>
+<div><b>200일 추세 필터</b> <small>전략마다 켜고 끄기</small><div>종가가 200일 이동평균 <b>위</b>일 때만 그 전략의 매수·보유 신호를 따르고, <b>아래</b>로 내려가면 팔고 쉬어요. 다시 올라오면 원래 신호로 돌아가요</div><div class="mut">큰 하락장을 피하는 데 도움이 돼요 · 약점: 200일 데이터가 쌓이기 전에는 사지 않고, 바닥에서 반등할 때 늦게 들어가요</div></div>
 </div>
 <p class="note" style="margin:10px 0 0">추세를 따라가는 전략(이동평균·MACD)과 반대로 사고파는 전략(RSI·볼린저)은 같은 날 서로 반대 신호를 내는 일이 많아요. 요약이 ‘엇갈림’이면 한쪽 전략만 믿기보다 그 종목의 전략 예상 성적을 같이 보세요.</p></div></details>`; };
   U.sum = (s) => { if (!s) return '–'; const v = Object.values(s), nb = v.filter((x) => x === 'buy').length, ns = v.filter((x) => x === 'sell').length, nh = v.filter((x) => x === 'hold').length; return nb && ns ? '엇갈림' : [nb ? '매수 ' + nb : '', ns ? '매도 ' + ns : '', nh ? '보유 ' + nh : ''].filter(Boolean).join(' · ') || '관망'; };
@@ -260,7 +263,7 @@ const PAGES = [['today', '오늘'], ['market', '시장'], ['watch', '관심'], [
   const fire = () => document.dispatchEvent(new CustomEvent('ccychange', { detail: { ccy: U.ccy() } }));
   // ---------- 전략 숫자 (상단 기본 숫자 | 내 숫자): 바꾸면 모든 탭의 신호·전략 예상·알림이 그 숫자로 ----------
   let SGM = null; // 백테스터 공유 설정의 내 숫자 {pm, at, host}
-  const sgClean = (pm) => { const D = U.SIGD, o = {}; for (const st of Object.keys(D)) { const x = (pm && pm[st]) || {}, q = {}; for (const k of Object.keys(D[st])) { const v = parseFloat(x[k]); q[k] = isFinite(v) && v > 0 ? (k === 'k' ? v : Math.round(v)) : D[st][k]; } o[st] = (st === 'ma' && q.short >= q.long) || (st === 'macd' && q.f >= q.s) || (st === 'rsi' && q.lo >= q.hi) ? { ...D[st] } : q; } return o; };
+  const sgClean = (pm) => { const D = U.SIGD, o = {}; for (const st of Object.keys(D)) { const x = (pm && pm[st]) || {}, q = {}; for (const k of Object.keys(D[st])) { const v = parseFloat(x[k]); q[k] = k === 'tf' ? (v === 1 ? 1 : 0) : isFinite(v) && v > 0 ? (k === 'k' ? v : Math.round(v)) : D[st][k]; } o[st] = (st === 'ma' && q.short >= q.long) || (st === 'macd' && q.f >= q.s) || (st === 'rsi' && q.lo >= q.hi) || (st === 'mom' && q.lb < 20) ? { ...D[st], tf: q.tf } : q; } return o; };
   U.sigMine = () => (SGM && SGM.pm ? sgClean(SGM.pm) : null);
   const drawSgp = () => {
     const m = U.sigMode(), mine = U.sigMine(), has = !!(mine && JSON.stringify(mine) !== JSON.stringify(U.SIGD));
