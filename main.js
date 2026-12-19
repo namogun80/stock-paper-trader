@@ -306,7 +306,7 @@ ipcMain.handle('fw:set', (_e, o) => {
   const v = readFw();
   if (o && o.add) {
     const r = o.add;
-    if (!r || typeof r.id !== 'string' || !okDate(r.start) || !Array.isArray(r.tickers) || !r.tickers.length || !r.sets || !r.exp) throw new Error('포워드 기록이 올바르지 않아요');
+    if (!r || typeof r.id !== 'string' || !okDate(r.start) || !Array.isArray(r.tickers) || !r.tickers.length || !r.sets || !r.sets.def || !r.sets.mine || !r.cap) throw new Error('포워드 기록이 올바르지 않아요');
     if (JSON.stringify(r).length > 40000) throw new Error('포워드 기록이 너무 커요');
     if (v.records.length >= 30) throw new Error('기록은 30개까지예요. 끝난 기록을 지우고 다시 시작해 주세요');
     v.records.push({ ...r, host: os.hostname() });
