@@ -126,6 +126,9 @@ td.why{min-width:240px;max-width:420px;font-size:13px;line-height:1.45}td.why .w
 .verdict .vchips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px}.verdict .vchips .mut{font-size:13px;margin-right:2px}
 .verdict .vchips button{min-height:30px;font-size:13px;padding:2px 10px}.verdict .vchips button b{font-weight:500}
 .verdict .bst{font-size:11px;color:var(--link)}.verdict .beat{font-size:11px;color:var(--mut)}
+.verdict .vrank{margin-top:12px;border-top:.5px solid var(--line);padding-top:10px;overflow-x:auto}.verdict .vrh{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;font-size:14px}.verdict .vrh b{font-size:15px}.verdict .vrh a{margin-left:auto;color:var(--link);text-decoration:none;font-size:14px;font-weight:500}
+.verdict .vrank table{min-width:560px;margin-top:4px;font-size:14px}.verdict .vrank th{font-size:12px;padding:6px 8px}.verdict .vrank td{padding:7px 8px;white-space:nowrap}.verdict .vrank tr[data-vst]{cursor:pointer}.verdict .vrank tr[data-vst]:hover{background:var(--bg)}.verdict .vrank tr.on{background:var(--linkbg)}
+.verdict .no{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--neutralbg);font-size:12px}.verdict .no.m{background:var(--ink);color:var(--card)}
 .verdict .vnote{margin:8px 0 0;font-size:12px;color:var(--mut)}
 .fresh{margin-top:12px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;background:var(--neutralbg);border-radius:8px;padding:9px 12px;font-size:14px;max-width:none}
 .fresh b{font-weight:500}.fresh .ok{color:var(--link)}.fresh .wt{color:var(--warn)}.fresh .mut{color:var(--mut)}
@@ -443,15 +446,16 @@ function drawVerdict(c,st,cap,fee,slip){const el=$('verdict');if(!el)return;
     :win&&!safe?['mid','전략이 수익은 높지만 더 크게 떨어졌어요','버틸 수 있는 낙폭인지 확인해 보세요.']
     :['bad','이 기간에는 그냥 보유가 수익·낙폭 모두 나았어요','이 종목들에는 이 전략이 맞지 않았어요. 아래 다른 전략을 눌러 비교해 보세요.'];
   // 4개 전략 (지금 고른 전략은 지금 값, 나머지는 기본값)
-  const all=Object.keys(PDEF).map(k=>{const P=k===st?params():DEFP[k];const r=data.map(sr=>backtest(sr,k,P,cap/data.length,fee,slip,fxArr(sr)));const cc=combine(r);return{k,ret:cc.ret,mdd:cc.mdd,bret:cc.bret}});
+  const all=Object.keys(PDEF).map(k=>{const P=k===st?params():DEFP[k];const r=data.map(sr=>backtest(sr,k,P,cap/data.length,fee,slip,fxArr(sr)));const cc=combine(r);return{k,P,ret:cc.ret,mdd:cc.mdd,bret:cc.bret,bmdd:cc.bmdd,n:r.reduce((a,x)=>a+x.tr.length,0)}}).sort((a,b)=>b.ret-a.ret);
   const best=all.reduce((a,b)=>b.ret>a.ret?b:a);
   const sd=c.dates[Math.min(...results.map(r=>r.s0))]||c.dates[0];
   el.className='verdict '+cls;
   el.innerHTML=`<div class="vh"><b>${head}</b><span class="mut">${tail}</span></div>
   <div class="vrow"><span>수익률 <b>${esc(STL[st])} ${p1(c.ret)}</b> · 보유 <b>${p1(c.bret)}</b></span><span>최대 낙폭 <b>${esc(STL[st])} ${p1(c.mdd)}</b> · 보유 <b>${p1(c.bmdd)}</b></span></div>
-  <div class="vchips"><span class="mut">전략 바꿔 보기</span>${all.map(a=>`<button type="button" data-vst="${a.k}" aria-pressed="${a.k===st}">${esc(STL[a.k])} <b>${p1(a.ret)}</b>${a.k===best.k?' <span class="bst">가장 높음</span>':''}${a.ret>=a.bret?' <span class="beat">보유보다 ↑</span>':''}</button>`).join('')}</div>
+  <div class="vrank"><div class="vrh"><b>전략 순위</b> <span class="mut">수익률 높은 순 · 누르면 그 전략으로 바꿔요</span><a href="optimize.html" id="optgo">숫자를 바꿔 가며 최적값 찾기 →</a></div>
+  <table><thead><tr><th>순위</th><th>전략</th><th>숫자</th><th class="n">수익률</th><th class="n">보유 대비</th><th class="n">최대 낙폭</th><th class="n">거래</th></tr></thead><tbody>${all.map((a,i)=>`<tr data-vst="${a.k}" class="${a.k===st?'on':''}"><td><span class="no${i===0?' m':''}">${i+1}</span></td><td><b>${esc(STL[a.k])}</b>${a.k===st?' <span class="bst">지금 보는 전략</span>':''}</td><td class="mut">${Object.values(a.P).join(' · ')}${a.k===st&&JSON.stringify(a.P)!==JSON.stringify(DEFP[a.k])?' (내 숫자)':' (기본)'}</td><td class="n"><b class="${a.ret>=0?'up':'dn'}">${p1(a.ret)}</b></td><td class="n ${a.ret>=a.bret?'up':'dn'}">${(a.ret-a.bret>=0?'+':'−')+Math.abs((a.ret-a.bret)*100).toFixed(1)}%p</td><td class="n dn">${p1(a.mdd)}</td><td class="n">${a.n}</td></tr>`).join('')}</tbody></table></div>
   <p class="vnote">두 방식 모두 ${esc(sd)}(지표 계산에 필요한 기간 다음 날)부터 같은 돈으로 출발해요. 최대 낙폭은 가장 높았던 때에서 가장 크게 떨어진 정도예요.</p>`}
-document.addEventListener('click',e=>{const b=e.target.closest('button[data-vst]');if(!b)return;$('strat').value=b.dataset.vst;renderParams();run();touched()});
+document.addEventListener('click',e=>{if(e.target.closest('#optgo')){try{localStorage.setItem('opt_src',JSON.stringify({tickers:data.map(d=>d.t),label:GLAB[GROUP]||'분석 대상'}))}catch(x){}return}const b=e.target.closest('[data-vst]');if(!b)return;$('strat').value=b.dataset.vst;renderParams();run();touched()});
 // ---------- run ----------
 function params(){const P={};PDEF[$('strat').value].forEach(([k])=>P[k]=parseFloat($(k).value)||0);return P}
 function renderParams(){const st=$('strat').value,sp=(store.pm&&store.pm[st])||(store.strat===st&&store.p)||{};
@@ -911,6 +915,10 @@ async function adopt(r,first){const s=r.s||{};let b={};try{b=JSON.parse(localSto
   if(SYNC.from==='other'&&!first){syncFlash=Date.now()}
   drawSync();if(first)return;
   renderBooks();if(window.api&&ALL.length)await applyGroup();else run();renderRec()}
+// 전략 최적화 화면에서 '백테스터에 이 숫자로 적용'을 누르고 왔을 때
+function applyOpt(){let o=null;try{o=JSON.parse(localStorage.getItem('opt_apply')||'null');localStorage.removeItem('opt_apply')}catch(e){}
+  if(!o||!PDEF[o.st]||!o.P)return;const p={};PDEF[o.st].forEach(([k])=>{if(o.P[k]!=null)p[k]=String(o.P[k])});
+  store.pm={...(store.pm||{}),[o.st]:p};store.strat=o.st;store.p=p;$('strat').value=o.st;renderParams();save();touched()}
 async function pullSync(first){if(!window.api||!window.api.btGet)return;let r=null;try{r=await window.api.btGet()}catch(e){return}
   if(r&&(!SYNC.at||r.at>SYNC.at)){await adopt(r,first);return}
   if(r&&r.at===SYNC.at){SYNC.host=r.host;SYNC.me=r.me;SYNC.from=r.host===r.me?'me':'other';drawSync();return}
@@ -936,7 +944,7 @@ function drawCond(st,P,cap,fee,slip){
 window.addEventListener('focus',()=>pullSync());setInterval(()=>pullSync(),60*1000);
 // 시작: 관심 종목·매매 기록을 읽고, 분석 대상의 CSV로 추천·신호를 계산해요 (최신이면 요청 없음)
 (async()=>{if(!window.api){$('mytrades').hidden=true;$('grp').hidden=true;$('grpsum').hidden=true;return}
-  try{[WL,INFO]=await Promise.all([window.api.wlGet(),window.api.libInfo()]);await pullSync(true);await loadTR();await loadAll();wlRender();await loadScope();drawFresh();
+  try{[WL,INFO]=await Promise.all([window.api.wlGet(),window.api.libInfo()]);await pullSync(true);applyOpt();await loadTR();await loadAll();wlRender();await loadScope();drawFresh();
     freshen('data').then(()=>freshen('all'));
     if(location.hash==='#signals')$('signals').scrollIntoView({block:'start'})}catch(e){$('err').textContent=clean(e)}
   // 자동 갱신으로 CSV가 바뀌면 다시 계산해요
