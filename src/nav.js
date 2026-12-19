@@ -285,7 +285,7 @@ const PAGES = [['today', '오늘'], ['market', '시장'], ['watch', '관심'], [
     } catch (x) { drawSgp(); }
   };
   drawSgp(); sgLoad(); window.addEventListener('focus', sgLoad);
-  nav.querySelector('.ccy').addEventListener('click', (e) => { const b = e.target.closest('[data-ccy]'); if (!b) return; try { localStorage.setItem('ccy', b.dataset.ccy); } catch (x) { /* none */ } drawCcy(); fire(); });
+  nav.querySelector('.ccy:not(.sgp)').addEventListener('click', (e) => { const b = e.target.closest('[data-ccy]'); if (!b) return; try { localStorage.setItem('ccy', b.dataset.ccy); } catch (x) { /* none */ } drawCcy(); fire(); });
   drawCcy();
   if (window.api && window.api.fxLatest) window.api.fxLatest().then((r) => { if (r) { U.FX = r; drawCcy(); if (U.ccy() === 'KRW') fire(); } else drawCcy(); }).catch(() => {});
   // ---------- 뉴스 탭: 아직 안 본 새 정리 수 ----------
