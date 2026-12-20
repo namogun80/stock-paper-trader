@@ -185,7 +185,7 @@ const PAGES = [['today', '오늘'], ['market', '시장'], ['watch', '관심'], [
   // 오늘 기준으로 미리 체크할 매매 이유: 켜진 매수 신호 + 규칙을 모두 통과한 책
   U.autoReasons = (t, signals) => {
     const out = [];
-    if (signals) for (const k of ['ma', 'rsi', 'bb', 'macd']) if (signals[k] === 'buy') out.push(U.STN[k]);
+    if (signals) for (const k of ['ma', 'rsi', 'bb', 'macd', 'mom']) if (signals[k] === 'buy') out.push(U.STN[k]);
     const c = U.rec(t);
     if (c && c.r) for (const z of c.r.res || []) if (z.all && U.BOOK_TAG[z.id]) out.push(U.BOOK_TAG[z.id]);
     return out;

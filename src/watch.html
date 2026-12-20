@@ -9,7 +9,7 @@
 <style>
 .kwp{border:.5px solid var(--warn);border-radius:10px;padding:10px 12px;margin:0 0 12px}.kwp .note{display:block;margin:2px 0 8px}.amt{width:110px;text-align:right}.amt.man{border-color:var(--link)}.mantag{font-size:11px;color:var(--link);margin-left:4px;cursor:help}
 .bulk{border:.5px solid var(--line);border-radius:10px;padding:0 12px;margin:0 0 10px}.bulk summary{cursor:pointer;padding:9px 0;font-size:14px}.bulk summary small{color:var(--mut);margin-left:6px}.bulk .opt{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:6px 0;font-size:14px}.bulk .opt input[type=number]{width:130px;text-align:right}.bulk .pv{font-size:13px;color:var(--mut);margin:6px 0 10px}.bulk .pv b{color:var(--ink);font-weight:500}
-[hidden]{display:none!important}th.srt{cursor:pointer;user-select:none}th.srt:hover,th.srt.on{color:var(--ink)}.cbar{height:4px;background:var(--neutralbg);border-radius:2px;margin-top:4px;width:90px}.cbar span{display:block;height:100%;background:var(--link);border-radius:2px}td.sc{white-space:nowrap}td.sc div{font-size:12px;margin-top:2px}td.sc.best{background:var(--bestbg)}.bt{font-size:11px;color:var(--best)}.stot{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:14px;margin-top:2px}.stot b{font-size:15px}.stot small{color:var(--mut);font-size:12px}
+[hidden]{display:none!important}th.srt{cursor:pointer;user-select:none}th.srt:hover,th.srt.on{color:var(--ink)}.cbar{height:4px;background:var(--neutralbg);border-radius:2px;margin-top:4px;width:90px}.cbar span{display:block;height:100%;background:var(--link);border-radius:2px}td.sc{white-space:nowrap}td.sc div{font-size:12px;margin-top:2px}td.sc.best{background:var(--bestbg)}.bt{font-size:11px;color:var(--best)}.stot{display:flex;flex-wrap:wrap;gap:2px 6px;font-size:13px;margin-top:2px}.stot b{white-space:nowrap;font-size:14px!important}.stot b{font-size:15px}.stot small{color:var(--mut);font-size:12px}
 .sect i{display:inline-block;width:10px;height:10px;border-radius:2px}
 .kwt td input[type=text]{width:100%;min-width:140px}
 </style>
@@ -20,7 +20,7 @@
 <div class="band"><h1>관심 종목</h1><p class="sub">종목마다 투자 금액과 전략을 정해 두면, 그 금액으로 최근 기간을 모의매매한 ‘전략 예상’과 키움에서 실제로 매매한 결과를 함께 보여 줘요. 목록과 설정은 보관함 폴더(구글 드라이브)에 저장돼요.</p></div>
 <div class="band">
   <div class="grid">
-    <div class="card"><div class="head"><h2>관심 종목 요약</h2><span class="r" id="sumr"></span></div><div class="metrics" id="sum"></div></div>
+    <div class="card"><div class="head"><h2>관심 종목 요약</h2><span class="r" id="sumr"></span></div><div class="metrics" id="sum"></div><p class="note" id="momline" style="margin:10px 0 0"></p></div>
     <div class="card">
       <div class="row" style="margin-bottom:8px"><input id="addin" placeholder="티커 추가 (예: MU)" spellcheck="false" style="width:170px" aria-label="관심 종목 추가"><button type="button" id="addbtn">추가</button><span class="note" style="margin:0 0 0 auto">투자 금액은 칸에서 바로 고쳐요 · 제목을 누르면 정렬돼요 · 줄을 누르면 펼쳐져요</span></div>
       <div class="row" id="views" style="margin-bottom:8px;gap:6px"></div>
@@ -74,7 +74,7 @@ const critCell=t=>{const c=critOf(t);if(!c||c.sc==null)return`<span class="mut" 
 const critDet=t=>{const c=critOf(t);if(!c||!c.res)return'';return`<div style="margin:0 0 12px">${U.critView(c,{key:t,at:RC.at})}</div>`};
 // ---------- 정렬 ----------
 let SORT=(()=>{try{return JSON.parse(localStorage.getItem('wl_sort')||'null')}catch(e){return null}})();
-const SV={tk:r=>r.ticker,sec:r=>r.industry||r.sector||null,px:r=>r.chg,amt:r=>r.amount,ma:r=>r.expect?r.expect.all.ma.ret:null,rsi:r=>r.expect?r.expect.all.rsi.ret:null,bb:r=>r.expect?r.expect.all.bb.ret:null,macd:r=>r.expect?r.expect.all.macd.ret:null,
+const SV={tk:r=>r.ticker,sec:r=>r.industry||r.sector||null,px:r=>r.chg,amt:r=>r.amount,ma:r=>r.expect?r.expect.all.ma.ret:null,rsi:r=>r.expect?r.expect.all.rsi.ret:null,bb:r=>r.expect?r.expect.all.bb.ret:null,macd:r=>r.expect?r.expect.all.macd.ret:null,mom:r=>r.expect&&r.expect.all.mom?r.expect.all.mom.ret:null,
   sum:r=>r.signals?Object.values(r.signals).filter(v=>v==='buy').length*10+Object.values(r.signals).filter(v=>v==='sell').length:null,crit:r=>{const c=critOf(r.ticker);return c&&c.sc!=null?c.sc+(c.known||0)/1e4:null},
   hold:r=>r.expect?r.expect.hold.ret:null,qty:r=>{if(VIEW.startsWith('p:')){const x=pOf(r,VIEW.slice(2));return x?x.qty:null}return r.holding?r.holding.qty:null},act:r=>{if(VIEW.startsWith('p:')){const x=pOf(r,VIEW.slice(2));return x?pnlP(r,x):null}return r.holding?r.holding.realized+(r.unreal||0):null},stop:r=>r.stop&&r.last?r.last.close/r.stop.price-1:null};
 function sortRows(R){if(!SORT||!SV[SORT.k])return R;const f=SV[SORT.k],d=SORT.d;return R.map((r,i)=>[r,f(r),i]).sort((a,b)=>{const x=a[1],y=b[1];if(x==null&&y==null)return a[2]-b[2];if(x==null)return 1;if(y==null)return -1;const c=typeof x==='string'?x.localeCompare(y,'ko'):x-y;return (c||a[2]-b[2])*(c?d:1)}).map(z=>z[0])}
@@ -135,27 +135,27 @@ $('bundo').addEventListener('click',async()=>{if(!UNDO)return;try{await window.a
 function render(){
   const P=D.prefs;drawViews();drawBulk();const R=sortRows(D.rows.filter(inView));
   // 요약
-  const SK=['ma','rsi','bb','macd'],W0=R.filter(r=>r.watched&&r.expect);
-  const STOT=Object.fromEntries(SK.map(k=>[k,W0.reduce((a,r)=>a+r.expect.all[k].pnl,0)])),expA=W0.reduce((a,r)=>a+r.amount,0);
+  const SK=['ma','rsi','bb','macd','mom'],W0=R.filter(r=>r.watched&&r.expect);
+  const STOT=Object.fromEntries(SK.map(k=>[k,W0.reduce((a,r)=>a+(r.expect.all[k]?r.expect.all[k].pnl:0),0)])),expA=W0.reduce((a,r)=>a+r.amount,0);
   const un=R.reduce((a,r)=>a+(r.unreal||0),0),re=R.reduce((a,r)=>a+(r.holding?r.holding.realized:0),0);
   const anyS=v=>R.filter(r=>r.watched&&r.signals&&Object.values(r.signals).includes(v)).length;
   const fx=D.fx&&P.showKrw&&!U.isKrw()?D.fx.rate:null,k=v=>fx&&v!=null?`<small>${U.krw(v*fx)}</small>`:'';
   $('sum').innerHTML=[['설정한 투자 금액',`<b>${U.usd0(D.totalAmount)}</b>${k(D.totalAmount)}`],
     [`전략 예상 (${P.periodDays>=360?'최근 1년':'최근 '+P.periodDays+'일'} · 전략별 합계)`,`<div class="stot">${SK.map(x=>`<span>${U.STN[x]} <b class="${U.cls(STOT[x])}">${U.shortS(STOT[x])}</b>${expA?` <small>${U.pct(STOT[x]/expA,0)}</small>`:''}</span>`).join('')}</div>`,2],
-    ['실제 평가손익',`<b class="${U.cls(un)}">${U.usdS(un)}</b>${k(un)}`],['실제 실현손익',`<b class="${U.cls(re)}">${U.usdS(re)}</b>${k(re)}`],['오늘 신호 (4개 전략)',`<b>매수 ${anyS('buy')} · 매도 ${anyS('sell')}</b>`]].map(([l,v,span])=>`<div class="m"${span?' style="grid-column:span 2"':''}><span>${l}</span>${v}</div>`).join('');
+    ['실제 평가손익',`<b class="${U.cls(un)}">${U.usdS(un)}</b>${k(un)}`],['실제 실현손익',`<b class="${U.cls(re)}">${U.usdS(re)}</b>${k(re)}`],['오늘 신호 (5개 전략)',`<b>매수 ${anyS('buy')} · 매도 ${anyS('sell')}</b>`]].map(([l,v,span])=>`<div class="m"${span?' style="grid-column:span 2"':''}><span>${l}</span>${v}</div>`).join('');
   const last=R.reduce((m,r)=>r.last&&r.last.date>m?r.last.date:m,'');$('sumr').textContent=`${last||'–'} 종가 기준 · ${R.length}종목${U.isKrw()?` · 원화 환산 ${U.num(U.FX.rate,1)}원/$`:fx?` · 환율 ${U.num(fx,1)}원 (${D.fx.date})`:''}`;
   if(D.error)$('err').textContent=D.error;
-  drawKwa();
+  drawMomLine();drawKwa();
   // 표
   const amtV=r=>U.isKrw()?Math.round(r.amount*U.FX.rate/10000)*10000:r.amount;
   if(!R.length){$('tbl').innerHTML='<div class="empty">아직 관심 종목이 없어요. 위에 티커를 추가하거나 추천·스크리너의 ☆를 눌러 주세요.</div>'}
   else $('tbl').innerHTML=`<table class="t"><thead><tr>${TH('tk','종목')}${TH('sec','분야')}${TH('px','종가','오늘 등락률로 정렬')}${TH('amt',`투자 금액(${U.isKrw()?'₩':'$'})`)}${SK.map(x=>TH(x,U.STN[x],esc(U.STRAT_TIP[x])+' · 아래 숫자는 최근 1년 이 전략으로 모의매매한 결과 · 수익률로 정렬')).join('')}${TH('sum','요약','매수 신호 수 → 매도 신호 수로 정렬')}${TH('crit','선정 기준','종목 선정 기준(대가들의 규칙) 통과율 · 백테스터 탭에서 분석한 결과')}${TH('hold','보유만 했다면')}${TH('qty',VIEW==='real'?'실전 보유':VIEW.startsWith('p:')?'모의 보유':'보유')}${TH('act',VIEW==='real'?'실전 손익':VIEW.startsWith('p:')?'모의 손익':'손익')}${TH('stop','손절선','손절선까지 남은 거리로 정렬')}<th></th></tr></thead><tbody>`+R.map(r=>{
     const e=r.expect,h=r.holding,o=open.has(r.ticker),held=h&&h.qty>0,act=(h?h.realized:0)+(r.unreal||0);
-    const best=e?SK.reduce((b,x)=>e.all[x].pnl>e.all[b].pnl?x:b,'ma'):null;
+    const best=e?SK.filter(x=>e.all[x]).reduce((b,x)=>e.all[x].pnl>e.all[b].pnl?x:b,'ma'):null;
     const row=`<tr class="rw" data-t="${esc(r.ticker)}"><td>${U.tk(r.ticker)}${r.watched?'':' <small class="mut">(보유만)</small>'}${acctTags(r)}${fromTag(r)?`<div class="mut" style="font-size:11px">${fromTag(r)}</div>`:''}</td><td>${secDot(r.sector)}${esc(r.industry||r.sector||'–')}</td>
       <td title="${r.last?'$'+r.last.close.toFixed(2):''}">${r.last?U.usd(r.last.close)+` <span class="${U.cls(r.chg)}">${U.chg(r.chg)}</span>`:'<span class="mut">데이터 없음</span>'}${r.late>=2?` <span class="st">· ${r.late}일 지남</span>`:''}</td>
       <td style="white-space:nowrap"><input class="amt${r.manual?' man':''}" type="number" data-money min="1" step="${U.isKrw()?10000:100}" value="${amtV(r)}" data-amt="${esc(r.ticker)}" aria-label="${esc(r.ticker)} 투자 금액"${r.manual?' title="직접 바꾼 금액이에요"':''}>${r.manual?'<span class="mantag" title="직접 바꾼 금액이에요. 1/N로 나눌 때 그대로 둘 수 있어요">직접</span>':''}</td>
-      ${SK.map(x=>{const a=e&&e.all[x];return`<td class="sc${e&&x===best&&a.pnl>0?' best':''}">${r.signals?U.sg(r.signals[x])+(x==='rsi'&&r.why?` <small>${r.why.rsi.toFixed(0)}</small>`:''):'–'}${e&&x===best&&a.pnl>0?' <span class="bt">최고</span>':''}${a?`<div class="${U.cls(a.ret)}" title="${esc(U.STN[x])} 최근 1년 · ${a.trades}번 거래">${U.pct(a.ret,0)} <span class="mut">${U.shortS(a.pnl)}</span></div>`:''}</td>`}).join('')}
+      ${SK.map(x=>{const a=e&&e.all[x];return`<td class="sc${e&&x===best&&a.pnl>0?' best':''}">${r.signals&&r.signals[x]?U.sg(r.signals[x])+(x==='rsi'&&r.why?` <small>${r.why.rsi.toFixed(0)}</small>`:'')+(x==='mom'&&r.mom&&r.mom.r?` <small title="${esc(momRankTip(r))}">${r.mom.r}위</small>`:''):x==='mom'&&r.signals?`<span class="mut" title="${esc(momOutTip(r))}">–</span>`:'–'}${e&&x===best&&a.pnl>0?' <span class="bt">최고</span>':''}${a?`<div class="${U.cls(a.ret)}" title="${esc(U.STN[x])} 최근 1년 · ${a.trades}번 거래">${U.pct(a.ret,0)} <span class="mut">${U.shortS(a.pnl)}</span></div>`:''}</td>`}).join('')}
       <td><b>${esc(U.sum(r.signals))}</b>${r.earn&&r.earn.soon?' <span class="c h">실적 '+esc(r.earn.date.slice(5))+'</span>':''}</td>
       <td>${critCell(r.ticker)}</td>
       <td class="${e?U.cls(e.hold.ret):''}">${e?U.pct(e.hold.ret,0):'–'}</td>
@@ -163,7 +163,7 @@ function render(){
       <td>${r.stop?`<span class="${r.below?'st':''}" ${r.below?'title="종가가 손절선 아래예요"':''}>${r.below?'⚠ ':''}${U.usd(r.stop.price)}</span>`:'–'}</td><td class="mut">${o?'▲':'▼'}</td></tr>`;
     if(!o)return row;
     const sk=detS[r.ticker]||best||'ma',s=e&&e.all[sk],trs=D.trades.filter(t=>t.ticker===r.ticker).sort((a,b)=>a.date<b.date?1:-1);
-    const nx=r.signals?{buy:'다음 거래일 시가 매수',sell:'다음 거래일 시가 매도',hold:'보유 유지',wait:'관망'}[r.signals[sk]]:'–';
+    const nx=r.signals&&r.signals[sk]?{buy:'다음 거래일 시가 매수',sell:'다음 거래일 시가 매도',hold:'보유 유지',wait:'관망'}[r.signals[sk]]:'–';
     return row+`<tr class="det"><td colspan="17">${r.why?`<div style="font-size:13px;font-weight:500;margin-bottom:6px">오늘 신호의 근거 (${esc(r.last.date)} 종가 · 다음 거래일 시가 주문)</div><div class="metrics" style="margin-bottom:12px">${whyHtml(r)}</div>`:''}
       <div class="row" style="margin-bottom:8px"><span class="mut" style="font-size:13px">전략 예상 보기</span>${SK.map(x=>`<button type="button" class="sm" data-ds="${esc(r.ticker)}|${x}" aria-pressed="${x===sk}">${U.STN[x]}${x===best?' · 최고':''}</button>`).join('')}</div>
       <div class="metrics" style="margin-bottom:10px"><div class="m"><span>예상 최종 금액 (${U.STN[sk]})</span><b>${s?U.usd0(s.final):'–'}</b><small>${e?esc(e.from)+' ~ '+esc(e.to):''}</small></div><div class="m"><span>최대 낙폭</span><b class="dn">${s?U.pct(s.mdd):'–'}</b></div><div class="m"><span>승률</span><b>${s&&s.win!=null?Math.round(s.win*100)+'%':'–'}</b><small>${s?s.trades+'번 거래':''}</small></div><div class="m"><span>다음 행동 (${U.STN[sk]})</span><b style="font-size:15px">${nx}</b></div>${r.newBuy&&r.newBuy.size?`<div class="m"><span>새로 산다면</span><b style="font-size:15px">${r.newBuy.size.qty}주 · 손절 ${U.px(r.newBuy.stop.price)}</b><small>손절 시 ${U.usdS(-r.newBuy.size.loss)}</small></div>`:''}</div>
@@ -193,7 +193,18 @@ function whyHtml(r){const w=r.why,s=r.signals,L=U.SIG,d={buy:'내일 시가 매�
     rsi:`RSI(${P.rsi.n}일) ${w.rsi.toFixed(0)} — ${w.rsi<P.rsi.lo?P.rsi.lo+' 아래(과매도)':w.rsi>P.rsi.hi?P.rsi.hi+' 위(과매수)':P.rsi.lo+'~'+P.rsi.hi+' 사이'}`,
     bb:`종가 ${U.usd(w.bb.c)} · 아래 밴드 ${U.usd(w.bb.lo)} · 가운데 ${U.usd(w.bb.m)} · 위 밴드 ${U.usd(w.bb.u)}`,
     macd:`MACD ${w.macd.m.toFixed(2)} ${w.macd.m>w.macd.g?'>':'<'} 시그널 ${w.macd.g.toFixed(2)} — ${w.macd.m>w.macd.g?'상승 힘이 우세':'하락 힘이 우세'}`};
-  return['ma','rsi','bb','macd'].map(k=>`<div class="m"><span>${U.STN[k]} · ${L[s[k]]}</span><div style="font-size:13px">${esc(t[k])}</div><small>${d[s[k]]}</small></div>`).join('')}
+  const M=D.mom,mz=r.mom;if(s.mom&&mz&&M&&M.ok){const P2=M.P;t.mom=`최근 ${P2.lb}거래일 ${mz.s!=null?U.pct(mz.s):'–'} · ${M.label} ${M.n}종목 중 ${mz.r||'–'}위${P2.tf?(mz.ok?' · 200일선 위':' · 200일선 아래라 후보에서 빠짐'):''} — 상위 ${P2.top}종목을 ${P2.lb}거래일 수익률로 ${P2.reb}거래일마다 골라요`;
+    d.mom={buy:`오늘이 교체일 · 상위 ${P2.top}종목에 들어 내일 시가 매수`,sell:`오늘이 교체일 · 상위 ${P2.top}종목에서 빠져 내일 시가 매도`,hold:`${M.lastPick?M.lastPick.slice(5).replace('-','/'):''} 교체 때 골라 보유 · 다음 교체 ${M.left}거래일 뒤`,wait:`지금 상위 ${P2.top}종목이 아니에요 · 다음 교체 ${M.left}거래일 뒤`}[s.mom]}
+  return['ma','rsi','bb','macd','mom'].filter(k=>s[k]&&t[k]).map(k=>`<div class="m"><span>${U.STN[k]} · ${L[s[k]]}</span><div style="font-size:13px">${esc(t[k])}</div><small>${esc(typeof d[k]==='string'?d[k]:d[s[k]])}</small></div>`).join('')}
+// 모멘텀: 어떤 종목끼리 줄 세웠는지와 다음 교체일
+const GL2={rec:'추천',recw:'추천+관심',buy:'매수 신호',sell:'매도 신호',up:'우상향',flag:'우상향·급락',custom:'직접 고른 종목'};
+function momRankTip(r){const M=D.mom,z=r.mom;return M&&z?`${M.label} ${M.n}종목 중 최근 ${M.P.lb}거래일 수익률 ${z.r}위${z.s!=null?' ('+U.pct(z.s)+')':''}`:''}
+function momOutTip(r){const M=D.mom;return M?`모멘텀은 ${M.label} 종목끼리 비교해요. 이 종목은 비교 대상이 아니거나 데이터가 ${M.P.lb}거래일보다 짧아요`:''}
+function drawMomLine(){const M=D.mom,el=$('momline');if(!el)return;if(!M){el.innerHTML='';return}
+  const P2=M.P,mine=D.rows.filter(r=>r.signals&&r.signals.mom==='hold'||r.signals&&r.signals.mom==='buy').map(r=>r.ticker);
+  el.innerHTML=!M.ok?`<b>모멘텀</b> ${esc(M.label)} ${M.n}종목으로는 순위를 매길 수 없어요 (${P2.lb}거래일 넘는 종목이 2개 이상 필요)`:
+    `<b>모멘텀</b> ${esc(M.label)} ${M.n}종목끼리 최근 ${P2.lb}거래일 수익률로 줄 세워 상위 ${P2.top}종목 · ${P2.reb}거래일마다 교체${P2.tf?' · 200일 필터':''} · 지금 상위 ${M.pick.length?M.pick.map(t=>`<b>${esc(t)}</b>`).join(', '):'없음(현금)'} · ${M.pend?'<b>오늘이 교체일</b>(다음 거래일 시가에 바꿔요)':`다음 교체 <b>${M.left}거래일 뒤</b>`}`+
+    (M.fell?` <span class="mut">· 백테스터 분석 대상이 ‘${esc(GL2[M.group]||M.group)}’라 관심 종목으로 비교해요</span>`:' <span class="mut">· 백테스터 분석 대상과 같아요</span>')}
 function drawKwa(){const k=D.kw||{},l=k.last;
   $('kwabadge').innerHTML=k.hasKeys?'<span class="c watch">API 연결됨</span>':'<span class="c h">연결 안 됨</span>';
   if(!k.hasKeys){$('kwabody').innerHTML='<p class="note" style="margin:0">설정 탭에서 키움 REST API 앱키를 넣으면 거래내역·잔고를 자동으로 가져와요. 지금은 아래 파일 가져오기를 쓸 수 있어요.</p>';return}

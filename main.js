@@ -548,18 +548,56 @@ async function profileFill(list) {
   } finally { profBusy = false; }
   if (got) sendAll('lib:changed', { profile: true });
 }
+// ---------- 모멘텀 순위 신호 (관심 탭·오늘 확인할 일·알림) ----------
+// 모멘텀은 여러 종목을 함께 줄 세워야 해서, 백테스터 분석 대상(두 컴퓨터 공유 설정의 그룹·분야)과 같은 종목끼리 비교해요.
+// 앱이 따로 계산할 수 있는 그룹(관심·보유·매매·보관함 전체)은 그대로 따르고, 나머지(추천·신호·스크리너)는 관심 종목으로 비교해요.
+const MOM_LAB = { watch: '관심 종목', held: '내 보유', traded: '매매한 종목', all: '보관함 전체' };
+const momRowCache = new Map();
+function momRows(sym) {
+  const f = path.join(dataDir(), sym + '.csv'); let mt = 0; try { mt = fs.statSync(f).mtimeMs; } catch (e) { return null; }
+  const c = momRowCache.get(sym); if (c && c.mt === mt) return c.rows;
+  let rows = null; try { rows = store.read(dataDir(), sym); } catch (e) { rows = null; }
+  momRowCache.set(sym, { mt, rows }); return rows;
+}
+function momUniverse(W, trs, H) {
+  const b = readBtShared(), s = (b && b.s) || {}, g = s.group, secs = Array.isArray(s.secs) ? s.secs.filter((x) => typeof x === 'string') : [];
+  const key = MOM_LAB[g] ? g : 'watch';
+  let ts;
+  if (key === 'held') ts = [...H.by.entries()].filter(([, h]) => h.qty > 0).map(([t]) => t);
+  else if (key === 'traded') ts = trs.map((t) => t.ticker);
+  else if (key === 'all') { try { ts = fs.readdirSync(dataDir()).filter((f) => /\.csv$/i.test(f)).map((f) => f.replace(/\.csv$/i, '')).filter((x) => x !== FX_SYM && !mk.YAHOO[x]).map((x) => x.replace(/\.US$/, '')); } catch (e) { ts = []; } }
+  else ts = W.tickers;
+  if (secs.length) ts = ts.filter((t) => secs.includes(company.peek(t).sector || '분야 모름'));
+  const seen = new Set(), out = [];
+  for (const t of ts) { const k = symOf(t); if (k && !seen.has(k)) { seen.add(k); out.push({ t, k }); } }
+  return { key, label: MOM_LAB[key] + (secs.length ? ' · ' + secs.join(', ') : ''), fell: !!g && !MOM_LAB[g], group: g || null, list: out };
+}
+function momCtx(W, trs, H) {
+  const P = sig.cur().mom, U = momUniverse(W, trs, H), S = [];
+  for (const { t, k } of U.list) { const R = momRows(k); if (R && R.length) S.push({ t: k, d: R.map((r) => r.date), c: R.map((r) => r.adj) }); }
+  const M = sig.momTargets(S, P);
+  return { U, M, P };
+}
+// 관심 탭·오늘 확인할 일에 보내는 모멘텀 요약
+function momInfo(C) {
+  const { U, M, P } = C;
+  if (!M) return { label: U.label, fell: U.fell, group: U.group, n: U.list.length, ok: false, P };
+  return { label: U.label, fell: U.fell, group: U.group, n: M.n, ok: true, P: M.P, lastD: M.lastD, left: M.left, pend: M.pend, lastPick: M.last ? M.last.d : null, pick: M.last ? [...M.last.pick].map((k) => (U.list.find((x) => x.k === k) || { t: k }).t) : [] };
+}
 function watchData() {
   const P = readPrefs(), W = readWatchAll(), trs = readTrades(), H = tradesLib.holdings(trs);
   const PA = readAccts().map((a) => ({ a, h: tradesLib.holdings(readTradesA(a.id)).by }));
   const tickers = [...new Set(W.tickers.concat(trs.map((t) => t.ticker)))];
   const totalAmount = W.tickers.reduce((a, t) => a + ((W.items[t] && W.items[t].amount) || P.amount), 0);
+  const MC = momCtx(W, trs, H), MI = momInfo(MC);
   const rows = tickers.map((t) => {
     const it = W.items[t] || {}, amount = it.amount || P.amount, st = it.strategy || P.strategy;
     const R = readRows(t), last = R && R.length ? R[R.length - 1] : null, prev = R && R.length > 1 ? R[R.length - 2] : null;
-    const ex = R && R.length > 80 ? an.expect(R, P, st, amount) : null;
-    const s = R && R.length >= 70 ? sig.signals(R.map((r) => ({ c: r.adj }))) : null;
+    const mk0 = symOf(t), MT = MC.M && mk0 && MC.M.T[mk0] && R && MC.M.T[mk0].length === R.length ? MC.M.T[mk0] : null, mz = MT ? MC.M.today.get(mk0) || null : null;
+    const ex = R && R.length > 80 ? an.expect(R, P, st, amount, MT ? { mom: MT } : null) : null;
+    const s0 = R && R.length >= 70 ? sig.signals(R.map((r) => ({ c: r.adj }))) : null, s = s0 && MT ? { ...s0, mom: sig.stateOf(MT) } : s0;
     const why = s ? whyOf(R) : null;
-    const rb = R && R.length >= 70 ? sig.recent(R.map((r) => ({ c: r.adj })), P.sigDays || 3).map((x) => ({ st: x.st, ago: x.ago, date: R[x.i].date, close: R[x.i].close, next: R[x.i + 1] ? { date: R[x.i + 1].date, open: R[x.i + 1].open } : null })) : [];
+    const rb = R && R.length >= 70 ? sig.recent(R.map((r) => ({ c: r.adj })), P.sigDays || 3).concat(MT ? [sig.recentOf(MT, P.sigDays || 3)].filter(Boolean).map((x) => ({ st: 'mom', ...x })) : []).map((x) => ({ st: x.st, ago: x.ago, date: R[x.i].date, close: R[x.i].close, next: R[x.i + 1] ? { date: R[x.i + 1].date, open: R[x.i + 1].open } : null })) : [];
     const h = H.by.get(t) || null, peek = company.peek(t);
     const stop = h && h.qty > 0 ? (h.stop ? { price: h.stop, method: 'manual' } : an.stopFor(h.avg, P, R)) : null;
     // 새로 산다면: 지금 종가 기준 손절선과 살 수량
@@ -569,8 +607,8 @@ function watchData() {
       ticker: t, watched: W.tickers.includes(t), amount, manual: !!it.manual, strategy: st, last, from: it.from || null,
       paper: PA.map(({ a, h }) => { const x = h.get(t); return x ? { id: a.id, name: a.name, qty: x.qty, avg: x.avg, realized: x.realized, n: x.n } : null; }).filter(Boolean), chg: last && prev ? last.close / prev.close - 1 : null,
       late: last ? an.bizDaysBetween(last.date, store.lastSessionDate()) : null,
-      expect: ex ? { from: ex.from, to: ex.to, strat: strip(ex[st]), hold: ex.hold, all: Object.fromEntries(['ma', 'rsi', 'bb', 'macd'].map((k) => [k, strip(ex[k])])) } : null,
-      signals: s, recentBuy: rb, why, holding: h ? { qty: h.qty, avg: h.avg, realized: h.realized, n: h.n, reasons: h.reasons, since: h.since } : null,
+      expect: ex ? { from: ex.from, to: ex.to, strat: strip(ex[st]), hold: ex.hold, all: Object.fromEntries(['ma', 'rsi', 'bb', 'macd', 'mom'].filter((k) => ex[k]).map((k) => [k, strip(ex[k])])) } : null,
+      signals: s, recentBuy: rb, mom: MT ? { r: mz ? mz.r : null, r2: mz ? mz.r2 : null, s: mz ? mz.s : null, ok: mz ? mz.ok : null, held: !!(MC.M.last && MC.M.last.pick.has(mk0)) } : null, why, holding: h ? { qty: h.qty, avg: h.avg, realized: h.realized, n: h.n, reasons: h.reasons, since: h.since } : null,
       unreal: h && h.qty > 0 && last ? (last.close - h.avg) * h.qty : null, stop, trend: an.trendOf(R), below: !!(stop && last && last.close < stop.price),
       sector: peek.sector, industry: peek.industry, line: peek.line, earn: earnSoon(peek, P), newBuy: nst ? { entry, stop: nst, size } : null,
       issues: R ? an.checkRows(R) : [], hasData: !!R
@@ -583,7 +621,7 @@ function watchData() {
   const fxOf = fxOfFactory(), fxNow = fxRows().length ? fxRows()[fxRows().length - 1] : null;
   const year = new Date().getFullYear();
   return {
-    prefs: P, sigInfo: sigInfo(P), totalAmount, rows, error: H.error || null, trades: trs,
+    prefs: P, sigInfo: sigInfo(P), totalAmount, rows, mom: MI, error: H.error || null, trades: trs,
     reasons: an.reasonStats(results), twr: bR ? an.twr(trs, px, bR) : null,
     tax: an.tax(trs, year, P, fxOf), fx: fxNow ? { date: fxNow.date, rate: fxNow.close } : null,
     lastSession: store.lastSessionDate(), dataIssues: readCfg().dataIssues || null, backupAt: (readCfg().backupLast || null),
@@ -964,13 +1002,14 @@ async function autoRefresh(manual) {
     return autoStatus;
   } finally { autoRunning = false; }
 }
-const SIG_LABEL = { ma: '이동평균', rsi: 'RSI', bb: '볼린저', macd: 'MACD' };
+const SIG_LABEL = { ma: '이동평균', rsi: 'RSI', bb: '볼린저', macd: 'MACD', mom: '모멘텀' };
 function notifySignals(cfg) {
   readPrefs(); // 전략 숫자(기본·내 숫자)를 맞춰요
   if (!cfg.notify || !Notification.isSupported()) return;
   const dir = dataDir(), c = readCfg(), prev = c.lastSignals || {}, now = {}, buys = [], sells = [];
+  let MC = null; try { const trs = readTrades(); MC = momCtx(readWatchAll(), trs, tradesLib.holdings(trs)); } catch (e) { MC = null; }
   for (const t of readWatch()) {
-    let s; try { const rows = store.read(dir, normTicker(t)); if (!rows) continue; s = sig.signals(rows.map((r) => ({ c: r.adj }))); } catch (e) { continue; }
+    let s; try { const rows = store.read(dir, normTicker(t)); if (!rows) continue; s = sig.signals(rows.map((r) => ({ c: r.adj }))); const MT = s && MC && MC.M ? MC.M.T[normTicker(t)] : null; if (MT && MT.length === rows.length) s.mom = sig.stateOf(MT); } catch (e) { continue; }
     if (!s) continue;
     const key = Object.entries(s).map(([k, v]) => k + ':' + v).join(',');
     now[t] = key;
