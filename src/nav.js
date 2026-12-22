@@ -173,7 +173,7 @@ const PAGES = [['today', '오늘'], ['market', '시장'], ['watch', '관심'], [
   U.kwFrac = (m) => m && m.app > m.kiwoom && m.app - m.kiwoom < 1 && Math.floor(m.app + 1e-9) === Math.round(m.kiwoom);
   U.kwMis = (l) => (l && l.mismatch ? l.mismatch.filter((m) => !U.kwFrac(m)) : l ? l.mismatch : null);
   U.qty = (q) => (q == null ? '–' : +(+q).toFixed(4) + '주');
-  U.REASONS = ['이동평균', 'RSI', '볼린저', 'MACD', '미너비니', '오닐', '그레이엄', '린치', '그린블라트', '터틀', '안토나치', '직접 판단'];
+  U.REASONS = ['이동평균', 'RSI', '볼린저', 'MACD', '모멘텀', '미너비니', '오닐', '그레이엄', '린치', '그린블라트', '터틀', '안토나치', '직접 판단'];
   U.BOOK_TAG = { minervini: '미너비니', oneil: '오닐', graham: '그레이엄', lynch: '린치', greenblatt: '그린블라트', turtle: '터틀', antonacci: '안토나치' };
   // 백테스터 탭이 계산해 둔 종목 선정 기준 결과 (같은 앱 안에서 공유)
   // 추천 결과: 앱이 저장한 rec.json을 먼저, 없으면 이 PC에 남은 값

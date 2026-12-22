@@ -578,6 +578,14 @@ function momCtx(W, trs, H) {
   const M = sig.momTargets(S, P);
   return { U, M, P };
 }
+// 매매 이유 미리 체크용: 그 종목의 모멘텀 신호. date를 주면 그날 전 종가까지, 없으면 마지막 종가까지 봐요. 비교 대상이 아니면 null
+function momSigAt(C, t, R, date) {
+  const k = symOf(t), T = C && C.M && k ? C.M.T[k] : null;
+  if (!T || !R || T.length !== R.length) return null;
+  const n = date ? R.filter((x) => x.date < date).length : R.length;
+  return n >= 70 ? sig.stateOf(T.slice(0, n)) : null;
+}
+function momNow() { const trs = readTrades(); return momCtx(readWatchAll(), trs, tradesLib.holdings(trs)); }
 // 관심 탭·오늘 확인할 일에 보내는 모멘텀 요약
 function momInfo(C) {
   const { U, M, P } = C;
@@ -741,7 +749,7 @@ ipcMain.handle('an:stock', (_e, t) => {
   return {
     ticker: tk, prefs: P, sigInfo: sigInfo(P), amount, strategy: it.strategy || P.strategy, watched: W.tickers.includes(tk), hasData: !!R,
     rows: R ? an.adjRows(R.slice(-760)) : [], hist5: R ? { d: R.slice(-1300).map((r) => r.date), c: R.slice(-1300).map((r) => r.adj) } : null, bench: bR ? bR.slice(-760).map((r) => ({ d: r.date, c: r.adj })) : [],
-    last, prev: R && R.length > 1 ? R[R.length - 2] : null, signals: R && R.length >= 70 ? sig.signals(R.map((r) => ({ c: r.adj }))) : null,
+    last, prev: R && R.length > 1 ? R[R.length - 2] : null, signals: R && R.length >= 70 ? sig.signals(R.map((r) => ({ c: r.adj }))) : null, momSig: R ? momSigAt(momNow(), tk, R) : null,
     expect: ex ? { from: ex.from, to: ex.to, hold: ex.hold, all: Object.fromEntries(['ma', 'rsi', 'bb', 'macd'].map((k) => [k, strip(ex[k])])) } : null,
     trades: trs, holding: H, stop, newStop: nst, budget,
     size: nst ? { pct: an.sizeFor(last.close, nst.pct.price, budget, P), atr: nst.atr && nst.atr.method === 'atr' ? an.sizeFor(last.close, nst.atr.price, budget, P) : null } : null,
@@ -818,11 +826,12 @@ async function kwSync(full) {
   const r = await kwApi.trades(from, today);
   const cur = readTrades(); const keys = new Set(cur.map(kw.tradeKey));
   const sigCache = new Map();
+  let MC; const momAt = (t, R) => { if (MC === undefined) { try { MC = momNow(); } catch (e) { MC = null; } } return momSigAt(MC, t.ticker, R, t.date); };
   const reasonsFor = (t) => {
     if (t.side !== 'buy') return [];
     let R = sigCache.get(t.ticker); if (R === undefined) { R = readRows(t.ticker); sigCache.set(t.ticker, R); }
     if (!R) return []; const upto = R.filter((x) => x.date < t.date); if (upto.length < 70) return [];
-    const s = sig.signals(upto.map((x) => ({ c: x.adj }))); const L = { ma: '이동평균', rsi: 'RSI', bb: '볼린저', macd: 'MACD' };
+    const s = sig.signals(upto.map((x) => ({ c: x.adj }))); const L = { ma: '이동평균', rsi: 'RSI', bb: '볼린저', macd: 'MACD', mom: '모멘텀' }; s.mom = momAt(t, R);
     return Object.keys(s).filter((k) => s[k] === 'buy').map((k) => L[k]);
   };
   // 보류 중이거나 건너뛰기로 한 체결은 다시 넣지 않아요
@@ -892,13 +901,14 @@ ipcMain.handle('kw:trades', async () => {
   const p = kw.parseTrades(buf, file);
   const cur = readTrades(), keys = new Set(cur.map(kw.tradeKey)), P = readPrefs();
   const sigCache = new Map();
+  let MC; const momAt = (t, R) => { if (MC === undefined) { try { MC = momNow(); } catch (e) { MC = null; } } return momSigAt(MC, t.ticker, R, t.date); };
   const reasonsFor = (t) => {
     // 그날 켜져 있던 매수 신호를 미리 체크해 줘요 (전날 종가 기준)
     if (t.side !== 'buy') return [];
     let R = sigCache.get(t.ticker); if (R === undefined) { R = readRows(t.ticker); sigCache.set(t.ticker, R); }
     if (!R) return [];
     const upto = R.filter((x) => x.date < t.date); if (upto.length < 70) return [];
-    const s = sig.signals(upto.map((x) => ({ c: x.adj }))); const L = { ma: '이동평균', rsi: 'RSI', bb: '볼린저', macd: 'MACD' };
+    const s = sig.signals(upto.map((x) => ({ c: x.adj }))); const L = { ma: '이동평균', rsi: 'RSI', bb: '볼린저', macd: 'MACD', mom: '모멘텀' }; s.mom = momAt(t, R);
     return Object.keys(s).filter((k) => s[k] === 'buy').map((k) => L[k]);
   };
   return { file: path.basename(file), found: p.found, skipped: p.skipped, rows: p.trades.map((t) => ({ ...t, dup: keys.has(kw.tradeKey(t)), reasons: reasonsFor(t), feeEst: an.fees(t.side, t.qty, t.price, P) })) };
