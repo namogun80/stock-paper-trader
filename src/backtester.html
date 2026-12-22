@@ -974,11 +974,15 @@ function drawMomBuy(){const X=momBuyCtx;if(!X){$('mombuy').innerHTML='';return}c
   ${momAcctHtml(pickNow,R,vdOf,top)}
   <p class="note" style="margin-top:8px"><b>예상은 지난 데이터로 계산한 값이에요. 앞으로도 그렇다는 보장이 없고 투자 추천이 아니에요.</b> ${per.length?`분석 대상에서 지난 교체 ${U.num(H.length-1)}번 동안 상위 종목을 다음 교체일까지 들고 있었던 ${U.num(per.length)}번의 결과(평균 ${sgnP(avg)}, 오른 비율 ${Math.round(win*100)}%)를 ${days}거래일로 맞춰 계산했어요.`:'아직 지난 교체 결과가 없어서 예상을 계산할 수 없어요.'} 종가 → 종가로 계산하고 수수료·슬리피지·환율 변화는 빼요. 금액은 최신 환율${krw?` (${U.num(rate,1)}원/$)`:''}로 바꿔요. 주문은 달러 가격으로 넣어요.</p>`}
 // 매매 탭의 실전(키움)·모의 계좌 현금으로 오늘 상위 종목을 똑같이 나눠 살 때의 가격과 수량
-let ACC=null;
+let ACC=null;const MOM_FXM=0.01; // 원화를 달러로 바꿀 때 환전 수수료(스프레드) 여유 1%
 async function loadAcc(){if(!window.api)return;const out=[];let kw=null;
   try{kw=window.api.kwaAccount?await window.api.kwaAccount():null}catch(e){}
   const a=kw&&kw.acct&&kw.acct.cash&&kw.acct.cash.usdEntr!=null?kw.acct:null,S=a?(a.settle||[]).slice(0,3).map(x=>x.usd).filter(v=>v!=null):[];
-  out.push({id:'real',name:'실전 · 키움',cash:a?(S.length?Math.min(a.cash.usdEntr,...S):a.cash.usdEntr):null,src:'키움 달러 예수금'});
+  // 달러 예수금(결제일별 가장 적은 값) + 원화 예수금(미수금 뺀 값)을 달러로 바꿔 더해요.
+  // 두 값은 같은 시점의 서로 다른 잔고라 겹치지 않아요. 키움이 달러를 원화로 환산해 보여 주는 값(usdEntrKrw)은 더하지 않아요.
+  let real=null;if(a){const c=a.cash,usd=Math.max(0,S.length?Math.min(c.usdEntr,...S):c.usdEntr),won=Math.max(0,(c.wonEntr||0)-(c.dfr||0)),rt=c.rate>0?c.rate:(U.FX&&U.FX.rate)||null,wu=won>0&&rt?won/(rt*(1+MOM_FXM)):0;
+    real={usd,won,rt,wu,cash:usd+wu}}
+  out.push({id:'real',name:'실전 · 키움',cash:real?real.cash:null,src:'키움 예수금',kw:real});
   let L=[];try{L=(await window.api.acctList())||[]}catch(e){}
   for(const x of L){try{const st=await window.api.trList(x.id);out.push({id:x.id,name:'모의 · '+x.name,cash:st.cash==null?null:+st.cash,src:'남은 현금',held:new Set((st.holdings||[]).filter(h=>h.qty>0).map(h=>h.ticker))})}catch(e){}}
   ACC=out;try{drawMomBuy()}catch(e){console.error(e)}}
@@ -986,7 +990,7 @@ function momAcctHtml(tg,R,vdOf,top){if(!tg.length)return'';const fee=Math.max(0,
   const head=`<div class="bh" style="margin-top:16px"><h3>계좌 현금으로 사면 <small class="mut" style="font-weight:400">오늘 종가 순위 상위 ${top}종목을 계좌마다 남은 현금으로 똑같이 나눠 살 때</small></h3></div>`;
   if(!ACC)return head+'<p class="note">매매 탭 계좌를 불러오는 중이에요…</p>';
   const blk=a=>{const held=a.id==='real'?new Set((TR.holdings||[]).filter(h=>h.qty>0).map(h=>h.ticker)):a.held,own=tg.filter(t=>held.has(t)),buy=tg.filter(t=>!held.has(t));
-    const h=`<div class="acth"><b>${esc(a.name)}</b><span class="mut">${esc(a.src)} ${a.cash==null?'–':U.usdNow(a.cash,0)}</span></div>`;
+    const k=a.kw,h=`<div class="acth"><b>${esc(a.name)}</b><span class="mut">${esc(a.src)} ${a.cash==null?'–':U.usdNow(a.cash,0)}</span></div>`+(k&&k.won>0?`<p class="note" style="margin:0 0 4px">달러 ${U.usdRaw(k.usd,0)} + 원화 ${U.krw(k.won)}${k.wu?` (≈${U.usdRaw(k.wu,0)}, 키움 기준환율 ${U.num(k.rt,1)}원에 환전 수수료 여유 1%)`:' (환율을 몰라 더하지 못했어요)'}</p>`:'');
     if(a.cash==null)return`<div class="acct">${h}<p class="note">${a.id==='real'?'키움 잔고를 아직 못 받았어요. 매매 탭 실전 계좌에서 ‘잔고 새로고침’을 누르면 여기서도 보여 줘요.':'현금 정보를 못 읽었어요.'}</p></div>`;
     if(!buy.length)return`<div class="acct">${h}<p class="note">상위 ${top}종목을 모두 이미 갖고 있어요.</p></div>`;
     const slot=a.cash/buy.length;let used=0;
@@ -994,7 +998,7 @@ function momAcctHtml(tg,R,vdOf,top){if(!tg.length)return'';const fee=Math.max(0,
       return`<tr><td><b>${esc(t)}</b> <small class="mut">${x.r}위</small></td><td><span class="vd2 ${k}">${esc(v)}</span></td><td class="n">${U.px(px)}</td><td class="n"><b>${q>0?U.num(q)+'주':'0주'}</b></td><td class="n">${q>0?U.usdNow(c,0):`<span class="mut">1주도 못 사요</span>`}</td></tr>`}).join('');
     return`<div class="acct">${h}<div class="scroll"><table class="mt"><thead><tr><th>종목</th><th>판정</th><th class="n">매수 가격 <small class="mut" style="font-weight:400">오늘 종가</small></th><th class="n">수량</th><th class="n">금액 <small class="mut" style="font-weight:400">수수료 포함</small></th></tr></thead><tbody>${rows}</tbody></table></div>
       <p class="note" style="margin-top:4px">한 종목에 ${U.usdNow(slot,0)}씩 · 다 사면 ${U.usdNow(used,0)} 쓰고 ${U.usdNow(a.cash-used,0)} 남아요${own.length?` · 이미 보유라 뺀 종목: ${own.map(esc).join(', ')}`:''}</p></div>`};
-  return head+`<div class="accts">${ACC.map(blk).join('')}</div><p class="note" style="margin-top:6px">가격은 ${KD(momBuyCtx.lastD)} 종가예요. 실제 주문은 다음 거래일 시가 근처라 수량이 1~2주 달라질 수 있어요. 키움 예수금은 결제일별 금액 중 가장 적은 값(매매 탭과 같은 기준)이고, 수수료는 백테스터 설정(${U.num(fee*100,2)}%)으로 계산해요. ‘기다려요’·‘새로 들어가진 않는 게 좋아요’ 종목은 규칙상 지금 사는 종목이 아니에요.</p>`}
+  return head+`<div class="accts">${ACC.map(blk).join('')}</div><p class="note" style="margin-top:6px">가격은 ${KD(momBuyCtx.lastD)} 종가예요. 실제 주문은 다음 거래일 시가 근처라 수량이 1~2주 달라질 수 있어요. 키움 예수금은 달러 예수금(결제일별 가장 적은 값, 매매 탭과 같은 기준)에 원화 예수금(미수금 뺀 값)을 달러로 바꿔 더한 값이에요. 원화로 사면 주문할 때 환전돼요. 잔고는 매매 탭에서 마지막으로 새로고침한 때 기준이고, 수수료는 백테스터 설정(${U.num(fee*100,2)}%)으로 계산해요. ‘기다려요’·‘새로 들어가진 않는 게 좋아요’ 종목은 규칙상 지금 사는 종목이 아니에요.</p>`}
 document.addEventListener('input',e=>{if(e.target.id!=='momamt')return;const v=parseFloat(e.target.value);if(!(v>0))return;let o={};try{o=JSON.parse(localStorage.getItem('mom_amt')||'{}')}catch(x){}o[U.isKrw()?'KRW':'USD']=v;try{localStorage.setItem('mom_amt',JSON.stringify(o))}catch(x){}
   clearTimeout(drawMomBuy.t);drawMomBuy.t=setTimeout(()=>{const f=document.activeElement&&document.activeElement.id==='momamt',pos=f?document.activeElement.selectionStart:null;drawMomBuy();if(f){const i=$('momamt');i.focus();try{i.setSelectionRange(pos,pos)}catch(x){}}},500)});
 function drawBoard(){const SB=SIGB();$('sbnums').textContent=`4개 전략 모두 ${U.sigMode()==='mine'?'내 숫자':'기본 숫자'}(${U.sigLine({ma:SB.ma,rsi:SB.rsi,bb:SB.bb,macd:SB.macd})})로 계산해요. 메뉴 바의 ‘기본 숫자 | 내 숫자’를 따라요.`;if(!data.length){$('sigs').innerHTML='';return}saveSig();try{drawMom()}catch(e){console.error(e)}
